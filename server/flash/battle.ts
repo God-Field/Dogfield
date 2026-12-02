@@ -641,11 +641,12 @@ export class FlashBattle {
     }
   }
 
-  private advance(): void {
+  private advance(resolved?: PendingAttack): void {
     let work = 0;
     while (!this.pending && !this.over) {
       requireValue(work++ < battleWorkLimit);
-      this.checkDeaths();
+      this.checkDeaths(resolved);
+      resolved = undefined;
       const attack = this.queue.shift();
       if (attack) {
         const target = this.player(attack.defender);
@@ -669,6 +670,7 @@ export class FlashBattle {
         }
         if (immediate) {
           this.resolve(attack, []);
+          resolved = attack;
           this.pending = undefined;
           continue;
         }
@@ -767,7 +769,7 @@ export class FlashBattle {
         this.send('COMMAND', body);
         this.resolve(attack, []);
         this.pending = undefined;
-        this.advance();
+        this.advance(attack);
         return;
       }
       attack.history.push(element('COMMAND', body));
@@ -799,7 +801,7 @@ export class FlashBattle {
       this.resolve(attack, pieces);
     }
     this.pending = undefined;
-    this.advance();
+    this.advance(blocked ? undefined : attack);
   }
 
   private addItem(player: FlashPlayer, piece: FlashPiece): void {
@@ -1054,21 +1056,37 @@ export class FlashBattle {
     this.send('UNFOG', this.players.map(playerXml).join('') + tag('inningAttacker', this.current.name), player.name);
   }
 
-  private checkDeaths(): void {
-    for (const player of this.players.filter((candidate) => !candidate.dead && candidate.hp <= 0)) {
-      const reviveIndex = player.items.findIndex((piece) => piece.item.attackExtra === 'REVIVE');
+  private checkDeaths(resolved?: PendingAttack): void {
+    const dying = this.players.filter((player) => !player.dead && player.hp <= 0)
+      .map((player) => ({ player, reviveIndex: player.items.findIndex((piece) => piece.item.attackExtra === 'REVIVE') }));
+    const hasRevival = dying.some(({ reviveIndex }) => reviveIndex >= 0);
+    // Flash displays the defender when the result finishes. Play any effects
+    // on that side before switching to the attacker for a recoil revival.
+    if (hasRevival && resolved && dying.length > 1) {
+      dying.sort((first, second) => Number(second.player.name === resolved.defender) - Number(first.player.name === resolved.defender));
+    }
+    for (const { player, reviveIndex } of dying) {
+      let isAttacker = hasRevival
+        ? resolved?.attacker === player.name && resolved.defender !== player.name
+        : player === this.current;
       if (reviveIndex >= 0) {
         const piece = player.items.splice(reviveIndex, 1)[0]!;
         player.hp = piece.item.value;
-        player.deals++;
-        this.send('DYING', (player === this.current ? tag('isAttacker') : '') + element('piece', pieceXml(piece)));
+        // The 2010 revival removes the card without opening a deal slot.
+        if (this.version !== '2010') {
+          player.deals++;
+        }
+        this.send('DYING', (isAttacker ? tag('isAttacker') : '') + element('piece', pieceXml(piece)));
         continue;
       }
       player.dead = true;
       const dyingPieces = player.items.filter((piece) => piece.item.attackExtra === 'DYING_ATTACK');
       for (const piece of dyingPieces) {
         player.items.splice(player.items.indexOf(piece), 1);
-        this.send('DYING', (player === this.current ? tag('isAttacker') : '') + element('piece', pieceXml(piece)));
+        this.send('DYING', (isAttacker ? tag('isAttacker') : '') + element('piece', pieceXml(piece)));
+        if (hasRevival) {
+          isAttacker = false;
+        }
         const attack: PendingAttack = { ...attackOf([piece]), value: piece.item.subValue,
           commander: player.name, attacker: player.name, defender: player.name,
           removedAttribute: false, history: [], dying: true };

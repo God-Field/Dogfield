@@ -9,7 +9,7 @@ import { FlashAccounts, account2013 } from '../../server/flash/accounts.ts';
 import { FlashBattle } from '../../server/flash/battle.ts';
 import { Random } from '../../server/random.ts';
 import { children, field, parseXml } from '../../server/flash/xml.ts';
-import { itemAt } from '../../server/flash/catalog.ts';
+import { flash2010Items, flashItems, itemAt } from '../../server/flash/catalog.ts';
 
 const version = process.argv.find((argument) => argument.startsWith('--version='))?.slice(10) ?? '2013';
 assert.ok(['2013', '201005', '201008'].includes(version));
@@ -44,6 +44,9 @@ const megumi = process.argv.find((argument) => argument.startsWith('--megumi='))
 assert.ok(!megumi || ['hp', 'mp', 'yen'].includes(megumi));
 assert.ok(!megumi || mode === 'training');
 const randomHand = process.argv.includes('--random-hand');
+const sunAmulet = process.argv.includes('--sun-amulet');
+assert.ok(!sunAmulet || (mode === 'training' && !randomHand && !broom && !devil && !megumi),
+  'The Sun Amulet fixture targets Training with a fixed hand');
 const seed = Number(process.argv.find((argument) => argument.startsWith('--seed='))?.slice(7) ?? 7);
 assert.ok(Number.isInteger(seed));
 const missingSounds = process.argv.includes('--missing-sounds');
@@ -55,11 +58,16 @@ const bookMissingPath = '/flash/assets/images/card/weapon/pikopiko_hammer.png';
 let bookDrawCount = 0;
 const missingImages = process.argv.includes('--missing-images');
 assert.ok(!missingImages || profile === '2010', 'The missing-art fixture targets the 2010 clients');
-assert.ok(!(randomHand && missingImages), 'Choose one hand fixture');
+assert.ok(!((randomHand || sunAmulet) && missingImages), 'Choose one hand fixture');
 let weaponId = broom ? (profile === '2010' ? 350 : 240) : missingImages ? 65 : profile === '2010' ? 8 : 5;
+const catalog = profile === '2010' ? flash2010Items : flashItems;
+const amulet = catalog.find((item) => item.attackExtra === 'REVIVE');
+if (sunAmulet) {
+  weaponId = catalog.find((item) => item.attackExtra === 'DAMAGE_TO_SELF').id;
+}
 const missingPaths = ['/flash/assets/images/card/weapon/pikopiko_hammer.png', '/flash/assets/images/card/weapon/hagane_no_ono.png'];
 const missingRequests = [];
-const capture = `${version}-${language}${lottery ? `-lottery-${lottery}` : ''}${book ? '-book' : ''}${payment === 'charin' ? '' : `-${payment}`}-${illusion ? 'illusion' : devil ? 'devil' : megumi ? `megumi-${megumi}` : broom ? 'broom' : randomHand ? `random-${seed}` : missingImages ? 'missing' : 'knife'}${missingSounds ? '-no-sound' : ''}-${mode}`;
+const capture = `${version}-${language}${lottery ? `-lottery-${lottery}` : ''}${book ? '-book' : ''}${payment === 'charin' ? '' : `-${payment}`}-${illusion ? 'illusion' : devil ? 'devil' : megumi ? `megumi-${megumi}` : broom ? 'broom' : randomHand ? `random-${seed}` : missingImages ? 'missing' : sunAmulet ? 'sun-amulet' : 'knife'}${missingSounds ? '-no-sound' : ''}-${mode}`;
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 const require = createRequire(import.meta.url);
 const ruffleDirectory = process.env.FLASH_RUFFLE_DIR
@@ -88,6 +96,10 @@ FlashBattle.prototype.gift = function () {
   if (devil && giftIndex === 1) {
     return { item: itemAt(246, profile), costMP: 0 };
   }
+  const openingHandSize = profile === '2010' ? 8 : 10;
+  if (sunAmulet && giftIndex < this.players.length * openingHandSize && giftIndex % openingHandSize === 1) {
+    return { item: amulet, costMP: 0 };
+  }
   const itemId = missingImages && giftIndex < 8 ? (giftIndex % 2 === 0 ? 9 : 65) : weaponId;
   return { item: itemAt(itemId, profile), costMP: 0 };
 };
@@ -99,6 +111,11 @@ FlashBattle.prototype.start = function () {
   }
   const originalShuffle = this.random.shuffle.bind(this.random);
   this.random.shuffle = (label, values) => label === 'flashPlayerOrder' ? [...values] : originalShuffle(label, values);
+  if (sunAmulet) {
+    for (const player of this.players) {
+      player.hp = 1;
+    }
+  }
   return originalStart.call(this);
 };
 const { server, flash } = await createServer({ botInterval: 0,
@@ -342,13 +359,18 @@ try {
   }
   // Wait through slow rendering under concurrent browser test load. A broken
   // response queue still fails: no accepted command arrives within this bound.
+  const targetRows = [300, 260, 345, 385];
   for (let attempt = 0; attempt < 15 && acceptedCommands.length === 0; attempt++) {
-    await page.mouse.click(80 + 83 * slot, 580);
-    await page.mouse.click(850, 300);
+    if (!sunAmulet || attempt === 0) {
+      await page.mouse.click(80 + 83 * slot, 580);
+    }
+    await page.mouse.click(850, sunAmulet ? targetRows[attempt % targetRows.length] : 300);
     await page.mouse.click(150, 490);
     await page.waitForTimeout(500);
-    // Confirm the legitimate self-target warning if that shuffled row is ours.
-    await page.mouse.click(475, 526);
+    // Sun Amulet needs two combatants. Try another row if this one is our seat.
+    if (acceptedCommands.length === 0) {
+      await page.mouse.click(sunAmulet ? 625 : 475, 526);
+    }
     await page.waitForTimeout(1500);
   }
   await page.waitForTimeout(1000);
@@ -365,7 +387,7 @@ try {
     assert.equal(room.battle.pending.commander, 'FlashTester');
     assert.equal(room.battle.pending.pieces[0].item.id, weaponId);
     // Resolve the bot response through the same authoritative command path.
-    if (randomHand) {
+    if (randomHand || sunAmulet) {
       room.battle.submit(room.battle.pending.defender, parseXml('<COMMAND/>'));
       flash.flush(room);
     } else {
@@ -377,10 +399,16 @@ try {
       }
     }
   }
-  if (!randomHand && !broom && !megumi) {
+  if (sunAmulet) {
+    const target = acceptedCommands[0].attributes.target;
+    assert.notEqual(target, 'FlashTester');
+    const participants = ['FlashTester', target].map((name) => room.battle.player(name));
+    assert.deepEqual(participants.map((player) => player.hp), [amulet.value, amulet.value]);
+    assert.ok(participants.every((player) => !player.items.some(({ item }) => item.id === amulet.id)));
+  } else if (!randomHand && !broom && !megumi) {
     assert.ok(room.battle.players.some((player) => player.hp === 40 - itemAt(weaponId, profile).value));
   }
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(sunAmulet ? 16000 : 5000);
   await page.screenshot({ path: resolve(repository, `artifacts/flash/${capture}-attack.png`) });
   if (broom || megumi || illusion) {
     const previousCommands = acceptedCommands.length;

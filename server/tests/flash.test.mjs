@@ -875,6 +875,45 @@ test('Flash rejected socket commands return a clean authoritative recovery snaps
   connection.disconnect();
 });
 
+test('Flash resolves the defender’s Sun Amulet before switching to the attacker', () => {
+  for (const [version, catalog] of [['2013', flashItems], ['2010', flash2010Items]]) {
+    const amulet = catalog.find((item) => item.attackExtra === 'REVIVE');
+    const recoil = catalog.find((item) => item.attackExtra === 'DAMAGE_TO_SELF');
+    const first = newFlashPlayer('Alice');
+    const second = newFlashPlayer('Bob');
+    first.items = [{ item: recoil, costMP: 0 }, { item: amulet, costMP: 0 }];
+    second.items = [{ item: amulet, costMP: 0 }];
+    first.hp = second.hp = 1;
+    const battle = new FlashBattle([first, second], new Random(1), version);
+
+    battle.submit('Alice', command([recoil.id], 'Bob'));
+    battle.submit('Bob', command([]));
+
+    const messages = battle.drain();
+    const revivals = messages.filter(({ xml }) => xml.startsWith('<DYING>'));
+    const card = `<piece><item>${amulet.id}</item></piece>`;
+    assert.deepEqual(revivals.map(({ xml }) => xml), [
+      `<DYING>${card}</DYING>`,
+      `<DYING><isAttacker/>${card}</DYING>`,
+    ], version);
+    assert.deepEqual([first.hp, second.hp], [amulet.value, amulet.value]);
+    const dealsToDefender = messages.filter(({ xml, recipient }) => recipient === 'Bob' && xml.startsWith('<DEAL>'));
+    assert.equal(dealsToDefender.length, version === '2010' ? 0 : 1, version);
+    assert.equal(battle.over, false);
+  }
+});
+
+test('Flash leaves the active side selected when a self-attack triggers Sun Amulet', () => {
+  const amulet = find((item) => item.attackExtra === 'REVIVE');
+  const { battle, first } = battleFixture([5, amulet]);
+  first.hp = 1;
+  battle.submit('Alice', command([5], 'Alice'));
+
+  const revival = battle.drain().find(({ xml }) => xml.startsWith('<DYING>'));
+  assert.equal(revival.xml, `<DYING><piece><item>${amulet}</item></piece></DYING>`);
+  assert.equal(first.hp, itemAt(amulet).value);
+});
+
 test('Flash ascension bows resolve their card-defined dying attack before ending the battle', () => {
   class HitRandom extends Random {
     chance(label, percent) {
