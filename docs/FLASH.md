@@ -14,7 +14,9 @@ Start the server with `npm run server`, then open one of these addresses:
 | May 2010 | `http://127.0.0.1:8787/flash/?version=201005` |
 | August 2010 | `http://127.0.0.1:8787/flash/?version=201008` |
 
-The browser launcher serves Ruffle from the pinned `@ruffle-rs/ruffle` npm dependency. Set `FLASH_RUFFLE_DIR` only if you want to use a different local distribution.
+The browser launcher serves Dogfield's Ruffle build from the local npm package pinned in `package-lock.json`. It implements ActionScript 3 weak-key dictionaries so the Flash client's style registry can release components from finished games. Set `FLASH_RUFFLE_DIR` to test another local distribution.
+
+To rebuild the runtime package, install Rust with the `wasm32-unknown-unknown` target and `rust-src` component, Clang, and `wasm-bindgen-cli` 0.2.127. Run `tools/ruffle/build.sh` from the repository root. The script checks out the pinned Ruffle revision, applies the weak-key patch, and packages both WebAssembly builds. When adopting a new build, increment the package version in the script and install the new archive with `npm install --save-exact ./tools/ruffle/<archive>.tgz`.
 
 Maintainers can reimport the base artwork and sounds from a historical client backup with the following command. It also regenerates the reviewed card replacements, sound substitutions, and interface images (Python Pillow is needed for this maintenance command):
 
@@ -44,6 +46,9 @@ Add these query parameters to `/flash/`. The launcher passes the connection valu
 | `serverHost` | Host from `serverURL` | XMLSocket host |
 | `serverPort` | `58001` | XMLSocket port |
 | `socketProxy` | Derived from `serverURL` | Browser WebSocket URL |
+| `renderer` | Canvas | Use `auto` to let Ruffle select its renderer. Browser launcher only. |
+
+The browser launcher prefers Canvas to avoid the high CPU cost of software WebGL. Use `?renderer=auto` if you encounter a rendering issue with Canvas.
 
 Examples:
 

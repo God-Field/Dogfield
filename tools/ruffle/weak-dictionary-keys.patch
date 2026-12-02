@@ -1,0 +1,358 @@
+diff --git a/core/src/avm2/amf.rs b/core/src/avm2/amf.rs
+index 59bb3a93..ed68cfe3 100644
+--- a/core/src/avm2/amf.rs
++++ b/core/src/avm2/amf.rs
+@@ -110,8 +110,7 @@ pub fn serialize_value<'gc>(
+             } else if let Some(bytearray) = o.as_bytearray() {
+                 AmfValue::ByteArray(bytearray.bytes().to_vec())
+             } else if let Some(dictionary) = o.as_dictionary_object() {
+-                // FIXME change this once weak keys are implemented
+-                let has_weak_keys = false;
++                let has_weak_keys = dictionary.has_weak_keys();
+ 
+                 let mut dictionary_body = Vec::new();
+ 
+diff --git a/core/src/avm2/dynamic_map.rs b/core/src/avm2/dynamic_map.rs
+index 6a0c92a1..ce6bda22 100644
+--- a/core/src/avm2/dynamic_map.rs
++++ b/core/src/avm2/dynamic_map.rs
+@@ -1,4 +1,4 @@
+-use crate::avm2::object::Object;
++use crate::avm2::object::{Object, WeakObject};
+ use crate::string::AvmString;
+ use fnv::FnvBuildHasher;
+ use gc_arena::Collect;
+@@ -24,6 +24,7 @@ pub enum DynamicKey<'gc> {
+     // can be `number`
+     Uint(u32),
+     Object(Object<'gc>),
++    WeakObject(WeakObject<'gc>),
+ }
+ 
+ /// A HashMap designed for dynamic properties on an object.
+@@ -88,6 +89,12 @@ impl<K: Eq + Hash, V> DynamicMap<K, V> {
+         self.table.len()
+     }
+ 
++    pub fn retain_before_growth(&mut self, key: &K, mut retain: impl FnMut(&K) -> bool) {
++        if self.table.len() == self.table.capacity() && !self.contains_key(key) {
++            self.table.retain(|(key, _)| retain(key));
++        }
++    }
++
+     pub fn is_empty(&self) -> bool {
+         self.table.is_empty()
+     }
+diff --git a/core/src/avm2/globals/flash/utils/Dictionary.as b/core/src/avm2/globals/flash/utils/Dictionary.as
+index 3184bde5..af4d828d 100644
+--- a/core/src/avm2/globals/flash/utils/Dictionary.as
++++ b/core/src/avm2/globals/flash/utils/Dictionary.as
+@@ -1,6 +1,4 @@
+ package flash.utils {
+-    import __ruffle__.stub_constructor;
+-
+     [Ruffle(InstanceAllocator)]
+     public dynamic class Dictionary {
+         prototype.toJSON = function(r:String):* {
+@@ -9,9 +7,9 @@ package flash.utils {
+         prototype.setPropertyIsEnumerable("toJSON", false);
+ 
+         public function Dictionary(weakKeys:Boolean = false) {
+-            if (weakKeys) {
+-                stub_constructor("flash.utils.Dictionary", "with weak keys");
+-            }
++            init(weakKeys);
+         }
++
++        private native function init(weakKeys:Boolean):void;
+     }
+ }
+diff --git a/core/src/avm2/globals/flash/utils/dictionary.rs b/core/src/avm2/globals/flash/utils/dictionary.rs
+index 644bc350..bb71e386 100644
+--- a/core/src/avm2/globals/flash/utils/dictionary.rs
++++ b/core/src/avm2/globals/flash/utils/dictionary.rs
+@@ -1 +1,20 @@
++use crate::avm2::Error;
++use crate::avm2::activation::Activation;
++use crate::avm2::function::FunctionArgs;
++use crate::avm2::parameters::ParametersExt;
++use crate::avm2::value::Value;
++
+ pub use crate::avm2::object::dictionary_allocator;
++
++pub fn init<'gc>(
++    activation: &mut Activation<'_, 'gc>,
++    this: Value<'gc>,
++    args: FunctionArgs<'_, 'gc>,
++) -> Result<Value<'gc>, Error<'gc>> {
++    this.as_object()
++        .unwrap()
++        .as_dictionary_object()
++        .unwrap()
++        .init(activation.gc(), args.get_bool(0));
++    Ok(Value::Undefined)
++}
+diff --git a/core/src/avm2/object.rs b/core/src/avm2/object.rs
+index c35c655b..2aaf0507 100644
+--- a/core/src/avm2/object.rs
++++ b/core/src/avm2/object.rs
+@@ -952,6 +952,12 @@ macro_rules! define_weak_enum {
+                 }
+             }
+ 
++            $vis fn is_dropped(self) -> bool {
++                match self {
++                    $( Self::$variant(o) => o.0.is_dropped(), )*
++                }
++            }
++
+             $vis fn upgrade(self, mc: &Mutation<'gc>) -> Option<$strong_enum<'gc>> {
+                 match self {
+                     $( Self::$variant(o) => $strong_enum::$variant($variant(o.0.upgrade(mc)?)).into(), )*
+@@ -969,6 +975,20 @@ macro_rules! define_weak_enum {
+     }
+ }
+ 
++impl PartialEq for WeakObject<'_> {
++    fn eq(&self, other: &Self) -> bool {
++        std::ptr::eq(self.as_ptr(), other.as_ptr())
++    }
++}
++
++impl Eq for WeakObject<'_> {}
++
++impl Hash for WeakObject<'_> {
++    fn hash<H: Hasher>(&self, state: &mut H) {
++        self.as_ptr().hash(state);
++    }
++}
++
+ define_weak_enum! {
+     #[expect(clippy::enum_variant_names)]
+     #[derive(Clone, Collect, Debug, Copy)]
+diff --git a/core/src/avm2/object/dictionary_object.rs b/core/src/avm2/object/dictionary_object.rs
+index 095b4c03..c283f6e9 100644
+--- a/core/src/avm2/object/dictionary_object.rs
++++ b/core/src/avm2/object/dictionary_object.rs
+@@ -8,6 +8,8 @@ use crate::avm2::object::{ClassObject, Object, TObject};
+ use crate::avm2::value::Value;
+ use crate::string::AvmString;
+ use core::fmt;
++use gc_arena::barrier::unlock;
++use gc_arena::lock::Lock;
+ use gc_arena::{Collect, Gc, GcWeak, Mutation};
+ use ruffle_common::utils::HasPrefixField;
+ 
+@@ -18,7 +20,14 @@ pub fn dictionary_allocator<'gc>(
+ ) -> Result<Object<'gc>, Error<'gc>> {
+     let base = ScriptObjectData::new(class);
+ 
+-    Ok(DictionaryObject(Gc::new(activation.gc(), DictionaryObjectData { base })).into())
++    Ok(DictionaryObject(Gc::new(
++        activation.gc(),
++        DictionaryObjectData {
++            base,
++            weak_keys: Lock::new(false),
++        },
++    ))
++    .into())
+ }
+ 
+ /// An object that allows associations between objects and values.
+@@ -48,32 +57,56 @@ impl fmt::Debug for DictionaryObject<'_> {
+ pub struct DictionaryObjectData<'gc> {
+     /// Base script object
+     base: ScriptObjectData<'gc>,
++    weak_keys: Lock<bool>,
+ }
+ 
+ impl<'gc> DictionaryObject<'gc> {
++    pub fn init(self, mc: &Mutation<'gc>, weak_keys: bool) {
++        unlock!(Gc::write(mc, self.0), DictionaryObjectData, weak_keys).set(weak_keys);
++    }
++
++    pub fn has_weak_keys(self) -> bool {
++        self.0.weak_keys.get()
++    }
++
++    fn key(self, name: Object<'gc>) -> DynamicKey<'gc> {
++        if self.has_weak_keys() {
++            DynamicKey::WeakObject(name.downgrade())
++        } else {
++            DynamicKey::Object(name)
++        }
++    }
+     /// Retrieve a value in the dictionary's object space.
+     pub fn get_property_by_object(self, name: Object<'gc>) -> Value<'gc> {
+         self.base()
+             .values()
+-            .get(&DynamicKey::Object(name))
++            .get(&self.key(name))
+             .map(|v| v.value)
+             .unwrap_or(Value::Undefined)
+     }
+ 
+     /// Set a value in the dictionary's object space.
+     pub fn set_property_by_object(self, name: Object<'gc>, value: Value<'gc>, mc: &Mutation<'gc>) {
+-        self.base()
+-            .values_mut(mc)
+-            .insert(DynamicKey::Object(name), value);
++        let key = self.key(name);
++        let base = self.base();
++        let mut values = base.values_mut(mc);
++        if self.has_weak_keys() {
++            // Like Flash, discard dead entries before growing the table.
++            values.retain_before_growth(
++                &key,
++                |key| !matches!(key, DynamicKey::WeakObject(key) if key.is_dropped()),
++            );
++        }
++        values.insert(key, value);
+     }
+ 
+     /// Delete a value from the dictionary's object space.
+     pub fn delete_property_by_object(self, name: Object<'gc>, mc: &Mutation<'gc>) {
+-        self.base().values_mut(mc).remove(&DynamicKey::Object(name));
++        self.base().values_mut(mc).remove(&self.key(name));
+     }
+ 
+     pub fn has_property_by_object(self, name: Object<'gc>) -> bool {
+-        self.base().values().contains_key(&DynamicKey::Object(name))
++        self.base().values().contains_key(&self.key(name))
+     }
+ }
+ 
+@@ -92,6 +125,42 @@ impl<'gc> TObject<'gc> for DictionaryObject<'gc> {
+     ) {
+     }
+ 
++    fn get_next_enumerant(
++        self,
++        mut index: u32,
++        activation: &mut Activation<'_, 'gc>,
++    ) -> Result<u32, Error<'gc>> {
++        let base = self.base();
++        loop {
++            index = base.get_next_enumerant(index);
++            if index == 0 {
++                return Ok(0);
++            }
++            let key = base.values().key_at(index as usize).copied();
++            match key {
++                Some(DynamicKey::WeakObject(key)) if key.upgrade(activation.gc()).is_none() => {
++                    base.values_mut(activation.gc())
++                        .remove(&DynamicKey::WeakObject(key));
++                }
++                _ => return Ok(index),
++            }
++        }
++    }
++
++    fn get_enumerant_name(
++        self,
++        index: u32,
++        activation: &mut Activation<'_, 'gc>,
++    ) -> Result<Value<'gc>, Error<'gc>> {
++        let base = self.base();
++        if let Some(DynamicKey::WeakObject(key)) = base.values().key_at(index as usize) {
++            return Ok(key
++                .upgrade(activation.gc())
++                .map_or(Value::Null, Value::Object));
++        }
++        Ok(base.get_enumerant_name(index).unwrap_or(Value::Null))
++    }
++
+     fn get_enumerant_value(
+         self,
+         index: u32,
+diff --git a/core/src/avm2/object/script_object.rs b/core/src/avm2/object/script_object.rs
+index 7fbbf13f..a4e6f675 100644
+--- a/core/src/avm2/object/script_object.rs
++++ b/core/src/avm2/object/script_object.rs
+@@ -334,6 +334,8 @@ impl<'gc> ScriptObjectWrapper<'gc> {
+         self.values().key_at(index as usize).map(|key| match key {
+             DynamicKey::String(name) => Value::String(*name),
+             DynamicKey::Object(obj) => Value::Object(*obj),
++            // Weak object keys are enumerated by DictionaryObject.
++            DynamicKey::WeakObject(_) => Value::Null,
+             DynamicKey::Uint(val) => Value::Number(*val as f64),
+         })
+     }
+diff --git a/core/src/avm2/specification.rs b/core/src/avm2/specification.rs
+index 6ff7807e..80eb3bbc 100644
+--- a/core/src/avm2/specification.rs
++++ b/core/src/avm2/specification.rs
+@@ -297,6 +297,7 @@ impl Definition {
+             let name = match key {
+                 DynamicKey::String(name) => *name,
+                 DynamicKey::Uint(key) => AvmString::new_utf8(activation.gc(), key.to_string()),
++                DynamicKey::WeakObject(_) => continue,
+                 DynamicKey::Object(object) => {
+                     Value::Object(*object).coerce_to_string(activation).unwrap()
+                 }
+diff --git a/core/src/player.rs b/core/src/player.rs
+index 675ef3a7..4bbf2480 100644
+--- a/core/src/player.rs
++++ b/core/src/player.rs
+@@ -2188,6 +2188,11 @@ impl Player {
+         &mut *self.storage
+     }
+ 
++    /// Finish a garbage collection cycle. Used by tests that assert when weak references expire.
++    pub fn collect_garbage(&mut self) {
++        self.gc_arena.borrow_mut().finish_cycle();
++    }
++
+     /// Only used by tests.
+     // TODO: consider removing this?
+     pub fn swap_storage(&mut self, storage: &mut Box<dyn StorageBackend>) {
+diff --git a/tests/framework/src/options.rs b/tests/framework/src/options.rs
+index d7a508fa..0bd3ba6f 100644
+--- a/tests/framework/src/options.rs
++++ b/tests/framework/src/options.rs
+@@ -103,6 +103,7 @@ pub struct TestOptions {
+     pub num_frames: Option<u32>,
+     pub num_ticks: Option<u32>,
+     pub tick_rate: Option<f64>,
++    pub collect_garbage_after_frame: bool,
+     pub output_path: String,
+     pub sleep_to_meet_frame_rate: bool,
+     pub image_comparisons: HashMap<String, ImageComparison>,
+@@ -129,6 +130,7 @@ impl Default for TestOptions {
+             num_frames: None,
+             num_ticks: None,
+             tick_rate: None,
++            collect_garbage_after_frame: false,
+             output_path: "output.txt".to_string(),
+             sleep_to_meet_frame_rate: false,
+             image_comparisons: Default::default(),
+diff --git a/tests/framework/src/runner.rs b/tests/framework/src/runner.rs
+index d47d628b..ceb0ae4f 100644
+--- a/tests/framework/src/runner.rs
++++ b/tests/framework/src/runner.rs
+@@ -241,6 +241,9 @@ impl TestRunner {
+             self.player.lock().unwrap().update_timers(self.frame_time);
+             self.player.lock().unwrap().audio_mut().tick();
+         }
++        if self.options.collect_garbage_after_frame {
++            self.player.lock().unwrap().collect_garbage();
++        }
+         self.remaining_iterations -= 1;
+         self.current_iteration += 1;
+         self.executor.run();
+diff --git a/tests/tests/swfs/avm2/dictionary_weak_keys/output.ruffle.txt b/tests/tests/swfs/avm2/dictionary_weak_keys/output.ruffle.txt
+deleted file mode 100644
+index fd3c81a4..00000000
+--- a/tests/tests/swfs/avm2/dictionary_weak_keys/output.ruffle.txt
++++ /dev/null
+@@ -1,2 +0,0 @@
+-5
+-5
+diff --git a/tests/tests/swfs/avm2/dictionary_weak_keys/test.toml b/tests/tests/swfs/avm2/dictionary_weak_keys/test.toml
+index feb26c26..3d99c2ef 100644
+--- a/tests/tests/swfs/avm2/dictionary_weak_keys/test.toml
++++ b/tests/tests/swfs/avm2/dictionary_weak_keys/test.toml
+@@ -1,2 +1,2 @@
+ num_frames = 25
+-known_failure = true
++collect_garbage_after_frame = true

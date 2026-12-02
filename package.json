@@ -52,7 +52,7 @@
   "dependencies": {
     "@fastify/sse": "0.6.1",
     "@fastify/static": "10.1.10",
-    "@ruffle-rs/ruffle": "0.7.1",
+    "@ruffle-rs/ruffle": "file:tools/ruffle/ruffle-rs-ruffle-0.7.1-dogfield.1.tgz",
     "fastify": "5.12.8",
     "tsx": "4.23.15",
     "ws": "8.23.0"

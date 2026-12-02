@@ -26,7 +26,9 @@
   const socketHost = parameters.get('serverHost') || endpoint.hostname.replace(/^\[|\]$/g, '');
   const socketPort = Number(parameters.get('serverPort') || 58001);
   const proxyURL = parameters.get('socketProxy') || `${endpoint.protocol === 'https:' ? 'wss:' : 'ws:'}//${endpoint.host}/flash/socket`;
-  window.RufflePlayer = { config: { autoplay: 'on', unmuteOverlay: 'hidden',
+  // Avoid the WebGL software rendering path on machines without GPU acceleration.
+  const preferredRenderer = parameters.get('renderer') === 'auto' ? null : 'canvas';
+  window.RufflePlayer = { config: { autoplay: 'on', unmuteOverlay: 'hidden', preferredRenderer,
     socketProxy: [{ host: socketHost, port: socketPort, proxyUrl: proxyURL }] } };
   const script = document.createElement('script');
   script.src = '/flash/ruffle/ruffle.js';
