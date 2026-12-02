@@ -18,6 +18,7 @@ import {
   requireModeAction,
 } from './requests.ts';
 import { matchDuel, recordDuel } from './duel.ts';
+import { allLanguages } from '../../src/domain/enums.ts';
 import {
   DUEL_TURN_TIMEOUT_MS,
   PRIVATE_TURN_TIMEOUT_MS,
@@ -495,7 +496,7 @@ export class RoomService {
     });
   }
 
-  createRoom(userId: string, { mode, userName, password }: RoomPayload) {
+  createRoom(userId: string, { mode, userName, password, lang }: RoomPayload) {
     requireValue(typeof mode === 'string');
     requireValue(
       typeof userName === 'string' &&
@@ -516,8 +517,9 @@ export class RoomService {
         }
       }
     }
+    const language = allLanguages.find((language) => language.key === lang)?.key ?? 'en';
     if (mode === 'duel') {
-      const match = matchDuel(this.store, userId, userName, this.random);
+      const match = matchDuel(this.store, userId, userName, language, this.random);
       if (match) {
         this.publish('duel', match.roomId, match.room);
         return { roomId: match.roomId };
@@ -543,6 +545,7 @@ export class RoomService {
     this.store.rooms.set(path, {
       owner: userId,
       banned: [],
+      ...(mode === 'duel' ? { duelQueueLanguage: language } : {}),
     });
     this.publish(mode, roomId, room);
     return {

@@ -2,6 +2,7 @@ import type { Random } from '../random.ts';
 import type { DuelRecord, Game, Room } from '../types.ts';
 import type { Store } from '../store.ts';
 import { startBattle } from '../battle/battle.ts';
+import { generateAiNames } from './bot-names.ts';
 
 export const DUEL_RATING_DIFFERENCE_LIMIT = 200;
 const DUEL_RATING_CENTER = 16;
@@ -88,6 +89,7 @@ export function matchDuel(
   store: Store,
   userId: string,
   userName: string,
+  language: string,
   random: Random,
 ): { roomId: string; room: Room } | null {
   const joiningRating =
@@ -117,11 +119,19 @@ export function matchDuel(
       name: userName,
     };
     room.users.push(matchedUser);
+    // The room is shared by both clients. Each seat's alias uses its opponent's
+    // queue language and stays fixed on the game player for the whole match.
+    const waitingLanguage = store.rooms.get(path)?.duelQueueLanguage ?? 'en';
+    const reservedNames = room.users.map((user) => user.name);
+    const [waitingAlias] = generateAiNames(1, reservedNames, language, random);
+    const [joiningAlias] = generateAiNames(
+      1, [...reservedNames, waitingAlias], waitingLanguage, random,
+    );
     room.game = startBattle(
       room.users.map((user) => ({
         userId: user.id,
         name: user.name,
-        alias: user.name.slice(0, 6),
+        alias: user.id === userId ? joiningAlias : waitingAlias,
         rating:
           store.get<DuelRecord>(`records/${user.id}`)?.rating ?? 0,
       })),

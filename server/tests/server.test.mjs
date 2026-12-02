@@ -881,7 +881,7 @@ test('HTTP identities, subscriptions, empty success, auth errors and persistence
     });
   }
 });
-test('duel matches two local users and exposes default tiebreak', () => {
+test('duel matches two users with aliases generated from their opponents’ locales', () => {
   const store = new Store();
   const roomService = new RoomService(store, {
     random: new Random(7),
@@ -889,15 +889,60 @@ test('duel matches two local users and exposes default tiebreak', () => {
   const firstRoom = roomService.invoke('create-room', 'a', {
     mode: 'duel',
     userName: 'A',
+    lang: 'ja',
   });
   const secondRoom = roomService.invoke('create-room', 'b', {
     mode: 'duel',
     userName: 'B',
+    lang: 'ru',
   });
   assert.equal(firstRoom.roomId, secondRoom.roomId);
   const room = store.get(roomService.path('duel', firstRoom.roomId));
   assert.equal(room.game.tiebreakGF, 150);
   assert.equal(room.game.players.length, 2);
+  const firstPlayer = room.game.players.find((player) => player.userId === 'a');
+  const secondPlayer = room.game.players.find((player) => player.userId === 'b');
+  assert.equal(firstPlayer.name, 'A');
+  assert.equal(secondPlayer.name, 'B');
+  assert.match(firstPlayer.alias, /^\p{Script=Cyrillic}+$/u);
+  assert.match(secondPlayer.alias, /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u);
+
+  roomService.invoke('join-room', 'a', {
+    mode: 'duel',
+    roomId: firstRoom.roomId,
+    userName: 'A',
+    lang: 'en',
+  });
+  const updatedRoom = store.get(roomService.path('duel', firstRoom.roomId));
+  assert.deepEqual(
+    updatedRoom.game.players.map((player) => player.alias),
+    room.game.players.map((player) => player.alias),
+  );
+});
+
+test('duel accepts unsupported, empty, and omitted locales and generates English aliases', () => {
+  for (const [waitingLanguage, joiningLanguage] of [
+    ['zz-invalid', ''],
+    [undefined, 'zz-invalid'],
+  ]) {
+    const store = new Store();
+    const rooms = new RoomService(store, { random: new Random(7) });
+    const waitingRoom = rooms.invoke('create-room', 'a', {
+      mode: 'duel',
+      userName: 'Player A',
+      ...(waitingLanguage === undefined ? {} : { lang: waitingLanguage }),
+    });
+    const joiningRoom = rooms.invoke('create-room', 'b', {
+      mode: 'duel',
+      userName: 'Player B',
+      lang: joiningLanguage,
+    });
+    assert.equal(waitingRoom.roomId, joiningRoom.roomId);
+    const room = store.get(rooms.path('duel', waitingRoom.roomId));
+    for (const player of room.game.players) {
+      assert.match(player.alias, /^[A-Z][a-z]{2,5}$/);
+    }
+  }
 });
 
 test('duel mode rejects private lobby actions with 400 Bad Request', () => {

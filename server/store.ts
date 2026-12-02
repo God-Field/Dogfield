@@ -2,6 +2,12 @@ import { readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EventEmitter } from 'node:events';
 import type { StoredDocument, Room, DuelRecord, Game } from './types.ts';
+interface RoomMetadata {
+  owner: string;
+  banned: string[];
+  duelQueueLanguage?: string;
+}
+
 interface SavedState {
   docs: [string, StoredDocument][];
   accounts: [
@@ -10,13 +16,7 @@ interface SavedState {
       uid: string;
     },
   ][];
-  rooms: [
-    string,
-    {
-      owner: string;
-      banned: string[];
-    },
-  ][];
+  rooms: [string, RoomMetadata][];
   gameStates?: [string, Game['serverTurn']][];
 }
 
@@ -30,13 +30,7 @@ export class Store extends EventEmitter {
       uid: string;
     }
   >();
-  rooms = new Map<
-    string,
-    {
-      owner: string;
-      banned: string[];
-    }
-  >();
+  rooms = new Map<string, RoomMetadata>();
   private gameStates = new Map<string, Game['serverTurn']>();
   constructor(readonly file: string | null = null) {
     super();
