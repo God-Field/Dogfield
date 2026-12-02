@@ -14,9 +14,9 @@ Start the server with `npm run server`, then open one of these addresses:
 | May 2010 | `http://127.0.0.1:8787/flash/?version=201005` |
 | August 2010 | `http://127.0.0.1:8787/flash/?version=201008` |
 
-The browser launcher serves Dogfield's Ruffle build from the local npm package pinned in `package-lock.json`. It implements ActionScript 3 weak-key dictionaries so the Flash client's style registry can release components from finished games. Set `FLASH_RUFFLE_DIR` to test another local distribution.
+The browser launcher serves Dogfield's Ruffle build from the local npm package pinned in `package-lock.json`. It implements ActionScript 3 weak-key dictionaries so the style registry can release components from finished games. Bitmap clones share their CPU pixel buffer until a write, and Canvas rendering reuses unchanged colors and only creates path transforms when needed. Set `FLASH_RUFFLE_DIR` to test another local distribution.
 
-To rebuild the runtime package, install Rust with the `wasm32-unknown-unknown` target and `rust-src` component, Clang, and `wasm-bindgen-cli` 0.2.127. Run `tools/ruffle/build.sh` from the repository root. The script checks out the pinned Ruffle revision, applies the weak-key patch, and packages both WebAssembly builds. When adopting a new build, increment the package version in the script and install the new archive with `npm install --save-exact ./tools/ruffle/<archive>.tgz`.
+To rebuild the runtime package, install Rust with the `wasm32-unknown-unknown` target and `rust-src` component, Clang, and `wasm-bindgen-cli` 0.2.127. Run `tools/ruffle/build.sh` from the repository root. The script checks out the pinned Ruffle revision, applies the runtime patches, and packages both WebAssembly builds. When adopting a new build, increment the package version in the script and install the new archive with `npm install --save-exact ./tools/ruffle/<archive>.tgz`.
 
 Maintainers can reimport the base artwork and sounds from a historical client backup with the following command. It also regenerates the reviewed card replacements, sound substitutions, and interface images (Python Pillow is needed for this maintenance command):
 
@@ -76,6 +76,8 @@ Runtime diffs live in `tools/flash/patches/` (2013), `patches-2010/` (both 2010 
 The parity probe also uses unified diffs under `tools/flash/parity/`, applied to scripts extracted from the bundled 2013 movie. The audio probe extracts its Main class from each bundled movie; its recording Sound subclass is new test code. Neither check needs original client files.
 
 `npm run test:flash:patches` checks patch application and rejection with temporary local fixtures, without JPEXS or original client files.
+
+`npm run test:flash:memory` keeps the 2013 client in one Chromium tab and checks memory across continuous menu hover, Free Fight lobby visits, and shortened Training games. It reports WebAssembly linear memory, JavaScript heap usage, and the renderer process's proportional resident memory on Linux. Set `FLASH_HOVER_SECONDS`, `FLASH_LOBBY_VISITS`, or `FLASH_TRAINING_ROUNDS` to change the run length or set an individual phase to zero to skip it.
 
 The parity check requires local JPEXS and Chromium. The browser smoke test requires local Chromium:
 

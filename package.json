@@ -40,7 +40,8 @@
     "test:flash:audio": "node --import tsx tools/flash/audio-smoke.mjs",
     "apk:setup": "python3 tools/apk/patch.py --setup",
     "apk:patch": "python3 tools/apk/patch.py",
-    "test:apk": "python3 tools/apk/test.py"
+    "test:apk": "python3 tools/apk/test.py",
+    "test:flash:memory": "node --import tsx tools/flash/memory-smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
@@ -52,7 +53,7 @@
   "dependencies": {
     "@fastify/sse": "0.6.1",
     "@fastify/static": "10.1.10",
-    "@ruffle-rs/ruffle": "file:tools/ruffle/ruffle-rs-ruffle-0.7.1-dogfield.1.tgz",
+    "@ruffle-rs/ruffle": "file:tools/ruffle/ruffle-rs-ruffle-0.7.1-dogfield.3.tgz",
     "fastify": "5.12.8",
     "tsx": "4.23.15",
     "ws": "8.23.0"

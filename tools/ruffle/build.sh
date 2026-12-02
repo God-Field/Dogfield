@@ -5,8 +5,7 @@ tools_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd -- "$tools_dir/../.." && pwd)
 source_dir=${1:-"$repo_dir/.local-flash/ruffle-source"}
 revision=89a7049965f3090e706265670df309a5128233ac
-version=0.7.1-dogfield.1
-patch="$tools_dir/weak-dictionary-keys.patch"
+version=0.7.1-dogfield.3
 
 if [[ ! -e "$source_dir" ]]; then
     mkdir -p -- "$(dirname -- "$source_dir")"
@@ -16,10 +15,13 @@ if [[ $(git -C "$source_dir" rev-parse HEAD) != "$revision" ]]; then
     echo "Expected Ruffle source at $revision." >&2
     exit 1
 fi
-if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
-    git -C "$source_dir" apply --check "$patch"
-    git -C "$source_dir" apply "$patch"
-fi
+for patch_name in weak-dictionary-keys canvas-shape-allocations bitmap-pixel-copy-on-write; do
+    patch="$tools_dir/$patch_name.patch"
+    if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
+        git -C "$source_dir" apply --check "$patch"
+        git -C "$source_dir" apply "$patch"
+    fi
+done
 
 cd -- "$source_dir/web"
 npm ci --ignore-scripts --no-audit --no-fund
