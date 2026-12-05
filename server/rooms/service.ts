@@ -294,6 +294,7 @@ export class RoomService {
           }
           this.openRoomBattle(room.game).submit(userId, payload.command, true);
           touchMember(member, mode);
+          this.resetRoomSettingsAfterGame(room, mode);
           if (mode === 'duel' && room.game.isOver) {
             this.recordDuel(room.game);
           }
@@ -329,12 +330,15 @@ export class RoomService {
     payload: RoomPayload,
     bannedUserIds: readonly string[],
   ): void {
+    const isReturningPlayer = room.game?.players.some(
+      (player) => player.userId === userId,
+    ) ?? false;
     requireValue(
       typeof payload.userName === 'string' && payload.userName.length > 0,
     );
     requireValue(
       !bannedUserIds.includes(userId) &&
-        !room.isLocked &&
+        (!room.isLocked || isReturningPlayer) &&
         !room.users.some(
           (user) => user.id !== userId && user.name === payload.userName,
         ),
@@ -349,7 +353,7 @@ export class RoomService {
     const player = room.game?.players.find(
       (candidatePlayer) => candidatePlayer.userId === userId,
     );
-    if (player) {
+    if (player && !room.game?.isOver) {
       delete player.isBot;
     }
   }
@@ -368,8 +372,9 @@ export class RoomService {
       return;
     }
     const battle = this.openRoomBattle(room.game);
-    if (battle.expectedCommandPlayerId === player.id && room.users.length > 0) {
+    if (battle.expectedCommandPlayerId === player.id) {
       this.stepRoomBots(battle);
+      this.resetRoomSettingsAfterGame(room, 'private');
     }
   }
 
@@ -418,6 +423,13 @@ export class RoomService {
 
   private openRoomBattle(game: Game): Battle {
     return openBattle(game, this.random);
+  }
+
+  private resetRoomSettingsAfterGame(room: Room, mode: string): void {
+    if (mode === 'private' && room.game?.isOver) {
+      room.tiebreakGF = 100;
+      delete room.isLocked;
+    }
   }
 
   private stepRoomBots(battle: Battle): void {
@@ -585,6 +597,7 @@ export class RoomService {
           this.recordDuel(game);
         }
         const [, mode, , roomId] = path.split('/');
+        this.resetRoomSettingsAfterGame(room, mode);
         this.publish(mode, roomId, room);
       } catch (error) {
         console.error(`Error advancing bot turns for room ${path}:`, error);

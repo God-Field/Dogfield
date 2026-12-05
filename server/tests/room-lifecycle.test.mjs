@@ -295,6 +295,7 @@ test('the last departure during a match leaves the room and game in place', () =
     rooms.invoke('make-entry', userId, { ...payload, team: 0 });
   }
   rooms.invoke('set-tiebreak', 'owner', { ...payload, gf: 50 });
+  rooms.invoke('set-room-locked', 'owner', { ...payload, isLocked: true });
   rooms.invoke('start-game', 'owner', payload);
   assert.ok(store.get(path).game);
   rooms.invoke('leave-room', 'owner', payload);
@@ -312,10 +313,24 @@ test('the last departure during a match leaves the room and game in place', () =
   assert.equal(store.get(path).users.length, 0);
   assert.equal(store.get(path).userCount, 0);
   assert.ok(store.rooms.get(path));
+  assert.equal(store.get(path).game.isOver, true);
+  assert.equal(store.get(path).game.tiebreakGF, 50);
+  assert.equal(store.get(path).tiebreakGF, 100);
+  assert.equal(store.get(path).isLocked, undefined);
   rooms.publishUserCounts();
   assert.equal(store.get('status/user_count').private, 0);
-  rooms.advanceBotTurns();
-  assert.ok(store.get(path));
+
+  rooms.invoke('join-room', 'owner', {
+    ...payload,
+    userName: 'Owner',
+  });
+  assert.deepEqual(store.get(path).users.map((user) => user.id), ['owner']);
+  assert.equal(
+    store.get(path).game.players.find((player) => player.userId === 'owner')
+      .isBot,
+    true,
+    'rejoining after the game ends does not change the recorded bot seat',
+  );
 
   const resolution = rooms.invoke('create-room', 'newcomer', {
     mode: 'private',
@@ -323,6 +338,48 @@ test('the last departure during a match leaves the room and game in place', () =
     password: 'reusable',
   });
   assert.equal(resolution.roomId, payload.roomId);
+});
+
+test('a locked match lets its players rejoin but rejects a former spectator', () => {
+  const store = new Store();
+  const rooms = new RoomService(store, { random: new Random(1) });
+  const payload = createPrivateRoom(rooms, 'locked-rejoin');
+  const path = rooms.path(payload.mode, payload.roomId);
+  rooms.invoke('join-room', 'player-2', {
+    ...payload,
+    userName: 'Player 2',
+  });
+  rooms.invoke('join-room', 'spectator', {
+    ...payload,
+    userName: 'Spectator',
+  });
+  for (const userId of ['owner', 'player-2']) {
+    rooms.invoke('make-entry', userId, { ...payload, team: 0 });
+  }
+  rooms.invoke('set-room-locked', 'owner', { ...payload, isLocked: true });
+  rooms.invoke('start-game', 'owner', payload);
+
+  rooms.invoke('leave-room', 'spectator', payload);
+  expectHttpError(
+    () => rooms.invoke('join-room', 'spectator', {
+      ...payload,
+      userName: 'Spectator',
+    }),
+    403,
+  );
+
+  rooms.invoke('leave-room', 'owner', payload);
+  rooms.invoke('join-room', 'owner', {
+    ...payload,
+    userName: 'Owner',
+  });
+  assert.ok(store.get(path).users.some((user) => user.id === 'owner'));
+  assert.equal(store.get(path).isLocked, true);
+  assert.equal(
+    store.get(path).game.players.find((player) => player.userId === 'owner')
+      .isBot,
+    undefined,
+  );
 });
 
 test('user counts exclude expired training and private rooms', () => {
@@ -931,7 +988,7 @@ test('leaving an active game immediately delegates expected turn to bot play', (
   );
 });
 
-test('the last active player leaving does not step bots into an empty room', () => {
+test('the last active player leaving lets bots resolve the match in an empty room', () => {
   const store = new Store();
   const rooms = new RoomService(store, {
     random: new Random(1),
@@ -966,11 +1023,9 @@ test('the last active player leaving does not step bots into an empty room', () 
 
   const emptyRoom = store.get(roomPath);
   assert.equal(emptyRoom.users.length, 0);
-  assert.equal(
-    emptyRoom.game.updateCount,
-    updateCountBeforeLastLeave,
-    'leaving an empty room preserves game state without stepping bots',
-  );
+  assert.ok(emptyRoom.game.updateCount >= updateCountBeforeLastLeave);
+  assert.equal(emptyRoom.game.isOver, true);
+  assert.equal(emptyRoom.tiebreakGF, 100);
   assert.equal(
     emptyRoom.game.players.find((player) => player.userId === activeUserId).isBot,
     true,
