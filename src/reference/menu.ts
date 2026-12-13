@@ -5,18 +5,10 @@ import { AnimatedElement, createAnimatedContainer, createImageContainer } from '
 import { ActionCard, Card, applySurface, appendLabel } from '../ui/components';
 import { getApplication, state } from '../app/runtime';
 import {sounds, playSound} from '../services/audio';
-import { Category, CategoryTrade, CategoryWeapons, CategoryArmor, CategorySundries, CategoryMiracles, CategoryDevils, CategoryPhenomena } from '../domain/enums';
+import {allCategories, CategoryGuardians, type Category} from '../domain/enums';
+import {createFittedLabel, fitLabels, mobileButton, mobileElement} from '../ui/mobile-controls';
+import {createMobileReferencePage} from './mobile-pages';
 import { ReferenceContent, ElementReference, StatusEffectsReference, createItemReference, createGuardianReference } from './pages';
-
-const referenceCategories: ReadonlyMap<number, Category> = new Map([
-  [2, CategoryTrade],
-  [3, CategoryWeapons],
-  [4, CategoryArmor],
-  [5, CategorySundries],
-  [6, CategoryMiracles],
-  [7, CategoryDevils],
-  [9, CategoryPhenomena],
-]);
 
 export class ReferenceButton extends ActionCard {
   renderReferenceButton(): void {
@@ -42,14 +34,14 @@ export function createReferenceButton(): ReferenceButton {
   return button;
 }
 export class ReferencePageKey {
-  constructor(public key: string, public index: number) {}
-  get itemCategory(): Category | undefined {
-    return referenceCategories.get(this.index);
+  constructor(readonly key: string, readonly index: number, readonly itemCategory?: Category) {}
+  get label(): string {
+    return state.translations.getReferenceText(this.key);
   }
   createReferencePage(): ReferenceContent {
-    if (this.index === 0 || this.index === 1) {
+    if (!this.itemCategory) {
       const element = document.createElement('div'),
-        page = this.index === 0 ? new ElementReference(element) : new StatusEffectsReference(element);
+        page = this.key === 'elements' ? new ElementReference(element) : new StatusEffectsReference(element);
       applySurface(page, {height: screen.height, left: referenceLayout.pageLeft, width: referenceLayout.pageWidth});
       if (page instanceof ElementReference) {
         page.renderElementReference();
@@ -58,13 +50,14 @@ export class ReferencePageKey {
       }
       return page;
     }
-    if (this.index === 8) return createGuardianReference();
-    const category = this.itemCategory;
-    if (category === undefined) throw new Error('Unknown reference page');
-    return createItemReference(category);
+    return this.itemCategory === CategoryGuardians ? createGuardianReference() : createItemReference(this.itemCategory);
   }
 }
-export const referencePages = ['elements', 'curses', 'trade', 'weapons', 'armor', 'sundries', 'miracles', 'devils', 'guardians', 'phenomena'].map((key, index) => new ReferencePageKey(key, index));
+export const referencePages = [
+  new ReferencePageKey('elements', 0),
+  new ReferencePageKey('curses', 1),
+  ...allCategories.map((category, index) => new ReferencePageKey(category.key, index + 2, category)),
+];
 export class ItemCategoryButton extends ActionCard {
   constructor(public page: ReferencePageKey, element: HTMLDivElement) {
     super(element);
@@ -92,7 +85,7 @@ export class ItemReferenceMenu extends Card {
         background: colors.blue,
         insetBorder: {width: 1, color: colors.lavender, inset: 2},
         label: {
-          text: state.translations.getReferenceText(page.key),
+          text: page.label,
           height, left: 10, top: null, width: 200,
           size: large ? 40 : 30, color: colors.lavender, fit: true
         }
@@ -105,7 +98,7 @@ export class ItemReferenceMenu extends Card {
       });
       element.classList.add('reference-category-action');
       element.setAttribute('role', 'button');
-      element.setAttribute('aria-label', state.translations.getReferenceText(page.key));
+      element.setAttribute('aria-label', page.label);
       element.tabIndex = 0;
       element.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -148,5 +141,51 @@ export function createItemReferenceMenu(): ItemReferenceMenu {
     menu = new ItemReferenceMenu(element);
   menu.applySurface({height: screen.height, width: screen.width});
   menu.renderItemReferenceMenu();
+  return menu;
+}
+
+export function createMobileReferenceMenu(): HTMLElement {
+  const menu = mobileElement('section', 'mobile-reference-menu');
+  const categories = mobileElement('nav', 'mobile-reference-index');
+  categories.setAttribute('aria-label', state.translations.getReferenceText('reference'));
+  const content = mobileElement('section', 'mobile-reference-content');
+  let selected: ReferencePageKey | null = null;
+
+  function categoryButton(page: ReferencePageKey, action: () => void): HTMLButtonElement {
+    const label = createFittedLabel(page.label);
+    label.dataset.fitStep = '';
+    return mobileButton('mobile-reference-category', () => {
+      playSound(sounds.reference);
+      action();
+    }, label);
+  }
+
+  function showCategory(page: ReferencePageKey | null): void {
+    selected = page;
+    menu.classList.toggle('has-category', page !== null);
+    for (const [index, button] of buttons.entries()) {
+      if ((page?.index ?? 0) === index) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+    const currentPage = page ?? referencePages[0]!;
+    const heading = categoryButton(currentPage, () => {
+      showCategory(null);
+      buttons[currentPage.index]?.focus({preventScroll: true});
+    });
+    heading.classList.add('mobile-reference-heading');
+    content.replaceChildren(heading, createMobileReferencePage(currentPage));
+    fitLabels(menu);
+  }
+
+  const buttons = referencePages.map(page => categoryButton(page, () => {
+    if (selected === page) return;
+    showCategory(page);
+    if (matchMedia('(orientation: portrait)').matches) {
+      content.querySelector<HTMLButtonElement>('.mobile-reference-heading')?.focus({preventScroll: true});
+    }
+  }));
+  categories.append(...buttons);
+  menu.append(categories, content);
+  showCategory(null);
   return menu;
 }

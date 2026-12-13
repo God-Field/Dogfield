@@ -1,13 +1,12 @@
-import {groupBreak, itemRate} from './catalog';
+import {categoryNotes, groupBreak, guardianRows, highlightElements, itemRate} from './catalog';
 import {radius, screen, referenceLayout} from '../ui/theme';
 import { AnimatedElement, createAnimatedContainer, createTextElement } from '../ui/elements';
 import { NoteBox, ItemRatesContent } from '../ui/decorative';
 import { state } from '../app/state';
-import { Category, ItemElement, Guardian, CategoryWeapons, CategoryArmor, CategoryGuardians, allGuardians, ItemElementDarkness, ItemElementFire, ItemElementWater, ItemElementWood, ItemElementStone, ItemElementLight, allItemElements, allCurses } from '../domain/enums';
+import { Category, Guardian, CategoryWeapons, CategoryArmor, ItemElementDarkness, allItemElements, allCurses } from '../domain/enums';
 import { ItemDefinition } from '../domain/models';
-import {colors, elementColor} from '../ui/palette';
+import {colors} from '../ui/palette';
 import {createItemArtwork, createElementArtwork, createGuardianArtwork} from '../ui/assets';
-import { replaceFirst } from '../shared/values';
 import { createCombatCounterDetails, createCurseMediumIcon, createGuardianMediumIcon } from '../battle/item-details';
 export class ReferenceContent extends AnimatedElement<HTMLDivElement> {
   private details: ItemRatesPanel | null = null;
@@ -61,22 +60,8 @@ export class ItemReference extends ReferenceContent {
         column = 0;
       } else column++;
     }
-    switch (category.index) {
-      case 0:
-        appendNote(grid.domElement, 'discardNote', 220);
-        appendNote(grid.domElement, 'sacrificeNote', 260);
-        break;
-      case 2:
-        appendNote(grid.domElement, 'bounceNote', 890);
-        break;
-      case 4:
-        appendNote(grid.domElement, 'miraclesNote', 400);
-        appendNote(grid.domElement, 'usedMiraclesNote', 440);
-        break;
-      case 5:
-        appendNote(grid.domElement, 'devilsNote', 220);
-        break;
-    }
+    const notes = categoryNotes.get(category);
+    notes?.keys.forEach((key, index) => appendNote(grid.domElement, key, notes.desktopTop + index * 40));
   }
 }
 export function createItemReference(category: Category): ItemReference {
@@ -92,7 +77,11 @@ export class GuardianReference extends ReferenceContent {
     const grid = createAnimatedContainer(referenceLayout.gridHeight, referenceLayout.gridLeft, referenceLayout.gridTop, referenceLayout.gridWidth);
     grid.domElement.style.overflowY = 'scroll';
     this.domElement.append(grid.domElement);
-    for (const [row, guardian] of allGuardians.entries()) for (const [column, item] of state.itemModels.filter(item => item.category === CategoryGuardians && item.guardian === guardian).entries()) itemCell(grid.domElement, item, column * referenceLayout.cellStep, row * referenceLayout.cellStep, () => this.showGuardian(item, guardian));
+    for (const [row, {guardian, items}] of guardianRows().entries()) {
+      for (const [column, item] of items.entries()) {
+        itemCell(grid.domElement, item, column * referenceLayout.cellStep, row * referenceLayout.cellStep, () => this.showGuardian(item, guardian));
+      }
+    }
     appendNote(grid.domElement, 'earthNote', 690, 335, 60, 85);
     appendNote(grid.domElement, 'moonNote', 775, 335, 60, 85);
     appendNote(grid.domElement, 'guardianAttackNote', 860);
@@ -138,9 +127,6 @@ export function createItemRatesPanel(item: ItemDefinition): ItemRatesPanel {
   return panel;
 }
 export class ElementReference extends ReferenceContent {
-  highlightElementNames(text: string, element: ItemElement): string {
-    return replaceFirst(text, `{{${element.key}}}`, `<span style="color: ${elementColor(element)}">${state.translations.getElementNamesText(element.key)}</span>`);
-  }
   renderElementReference(): void {
     const texts = state.translations,
       items = [null, ...allItemElements];
@@ -165,18 +151,13 @@ export class ElementReference extends ReferenceContent {
       label.domElement.style.lineHeight = '30px';
       label.domElement.style.textAlign = 'left';
       label.applyNormalTextStyle(18, colors.text);
-      let description = texts.elementDescriptions.get(item?.key ?? '') ?? '';
-      const highlights = item === ItemElementFire || item === ItemElementWater ? [ItemElementFire, ItemElementWater] : item === ItemElementWood || item === ItemElementStone ? [ItemElementWood, ItemElementStone] : item === ItemElementLight ? [ItemElementLight] : darkness ? [ItemElementDarkness] : [];
-      for (const element of highlights) description = this.highlightElementNames(description, element);
-      label.domElement.innerHTML = description;
+      label.domElement.innerHTML = highlightElements(texts.elementDescriptions.get(item?.key ?? '') ?? '');
       if (item === null) label.fitFontSize();
       row.domElement.append(label.domElement);
       this.domElement.append(row.domElement);
     }
     appendNote(this.domElement, 'elementsNote', 440, 750, 30, 10);
-    let lightNote = this.highlightElementNames(texts.getReferenceText('lightNote'), ItemElementLight);
-    for (const item of [ItemElementFire, ItemElementWater, ItemElementWood, ItemElementStone]) lightNote = this.highlightElementNames(lightNote, item);
-    const note = createNoteText(lightNote, 30, 750);
+    const note = createNoteText(highlightElements(texts.getReferenceText('lightNote')), 30, 750);
     note.setPosition(10, 480);
     this.domElement.append(note.domElement);
   }

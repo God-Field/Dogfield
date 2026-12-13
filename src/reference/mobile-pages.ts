@@ -1,26 +1,17 @@
-import {groupBreak, itemRate} from './catalog';
+import {categoryNotes, groupBreak, guardianRows, highlightElements, itemRate} from './catalog';
 import {state} from '../app/state';
 import {createCombatCounterDetails, createCurseMediumIcon, createGuardianMediumIcon} from '../battle/item-details';
 import {
-  allCurses, allGuardians, allItemElements, CategoryArmor, CategoryDevils, CategoryGuardians,
-  CategoryMiracles, CategoryTrade,
+  allCurses, allItemElements, CategoryGuardians,
   GuardianEarth, GuardianMoon, ItemElementDarkness,
   type Category, type Guardian,
 } from '../domain/enums';
 import type {ItemDefinition} from '../domain/models';
 import {createElementArtwork, createGuardianArtwork, createItemArtwork} from '../ui/assets';
 import {createFittedLabel, fitLabels, mobileButton, mobileElement} from '../ui/mobile-controls';
-import {elementColor} from '../ui/palette';
 import type {ReferencePageKey} from './menu';
 
 const section = (className: string) => mobileElement('div', className);
-
-function highlightElements(markup: string): string {
-  for (const element of allItemElements) {
-    markup = markup.replaceAll(`{{${element.key}}}`, `<span style="color:${elementColor(element)}">${state.translations.getElementNamesText(element.key)}</span>`);
-  }
-  return markup;
-}
 
 function note(key: string): HTMLDivElement {
   const element = section('mobile-reference-note');
@@ -109,21 +100,16 @@ function itemGrid(category: Category, body: HTMLElement, select: (item: ItemDefi
       group = section('mobile-reference-tile-group');
     }
   }
-  switch (category) {
-    case CategoryTrade: body.append(notes('discardNote', 'sacrificeNote')); break;
-    case CategoryArmor: body.append(notes('bounceNote')); break;
-    case CategoryMiracles: body.append(notes('miraclesNote', 'usedMiraclesNote')); break;
-    case CategoryDevils: body.append(notes('devilsNote')); break;
-  }
+  const info = categoryNotes.get(category);
+  if (info) body.append(notes(...info.keys));
 }
 
 function guardianGrid(body: HTMLElement, select: (item: ItemDefinition | null, guardian: Guardian) => void): void {
-  const items = state.itemModels.filter(item => item.category === CategoryGuardians);
-  for (const guardian of allGuardians) {
+  for (const {guardian, items} of guardianRows()) {
     const row = section('mobile-reference-tile-group mobile-reference-guardian-row');
     const name = state.translations.guardianNames.get(guardian.key) ?? '';
     row.append(artworkButton(name, createGuardianArtwork(guardian, 'medium').domElement, () => select(null, guardian)));
-    for (const item of items.filter(item => item.guardian === guardian)) {
+    for (const item of items) {
       row.append(artworkButton(item.name, createItemArtwork(item).domElement, () => select(item, guardian)));
     }
     if (guardian === GuardianEarth || guardian === GuardianMoon) row.append(note(`${guardian.key}Note`));
@@ -132,7 +118,7 @@ function guardianGrid(body: HTMLElement, select: (item: ItemDefinition | null, g
   body.append(notes('guardianAttackNote', 'guardiansNote'));
 }
 
-function catalog(category?: Category): HTMLElement {
+function catalog(category: Category): HTMLElement {
   const page = section('mobile-reference-catalog');
   const preview = section('mobile-reference-preview');
   const scroll = section('mobile-reference-scroll mobile-reference-grid');
@@ -141,7 +127,7 @@ function catalog(category?: Category): HTMLElement {
     fitLabels(preview);
   }
 
-  if (category) {
+  if (category !== CategoryGuardians) {
     itemGrid(category, scroll, selectItem);
     page.append(preview, scroll);
   } else {
@@ -159,7 +145,6 @@ function catalog(category?: Category): HTMLElement {
 }
 
 export function createMobileReferencePage(page: ReferencePageKey): HTMLElement {
-  if (page.key === 'elements') return elements();
-  if (page.key === 'curses') return curses();
-  return catalog(page.itemCategory);
+  if (page.itemCategory) return catalog(page.itemCategory);
+  return page.key === 'elements' ? elements() : curses();
 }

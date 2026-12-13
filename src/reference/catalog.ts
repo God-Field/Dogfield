@@ -1,6 +1,7 @@
+import {elementColor} from '../ui/palette';
 import {state} from '../app/state';
 import {
-  CategoryArmor, CategoryDevils, CategoryGuardians, CategoryMiracles, CategoryPhenomena,
+  allItemElements, allGuardians, type Category, CategoryArmor, CategoryDevils, CategoryGuardians, CategoryMiracles, CategoryPhenomena,
   CategorySundries, CategoryTrade, CategoryWeapons, CurseDarkcloud, GuardianVenus, ItemElementDarkness,
 } from '../domain/enums';
 import type {ItemDefinition} from '../domain/models';
@@ -43,4 +44,24 @@ export function itemRate(item: ItemDefinition, view: 'desktop' | 'mobile'): [str
     if (view === 'desktop') return;
   }
   if (item.giftRate > 0) return [title('giftRate'), `${item.giftRate}/${state.totalGiftRate}`];
+}
+
+export function highlightElements(markup: string): string {
+  for (const element of allItemElements) {
+    const name = state.translations.getElementNamesText(element.key);
+    markup = markup.replaceAll(`{{${element.key}}}`, `<span style="color: ${elementColor(element)}">${name}</span>`);
+  }
+  return markup;
+}
+
+export const categoryNotes = new Map<Category, {desktopTop: number; keys: string[]}>([
+  [CategoryTrade, {desktopTop: 220, keys: ['discardNote', 'sacrificeNote']}],
+  [CategoryArmor, {desktopTop: 890, keys: ['bounceNote']}],
+  [CategoryMiracles, {desktopTop: 400, keys: ['miraclesNote', 'usedMiraclesNote']}],
+  [CategoryDevils, {desktopTop: 220, keys: ['devilsNote']}],
+]);
+
+export function guardianRows() {
+  const items = state.itemModels.filter(item => item.category === CategoryGuardians);
+  return allGuardians.map(guardian => ({guardian, items: items.filter(item => item.guardian === guardian)}));
 }
