@@ -21,7 +21,6 @@ import {LobbyUserList, RoomLockDialog, RoomLockToggle} from './lobby-controls';
 import {createMatchmakingPage} from './matchmaking-page';
 import {createTrainingLobby} from './training-lobby';
 import type {GameState, RoomState} from '../domain/models';
-import {first} from '../shared/collections';
 import {notNull, UNSET} from '../shared/values';
 import {createScreenBackground} from '../ui/assets';
 import {RoomController} from './room-controller';
@@ -66,7 +65,7 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
         room.matchmakingPage.updateMatchmakingTeams(lobby);
       }
       if (room.mobilePrivateLobby === null) {
-        const mobile = new MobilePrivateLobby(room, room.matchmakingPage, application);
+        const mobile = new MobilePrivateLobby(room, application);
         room.mobilePrivateLobby = mobile;
         application.mobileMenu.setPage('private', mobile.element, mobile.footer, () => mobile.dismissFooterView());
       }
@@ -106,7 +105,7 @@ export function renderPrivateRoomControls(room: RoomController, lobby: RoomState
   const listElement = document.createElement('div');
   const lobbyUsers = new LobbyUserList(listElement);
   lobbyUsers.applyElementStyles(listElement, 132, 825, 528, 245);
-  lobbyUsers.renderUsers(room.users);
+  lobbyUsers.renderUsers(room);
   room.userList = lobbyUsers;
   room.domElement.append(listElement);
 
@@ -114,7 +113,7 @@ export function renderPrivateRoomControls(room: RoomController, lobby: RoomState
     room.lockToggle = createRoomLockToggle(application);
   }
   room.lockToggle.updateLockState(lobby.isLocked);
-  if (application.userId === first(room.users).userId) {
+  if (room.isOwner) {
     room.lockToggle.enableLockControl();
   }
 
@@ -124,7 +123,7 @@ export function renderPrivateRoomControls(room: RoomController, lobby: RoomState
   }
   room.chatPanel.refreshTeamChatSubscription();
   if (room.gamePage) {
-    room.mobilePrivateLobby ??= new MobilePrivateLobby(room, null, application);
+    room.mobilePrivateLobby ??= new MobilePrivateLobby(room, application);
     room.mobilePrivateLobby.update(lobby);
   }
 }

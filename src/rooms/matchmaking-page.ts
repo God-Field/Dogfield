@@ -72,7 +72,7 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
       element.append(iconElement);
       element.style.left = team === TeamSolo ? '120px' : '760px';
       element.style.top = `${team === TeamSolo ? 100 : 100 + (team.index - 1) * 80}px`;
-      button.applyAction(toggleLobbyEntry(this, team));
+      button.applyAction(toggleLobbyEntry(team));
       this.domElement.append(element);
       this.teamButtons.set(team, button);
     }
@@ -115,26 +115,19 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
     this.players.renderPlayerList(this.entries);
     this.domElement.append(this.players.domElement);
     const application = getApplication();
-    if (update.entries.length === 0) {
-      for (const button of this.teamButtons.values()) {
-        button.setDisabled(false);
-      }
-    } else {
-      const solo = update.entries[0]!.team === TeamSolo,
-        hasEntry = update.entries.some(entry => entry.userId === application.userId);
-      for (const [team, button] of this.teamButtons) button.setDisabled(team === TeamSolo === solo ? !hasEntry && update.entries.length >= MAX_PLAYERS : true);
-    }
+    const choices = lobbyChoices(update.entries, application.userId);
+    for (const [team, button] of this.teamButtons) button.setDisabled(!choices.canSelect(team));
     this.tiebreak.updateTiebreak(update.tiebreakGF);
     const room = application.dialog;
     if (!(room instanceof RoomController)) throw new Error('No active room');
-    if (application.userId !== (room.users[0]?.userId ?? null)) return;
+    if (!room.isOwner) return;
     this.tiebreak.setActionHandler(() => {
       playSound(sounds.click);
       application.createHomeDimmer(createTiebreakPanel(async (gf: number | null) => {
         if (gf !== this.tiebreak.selectedGf) {
           const currentRoom = application.dialog;
           if (!(currentRoom instanceof RoomController)) throw new Error('No active room');
-          await currentRoom.sendRoomActionWithPayload(roomAction.setTiebreak, new Map([['gf', gf]]));
+          await currentRoom.setTiebreak(gf);
         }
         return null;
       }));
@@ -151,8 +144,8 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
       this.startButton.setActionHandler(startLobbyGame(application));
       this.domElement.append(this.startButton.domElement);
     }
-    this.shuffleButton.setDisabled(update.entries.length < 3);
-    this.startButton.setDisabled(!canStartLobbyGame(update.entries));
+    this.shuffleButton.setDisabled(!choices.canShuffle);
+    this.startButton.setDisabled(!choices.canStart);
   }
   override dispose(unused?: unknown): void {
     super.dispose(unused);
@@ -161,9 +154,19 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
     this.renderMatchmakingTeams(update, false);
   }
 }
-export function canStartLobbyGame(entries: readonly RoomPlayer[]): boolean {
+export function lobbyChoices(entries: readonly RoomPlayer[], userId: string | null) {
+  const selected = entries.find(entry => entry.userId === userId)?.team;
+  const solo = entries[0]?.team === TeamSolo;
   const teamCount = new Set(entries.map(entry => entry.team)).size;
-  return entries.length >= 2 && (entries[0]!.team === TeamSolo || teamCount >= 2 && teamCount < entries.length);
+  return {
+    selected,
+    canSelect(team: Team) {
+      if (!entries.length) return true;
+      return (team === TeamSolo) === solo && (selected !== undefined || entries.length < MAX_PLAYERS);
+    },
+    canShuffle: entries.length >= 3,
+    canStart: entries.length >= 2 && (solo || teamCount >= 2 && teamCount < entries.length),
+  };
 }
 export function createMatchmakingPage(): MatchmakingPage {
   const playersElement = document.createElement('div'),
@@ -190,15 +193,15 @@ export function createGreenMessageLabel(text: string): MessageBox {
   });
   return label;
 }
-export function toggleLobbyEntry(page: MatchmakingPage, team: Team): () => Promise<null> {
+export function toggleLobbyEntry(team: Team): () => Promise<null> {
   return async () => {
     playSound(sounds.click);
     const application = getApplication(),
       userId = application.userId;
     if (userId === null) throw new Error('No signed-in user');
-    const entry = page.findTeamEntryById(userId),
-      room = application.dialog;
-    if (!(room instanceof RoomController)) throw new Error('No active room');
+    const room = application.dialog;
+    if (!(room instanceof RoomController) || !room.matchmakingPage) return null;
+    const entry = room.matchmakingPage.findTeamEntryById(userId);
     if (entry === null || entry.team !== team) {
       await room.updateRoomState(roomAction.makeEntry, true, new Map([['team', team.key]]));
     } else {

@@ -1,4 +1,3 @@
-import {roomAction} from '../services/protocol';
 import {surfaceSize, radius, opacity, layer} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {ROOM_LOCK_ICON} from '../ui/icons';
@@ -52,12 +51,12 @@ export class LobbyUserDialog extends Card {
   }
 }
 export class LobbyUserList extends AnimatedElement<HTMLDivElement> {
-  renderUsers(users: RoomUser[]): void {
+  renderUsers(room: RoomController): void {
     this.domElement.style.zIndex = layer.raised;
-    const ownerId = users[0]!.userId;
+    const users = room.users;
     for (const user of users) {
       const index = users.indexOf(user),
-        entry = createLobbyUserEntry(user, getApplication().userId === ownerId && user.userId !== ownerId);
+        entry = createLobbyUserEntry(user, room.canKick(user));
       entry.domElement.style.left = `${index < 6 ? 125 : 0}px`;
       entry.domElement.style.top = `${132 - ((users.length <= 6 || index >= 6 ? users.length : 6) - index) * 22}px`;
       this.domElement.append(entry.domElement);
@@ -92,8 +91,7 @@ export function submitKickUserRequest(userId: string): () => Promise<null> {
     application.setHomeBanner(null);
     const room = application.dialog;
     if (!(room instanceof RoomController)) throw new Error('No active room');
-    await room.sendRoomActionWithPayload(roomAction.kickUser, new Map([['userId', userId]]));
-    return null;
+    return room.kickUser(userId);
   };
 }
 export class RoomLockAction extends ActionCard {
@@ -165,7 +163,6 @@ export function submitRoomLockRequest(wasLocked: boolean): () => Promise<null> {
     if (!(room instanceof RoomController)) throw new Error('No active room');
     const isLocked = !wasLocked;
     room.lockToggle!.updateLockState(isLocked);
-    await room.sendRoomActionWithPayload(roomAction.setRoomLocked, new Map([['isLocked', isLocked]]));
-    return null;
+    return room.setLocked(isLocked);
   };
 }

@@ -5,14 +5,13 @@ import { handleChatInput } from '../chat/chat';
 import { MAX_CHAT_INPUT_LENGTH, MAX_PLAYERS } from '../domain/constants';
 import { TeamSolo, allTeams } from '../domain/enums';
 import type { RoomState } from '../domain/models';
-import { roomAction } from '../services/protocol';
 import { ALL_CHAT_ICON, CLOSE_ICON, SEND_ICON, TEAM_CHAT_ICON, HIDDEN_CHAT_ICON, HISTORY_ICON, LOCK_ICON, ROOM_USERS_ICON } from '../ui/icons';
 import { teamBackgroundColor, teamBorderColor } from '../ui/palette';
 import { createSmallTeamIcon } from '../battle/status-widgets';
 import { mobileSoundButton, createFittedLabel, fitLabels, mobileButton, mobileDialog, mobileElement } from '../ui/mobile-controls';
 import { useMobileLayout } from '../ui/mobile-layout';
 import { screen } from '../ui/theme';
-import { canStartLobbyGame, shuffleLobbyTeams, startLobbyGame, toggleLobbyEntry, type MatchmakingPage } from './matchmaking-page';
+import { lobbyChoices, shuffleLobbyTeams, startLobbyGame, toggleLobbyEntry } from './matchmaking-page';
 import { createMobileGfBadge, openMobileTiebreakPicker } from './tiebreak-controls';
 import type { RoomController } from './room-controller';
 
@@ -35,7 +34,7 @@ export class MobilePrivateLobby {
   private decorateMessages = true;
   private logObserver: MutationObserver | null = null;
 
-  constructor(private readonly room: RoomController, private readonly desktop: MatchmakingPage | null, private readonly application: HomePage) {
+  constructor(private readonly room: RoomController, private readonly application: HomePage) {
     const texts = state.translations;
     this.log.hidden = true;
     const layout = mobileElement('div', 'mobile-private-teams');
@@ -45,7 +44,7 @@ export class MobilePrivateLobby {
     this.shuffle = mobileButton('mobile-room-start mobile-private-shuffle', shuffleLobbyTeams(application));
     this.apocalypse = mobileSoundButton('mobile-training-apocalypse', () => {
       openMobileTiebreakPicker(application.mobileMenu, value => {
-        if (value !== this.lobby?.tiebreakGF) void room.sendRoomActionWithPayload(roomAction.setTiebreak, new Map([['gf', value]]));
+        if (value !== this.lobby?.tiebreakGF) void room.setTiebreak(value);
       });
     });
     this.start = mobileButton('mobile-room-start mobile-private-start', startLobbyGame(application));
@@ -66,14 +65,8 @@ export class MobilePrivateLobby {
     this.footer.append(this.toolbar, this.log, this.overlay);
   }
 
-  private currentUserIsOwner(): boolean {
-    return this.application.userId === this.room.users[0]?.userId;
-  }
-
   private createTeamButton(team: (typeof allTeams)[number]): HTMLButtonElement {
-    const select = mobileButton('mobile-private-team', () => {
-      if (this.desktop) void toggleLobbyEntry(this.desktop, team)();
-    });
+    const select = mobileButton('mobile-private-team', toggleLobbyEntry(team));
     select.dataset.team = team.name;
     select.style.setProperty('--team-background', teamBackgroundColor(team));
     select.style.setProperty('--team-border', teamBorderColor(team));
@@ -103,7 +96,7 @@ export class MobilePrivateLobby {
     this.lobby = lobby;
     this.mountFloatingMessages();
     const entries = lobby.entries;
-    const ownEntry = entries.find(entry => entry.userId === this.application.userId);
+    const choices = lobbyChoices(entries, this.application.userId);
     this.entries.replaceChildren();
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const line = document.createElement('span');
@@ -118,13 +111,12 @@ export class MobilePrivateLobby {
     }
     fitLabels(this.entries);
     for (const [team, select] of this.teams) {
-      select.disabled = entries.length > 0 &&
-        ((team === TeamSolo) !== (entries[0]?.team === TeamSolo) || (!ownEntry && entries.length >= MAX_PLAYERS));
-      select.setAttribute('aria-pressed', String(ownEntry?.team === team));
+      select.disabled = !choices.canSelect(team);
+      select.setAttribute('aria-pressed', String(choices.selected === team));
     }
-    const owner = this.currentUserIsOwner();
-    this.shuffle.disabled = !owner || entries.length < 3;
-    this.start.disabled = !owner || !canStartLobbyGame(entries);
+    const owner = this.room.isOwner;
+    this.shuffle.disabled = !owner || !choices.canShuffle;
+    this.start.disabled = !owner || !choices.canStart;
     this.apocalypse.disabled = !owner;
     this.lockToggle?.setAttribute('aria-pressed', String(lobby.isLocked));
     this.apocalypse.replaceChildren(state.translations.getPrivateText('tiebreak'), createMobileGfBadge(lobby.tiebreakGF));
@@ -252,7 +244,7 @@ export class MobilePrivateLobby {
     this.overlay.replaceChildren();
     for (const user of this.room.users) {
       const kick = mobileButton('mobile-private-user', () => this.openKickDialog(user.userId, user.displayName));
-      kick.disabled = !this.currentUserIsOwner() || user.userId === this.application.userId;
+      kick.disabled = !this.room.canKick(user);
       kick.append(createFittedLabel(user.displayName));
       this.overlay.append(kick);
     }
@@ -269,7 +261,7 @@ export class MobilePrivateLobby {
     const lock = this.footerButton(LOCK_ICON, '', () => this.openLockDialog());
     lock.setAttribute('aria-label', state.translations.getPrivateText('roomLocked'));
     lock.setAttribute('aria-pressed', String(locked));
-    lock.disabled = !this.currentUserIsOwner();
+    lock.disabled = !this.room.isOwner;
     actions.append(hide, lock);
     this.overlay.append(actions);
     fitLabels(this.overlay);
@@ -282,7 +274,7 @@ export class MobilePrivateLobby {
     const kick = mobileSoundButton('mobile-home-submit', async () => {
       if (this.room.gamePage) this.application.setHomeBanner(null);
       else this.application.mobileMenu.closeDialog();
-      await this.room.sendRoomActionWithPayload(roomAction.kickUser, new Map([['userId', userId]]));
+      await this.room.kickUser(userId);
     });
     kick.append(createFittedLabel(label));
     this.showRoomDialog(label, heading, kick);
@@ -292,7 +284,7 @@ export class MobilePrivateLobby {
   private openLockDialog(): void {
     const label = state.translations.getPrivateText('roomLocked');
     const toggle = mobileSoundButton('mobile-private-lock', () => {
-      void this.room.sendRoomActionWithPayload(roomAction.setRoomLocked, new Map([['isLocked', !this.lobby?.isLocked]]));
+      void this.room.setLocked(!this.lobby?.isLocked);
     });
     toggle.innerHTML = LOCK_ICON;
     toggle.append(createFittedLabel(label));

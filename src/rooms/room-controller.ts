@@ -49,6 +49,21 @@ export class RoomController extends DisposablePanel {
     this.unsubscribe = subscribeToFirestoreDocument(firestoreDocument.room(this.mode.key, this.roomId), handleRoomEvent(this));
     if (this.mode === GameModePrivate) runScheduledCallback(this.keepRoomAlive());
   }
+  get isOwner(): boolean {
+    return this.users[0]?.userId === getApplication().userId;
+  }
+  canKick(user: RoomUser): boolean {
+    return this.isOwner && user.userId !== this.users[0]?.userId;
+  }
+  kickUser(userId: string): Promise<null> {
+    return this.sendRoomActionWithPayload(roomAction.kickUser, new Map([['userId', userId]]));
+  }
+  setLocked(isLocked: boolean): Promise<null> {
+    return this.sendRoomActionWithPayload(roomAction.setRoomLocked, new Map([['isLocked', isLocked]]));
+  }
+  setTiebreak(gf: number | null): Promise<null> {
+    return this.sendRoomActionWithPayload(roomAction.setTiebreak, new Map([['gf', gf]]));
+  }
   findRoomUser(userId: string | null): RoomUser | null { return this.users.find(user => user.userId === userId) ?? null; }
   getRoomUserName(userId: string | null): string | null { return this.findRoomUser(userId)?.displayName ?? null; }
   updateRoomState(action: string, refreshActivity: boolean, payload: Map<string, unknown> | null): Promise<null> {
