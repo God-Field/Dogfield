@@ -14,8 +14,6 @@ export class ItemButtonBackground extends Card {}
 export class ItemImage extends Card {}
 export class NoteBox extends Card {}
 export class ItemRatesContent extends Card {}
-export class SettingsRow extends Card {}
-export class SettingsDialog extends Card {}
 export class LanguageOption extends ActionCard {}
 export class StoreBadges extends Card {}
 export class ChatMessageContainer extends Card {}

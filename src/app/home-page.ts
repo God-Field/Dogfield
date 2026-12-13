@@ -1,9 +1,8 @@
 import {cloudFunction} from '../services/protocol';
 import {layer, opacity, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
-import {LANGUAGE_ICON} from '../ui/icons';
 import { createMobileHome, createUserNameEditor } from '../ui/name-editor';
-import { AnimatedElement, TextElement, createImageElement, createLinkElement, createImageContainer, createInteractiveElement } from '../ui/elements';
+import { AnimatedElement, TextElement, createImageElement, createLinkElement, createInteractiveElement } from '../ui/elements';
 import { FullScreenPanel, StoreBadges, DisposablePanel } from '../ui/decorative';
 import { GameMode, GameModeDuel, GameModeTraining, Language } from '../domain/enums';
 import { state } from './state';
@@ -14,14 +13,14 @@ import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/aud
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
 import { createDuelMenu, createMobileDuelMenu } from '../rooms/duel-menu';
-import { createBackButton, createSettingsButton, createLanguageDropdown, HomePageLayer, ScrollablePage, CreditsPage, HomeDialogLayer } from '../ui/home-controls';
+import { createBackButton, createSettingsButton, HomePageLayer, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
 import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
 import { ModeSelectionMenu } from '../ui/mode-selection';
 import { BattleViewport } from '../battle/mobile-viewport';
 import { MobileMainMenu, type MobileMenuPage } from '../ui/mobile-main-menu';
 import { createMobileReferenceMenu } from '../reference/mobile-menu';
-import { createMobileSettings } from '../ui/mobile-settings';
+import { createDesktopSettings, createMobileSettings } from '../ui/settings';
 import { prepareTrainingLobby, refreshBattleOrientation } from '../rooms/room-views';
 import { useMobileLayout } from '../ui/mobile-layout';
 
@@ -225,25 +224,7 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
       this.openHomePage(null);
       return;
     }
-    const settings = createSettingsButton(),
-      element = document.createElement('div'),
-      panel = new ScrollablePage(settings, element);
-    panel.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
-    element.style.overflowY = 'scroll';
-    panel.setBackgroundColor(colors.cream);
-    const icon = createImageContainer(LANGUAGE_ICON, 40, 390, 50, 40).domElement;
-    icon.style.color = colors.olive;
-    element.append(icon);
-    const languages = createLanguageDropdown().domElement;
-    languages.style.top = '50px';
-    element.append(languages);
-    const creditsElement = document.createElement('div'),
-      credits = new CreditsPage(creditsElement);
-    credits.applyElementStyles(creditsElement, null, null, null, screen.width);
-    credits.renderCreditsPage();
-    creditsElement.style.top = '200px';
-    element.append(creditsElement);
-    this.footer.domElement.append(settings.domElement);
+    const panel = createDesktopSettings(this.footer.domElement);
     this.setHomeDialog(panel, 'settings', createMobileSettings(this.mobileMenu, () => this.deleteFirebaseUser()));
   }
   refreshHomeTitle(): void {
