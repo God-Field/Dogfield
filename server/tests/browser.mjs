@@ -1259,6 +1259,27 @@ test('local client signs in and plays through HTTP snapshots', async () => {
           && bounds.top >= -1 && bounds.bottom <= height + 1
           && (!portrait || Math.abs(bounds.width - width) < 1);
       }, {mobile, portrait, width, height});
+      const damageLabels = await page.evaluate(async dark => {
+        const {effects} = window.localServerTest.getApplication().dialog.gamePage;
+        const animation = effects.createDamagePopup(42, dark, {index: 0});
+        const panel = effects.domElement.lastElementChild.firstElementChild;
+        const labels = Array.from(panel.children, label => {
+          const style = getComputedStyle(label);
+          const offsets = Array.from(style.textShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px 0px/g),
+            match => [Number(match[1]), Number(match[2])]);
+          return {height: label.offsetHeight, size: parseFloat(style.fontSize), offsets};
+        });
+        await animation;
+        return labels;
+      }, portrait);
+      assert.deepEqual(damageLabels.map(label => label.height), mobile ? [80, 50] : [120, 50]);
+      for (const [index, {size, offsets}] of damageLabels.entries()) {
+        const distance = mobile ? 2 * size / [60, 40][index] : 1;
+        assert.equal(offsets.length, 8);
+        for (const [x, y] of offsets) {
+          assert.ok(Math.abs(Math.max(Math.abs(x), Math.abs(y)) - distance) < 0.001);
+        }
+      }
       assert.equal(await abandonButton.evaluate(button => button.style.width), mobile ? '500px' : '440px');
       assert.deepEqual(await activeTraining(), trainingBeforeResize);
     }

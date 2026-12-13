@@ -1,6 +1,6 @@
 import {radius, duration, effectLayout} from '../ui/theme';
 import {SWAP_ARROW_ICON} from '../ui/icons';
-import { AnimatedElement, createAnimatedContainer, createTextElement, createImageContainer, runScheduledCallback } from '../ui/elements';
+import { AnimatedElement, type TextElement, createAnimatedContainer, createTextElement, createImageContainer, runScheduledCallback } from '../ui/elements';
 import {sounds, playSound} from '../services/audio';
 import { state } from '../app/state';
 import { EasingEaseOut, SideLeft, ItemElementDarkness, SideRight, EasingEaseIn, CurseHeaven, Side, Curse, Guardian, sidePosition } from '../domain/enums';
@@ -173,19 +173,23 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
       travelDistance = 150;
       holdDuration = 850;
     }
-    let damageLabel = createTextElement("" + damageAmount, 120, null, null, damagePanel.getWidth());
-    damageLabel.applyTextStyle(100, colors.redDark, true);
-    damageLabel.fitFontSize();
-    damageLabel.setTextShadow(colors.neutral);
-    let damageElement = damagePanel.domElement;
-    damageElement.append(damageLabel.domElement);
-    let captionLabel = createTextElement(state.translations.getEffectsText("damage"), 50, 20, 100, damagePanel.getWidth() - 40);
-    let captionElement = captionLabel.domElement;
-    captionElement.style.textAlign = "right";
-    captionLabel.applyTextStyle(32, colors.redDark, true);
-    captionLabel.fitFontSize();
-    captionLabel.setTextShadow(colors.neutral);
-    damageElement.append(captionElement);
+    const damageElement = damagePanel.domElement;
+    const addLabel = (label: TextElement, fontSize: number) => {
+      label.applyTextStyle(fontSize, colors.redDark, true);
+      label.fitFontSize(this.nativeLayout && 'contain');
+      // Mobile fits the whole label, including its two-unit outline.
+      label.setTextShadow(colors.neutral, this.nativeLayout ? `${2 / fontSize}em` : '1px');
+      damageElement.append(label.domElement);
+    };
+    const amount = String(damageAmount);
+    const value = this.nativeLayout
+      ? createTextElement(amount, 80, 10, 10, 260)
+      : createTextElement(amount, 120, null, null, damagePanel.getWidth());
+    addLabel(value, this.nativeLayout ? 60 : 100);
+    const caption = createTextElement(state.translations.getEffectsText("damage"), 50, 20,
+      this.nativeLayout ? 90 : 100, damagePanel.getWidth() - 40);
+    caption.domElement.style.textAlign = "right";
+    addLabel(caption, this.nativeLayout ? 40 : 32);
     effectElement.append(damageElement);
     this.domElement.append(effectElement);
     damageElement.style.top = "" + -150 + "px";

@@ -356,12 +356,13 @@ export class TextElement extends TextStyler {
   setTextDecoration(color: string | null): void {
     this.domElement.style.textDecoration = color === null ? '' : `underline ${color}`;
   }
-  setTextShadow(color: string): void {
+  setTextShadow(color: string, offset = '1px'): void {
     const shadows: string[] = [];
-    for (const horizontalOffset of [-1, 0, 1]) {
-      for (const verticalOffset of [-1, 0, 1]) {
-        if (horizontalOffset !== 0 || verticalOffset !== 0) {
-          shadows.push(`${horizontalOffset}px ${verticalOffset}px ${color}`);
+    const offsets = [`-${offset}`, '0px', offset];
+    for (const horizontalOffset of offsets) {
+      for (const verticalOffset of offsets) {
+        if (horizontalOffset !== '0px' || verticalOffset !== '0px') {
+          shadows.push(`${horizontalOffset} ${verticalOffset} ${color}`);
         }
       }
     }
