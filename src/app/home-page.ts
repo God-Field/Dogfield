@@ -1,5 +1,6 @@
 import {cloudFunction} from '../services/protocol';
 import {layer, opacity, screen} from '../ui/theme';
+import {createVolumeControl} from '../ui/audio-controls';
 import {colors} from '../ui/palette';
 import { createMobileHome, createUserNameEditor } from '../ui/name-editor';
 import { AnimatedElement, TextElement, createImageElement, createLinkElement, createInteractiveElement } from '../ui/elements';
@@ -24,16 +25,12 @@ import { prepareTrainingLobby, refreshBattleOrientation } from '../rooms/room-vi
 import { useMobileLayout } from '../ui/mobile-layout';
 
 export class HomePage extends AnimatedElement<HTMLDivElement> {
+  readonly volumeControl = createVolumeControl();
   readonly battleViewport = new BattleViewport();
   readonly mobileMenu = new MobileMainMenu({
     back: () => this.navigateMobileBack(),
     reference: () => this.toggleReferenceMenu(),
-    settings: () => {
-      playSound(sounds.click);
-      const bibleOpen = this.referenceMenu.domElement.isConnected;
-      if (bibleOpen) this.setReferenceMenuVisible(false);
-      this.showCreditsPage(bibleOpen || !(this.dialog instanceof ScrollablePage));
-    },
+    settings: () => this.toggleSettings(),
   });
   backButton: BackButton | null = null;
   dialog: DisposablePanel | null = null;
@@ -218,13 +215,19 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
   openHomePage(mode: GameMode | null | undefined): void {
     this.renderHomePage(mode, null);
   }
+  toggleSettings(): void {
+    playSound(sounds.click);
+    const bibleOpen = this.referenceMenu.domElement.isConnected;
+    if (bibleOpen) this.setReferenceMenuVisible(false);
+    this.showCreditsPage(bibleOpen || !(this.dialog instanceof ScrollablePage));
+  }
   showCreditsPage(show: boolean): void {
     if (!show) {
       this.openHomePage(null);
       return;
     }
     const panel = createDesktopSettings(this.footer.domElement);
-    this.setHomeDialog(panel, 'settings', createMobileSettings(this.mobileMenu, () => this.deleteFirebaseUser()));
+    this.setHomeDialog(panel, 'settings', createMobileSettings(this.mobileMenu, this.volumeControl.mobile.row, () => this.deleteFirebaseUser()));
   }
   refreshHomeTitle(): void {
     const text = state.translations;

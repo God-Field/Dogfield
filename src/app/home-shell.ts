@@ -2,7 +2,6 @@ import {radius, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {createTextElement} from '../ui/elements';
 import {createItemReferenceMenu, createReferenceButton} from '../reference/menu';
-import {createVolumeControl} from '../ui/audio-controls';
 import {TextAlignmentLeft} from '../domain/enums';
 import {createFullScreenPanel} from '../ui/panels';
 import {HomePage} from './home-page';
@@ -42,7 +41,7 @@ export function createHomePage(): HomePage {
   footer.setTop(screen.desktopBarHeight + screen.height);
   subtitle.applyNormalTextStyle(20, colors.mintLight);
   footer.append(subtitle);
-  footer.append(createVolumeControl());
+  footer.append(homePage.volumeControl);
   homePage.append(footer);
   registerApplication(homePage);
   return homePage;

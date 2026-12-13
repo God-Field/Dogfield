@@ -1113,7 +1113,18 @@ test('local client signs in and plays through HTTP snapshots', async () => {
     await resizeDesktop(980, 600);
     await page.evaluate(() => window.localServerTest.getApplication().showCreditsPage(true));
     await page.locator('select:visible').waitFor();
+    const setDesktopVolume = index => page.evaluate(i => {
+      window.localServerTest.getApplication().volumeControl.volumeBars[i].domElement.click();
+    }, index);
+    await setDesktopVolume(6);
+    await page.setViewportSize({width: 412, height: 732});
+    const slider = page.getByRole('slider', {name: 'Volume'});
+    assert.equal(await slider.inputValue(), '70');
+    await slider.press('ArrowLeft');
+    assert.equal(await slider.inputValue(), '60');
     await resizeDesktop(740, 850);
+    assert.equal(await page.evaluate(() => window.localServerTest.getApplication().volumeControl.volumeBars
+      .filter(bar => getComputedStyle(bar.barWidget.domElement).opacity === '1').length), 6);
     await page.evaluate(() => window.localServerTest.getApplication().backButton.navigateBack());
     await page.locator('input').fill('Local player');
     await page.locator('input').press('Enter');

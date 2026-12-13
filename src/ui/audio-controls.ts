@@ -1,12 +1,13 @@
 import {opacity} from './theme';
 import {colors} from './palette';
-import {MUTED_ICON, LOW_VOLUME_ICON, HIGH_VOLUME_ICON, HIDDEN_CHAT_ICON} from './icons';
-import { AnimatedElement, InteractiveElement, ImageContainer, createImageContainer, createInteractiveElement } from './elements';
-import { state, getApplication } from '../app/runtime';
-import {maxVolume, volumeStep, volumeSteps, sounds, initializeVolumeControls, applyMuteSetting, playSound} from '../services/audio';
-import { RoomController } from '../rooms/room-controller';
+import {MUTED_ICON, LOW_VOLUME_ICON, HIGH_VOLUME_ICON} from './icons';
+import { AnimatedElement, InteractiveElement, ImageContainer, createImageContainer } from './elements';
+import { state } from '../app/runtime';
+import {maxVolume, volumeStep, volumeSteps, initializeVolumeControls, applyMuteSetting} from '../services/audio';
+import { pressDeadline, touchSlop } from './mobile-press';
+import { mobileElement } from './mobile-controls';
 
-export function volumeIcon() {
+function volumeIcon() {
   if (state.isMuted) return MUTED_ICON;
   return state.volume <= maxVolume / 2 ? LOW_VOLUME_ICON : HIGH_VOLUME_ICON;
 }
@@ -22,15 +23,22 @@ export class VolumeBar extends InteractiveElement {
   }
 }
 export class VolumeControl extends AnimatedElement<HTMLDivElement> {
+  readonly mobile = createVolumeRow(volume => this.setVolume(volume));
+
+  private setVolume(volume: number): void {
+    if (volume === (state.isMuted ? 0 : state.volume)) return;
+    state.isMuted = volume === 0;
+    // Keep the last audible level so the desktop mute button can restore it.
+    if (volume > 0) state.volume = volume;
+    applyMuteSetting();
+    this.refresh();
+  }
+
   constructor(public volumeIcon: VolumeSlider, public volumeBars: VolumeBar[], element: HTMLDivElement) {
     super(element);
   }
   initializeVolumeControl(): void {
-    this.volumeIcon.setActionHandler(() => {
-      state.isMuted = !state.isMuted;
-      applyMuteSetting();
-      this.updateVolumeIcon();
-    });
+    this.volumeIcon.setActionHandler(() => this.setVolume(state.isMuted ? state.volume : 0));
     this.domElement.append(this.volumeIcon.domElement);
     for (let index = 0; index < volumeSteps; index++) {
       const fillElement = document.createElement('div'),
@@ -44,19 +52,15 @@ export class VolumeControl extends AnimatedElement<HTMLDivElement> {
       element.append(fillElement);
       bar.initializeClickable();
       element.style.left = `${30 + index * 12}px`;
-      bar.setActionHandler(() => {
-        state.volume = (index + 1) * volumeStep;
-        state.isMuted = false;
-        applyMuteSetting();
-        this.updateVolumeIcon();
-      });
+      bar.setActionHandler(() => this.setVolume((index + 1) * volumeStep));
       this.domElement.append(element);
       this.volumeBars.push(bar);
     }
     initializeVolumeControls();
-    this.updateVolumeIcon();
+    this.refresh();
   }
-  updateVolumeIcon(): void {
+  private refresh(): void {
+    this.mobile.refreshVolume();
     const icon = this.volumeIcon.image;
     icon.domElement.innerHTML = volumeIcon();
     icon.setOpacity(state.isMuted ? opacity.faint : opacity.visible);
@@ -77,50 +81,104 @@ export function createVolumeControl(): VolumeControl {
   control.initializeVolumeControl();
   return control;
 }
-export class ChatVisibilityToggle extends InteractiveElement {
-  constructor(public hiddenChatButton: InteractiveElement, public visibleChatButton: InteractiveElement, element: HTMLDivElement) {
-    super(element);
+
+const trackWidth = 144;
+const trackInset = 24;
+const sliderWidth = trackWidth + 2 * trackInset;
+const minLabelDurationMs = 500;
+
+function createVolumeRow(setVolume: (volume: number) => void) {
+  const row = mobileElement('div', 'mobile-settings-control mobile-settings-volume');
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  const field = mobileElement('div', 'mobile-volume-slider');
+  field.style.setProperty('--track-width', `${trackWidth}px`);
+  field.style.setProperty('--track-inset', `${trackInset}px`);
+  field.style.setProperty('--volume-steps', String(volumeSteps));
+  const thumb = mobileElement('span', 'mobile-volume-thumb');
+  thumb.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  thumb.append(label);
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = String(maxVolume);
+  slider.step = String(volumeStep);
+  slider.setAttribute('aria-label', 'Volume');
+  const refreshVolume = () => {
+    slider.value = String(state.isMuted ? 0 : state.volume);
+    field.style.setProperty('--volume-fraction', String(slider.valueAsNumber / maxVolume));
+    label.textContent = slider.value;
+    icon.innerHTML = volumeIcon();
+  };
+  // The native slider holds the discrete value indicator for at least 500 ms from
+  // interaction start, even for a tap that ends as soon as it begins.
+  let hideLabel: number;
+  let visibleUntil = 0;
+  function showLabel() {
+    window.clearTimeout(hideLabel);
+    visibleUntil = performance.now() + minLabelDurationMs;
+    field.classList.add('show-value');
   }
-  renderChatVisibilityToggle(): void {
-    const mutedImage = createImageContainer(HIDDEN_CHAT_ICON, 26, 2, 2, 26);
-    mutedImage.domElement.style.color = colors.mintLight;
-    mutedImage.setOpacity(opacity.faint);
-    this.hiddenChatButton.domElement.append(mutedImage.domElement);
-    this.hiddenChatButton.initializeClickable();
-    this.hiddenChatButton.setActionHandler(() => {
-      playSound(sounds.click);
-      this.setChatHidden(true);
-    });
-    const soundImage = createImageContainer(HIDDEN_CHAT_ICON, 26, 2, 2, 26);
-    soundImage.domElement.style.color = colors.mintLight;
-    this.visibleChatButton.domElement.append(soundImage.domElement);
-    this.visibleChatButton.initializeClickable();
-    this.visibleChatButton.setActionHandler(() => {
-      playSound(sounds.click);
-      this.setChatHidden(false);
-    });
-    this.setChatHidden(false);
+  function releaseLabel() {
+    hideLabel = window.setTimeout(() => field.classList.remove('show-value'), visibleUntil - performance.now());
   }
-  setChatHidden(hidden: boolean): void {
-    if (hidden) {
-      this.hiddenChatButton.dispose(0);
-      this.domElement.append(this.visibleChatButton.domElement);
-    } else {
-      this.visibleChatButton.dispose(0);
-      this.domElement.append(this.hiddenChatButton.domElement);
-    }
-    const room = getApplication().dialog;
-    if (!(room instanceof RoomController) || room.chatPanel == null) return;
-    const chat = room.chatPanel;
-    for (const widget of [chat.audienceBackground, chat.input, chat.audienceButton, chat.historyButton, chat.floatingMessages, chat.history]) widget.domElement.style.visibility = hidden ? 'hidden' : '';
-  }
-}
-export function createChatVisibilityToggle(): ChatVisibilityToggle {
-  const muted = createInteractiveElement(30, null, null, 30),
-    sound = createInteractiveElement(30, null, null, 30);
-  const element = document.createElement('div'),
-    toggle = new ChatVisibilityToggle(muted, sound, element);
-  toggle.applyElementStyles(element, 30, null, null, 30);
-  toggle.renderChatVisibilityToggle();
-  return toggle;
+
+  // Compete with the Settings vertical scroller before changing the value.
+  // Keep the native input for keyboard, focus and assistive technologies.
+  field.addEventListener('pointerdown', press => {
+    if (!press.isPrimary || press.button !== 0) return;
+    press.preventDefault();
+    field.setPointerCapture(press.pointerId);
+    const bounds = field.getBoundingClientRect();
+    const update = (x: number) => {
+      const localX = sliderWidth * (x - bounds.left) / bounds.width;
+      const fraction = (localX - trackInset) / trackWidth;
+      setVolume(volumeStep * Math.round(Math.max(0, Math.min(1, fraction)) * volumeSteps));
+    };
+    let active = false;
+    const start = (x: number) => {
+      active = true;
+      field.classList.add('adjusting');
+      showLabel();
+      update(x);
+    };
+    const timer = window.setTimeout(() => start(press.clientX), pressDeadline);
+    let dragging = false;
+    const gesture = new AbortController();
+    const options = {signal: gesture.signal};
+    const end = (event: PointerEvent) => {
+      if (event.pointerId !== press.pointerId) return;
+      gesture.abort();
+      window.clearTimeout(timer);
+      if (event.type === 'pointerup' && !active) start(press.clientX);
+      if (!active) return;
+      field.classList.remove('adjusting');
+      releaseLabel();
+    };
+    field.addEventListener('pointermove', event => {
+      if (event.pointerId !== press.pointerId) return;
+      if (!dragging) {
+        const dx = Math.abs(event.clientX - press.clientX);
+        const dy = Math.abs(event.clientY - press.clientY);
+        if (dy > touchSlop && dy > dx) return end(event);
+        if (dx <= touchSlop) return;
+        dragging = true;
+        window.clearTimeout(timer);
+        if (!active) return start(event.clientX);
+      }
+      update(event.clientX);
+    }, options);
+    field.addEventListener('pointerup', end, options);
+    field.addEventListener('lostpointercapture', end, options);
+    field.addEventListener('pointercancel', end, options);
+  });
+  slider.addEventListener('input', () => {
+    setVolume(Number(slider.value));
+    showLabel();
+    releaseLabel();
+  });
+  field.append(slider, thumb);
+  row.append(icon, field);
+  return {row, refreshVolume};
 }

@@ -67,14 +67,7 @@ export class SettingsButton extends ActionCard {
       size: 20, color: colors.brand, fit: true
     });
     this.domElement.append(background.domElement);
-    this.applyAction(() => {
-      playSound(sounds.click);
-      const application = getApplication();
-      if (application.referenceMenu.domElement.isConnected) {
-        application.setReferenceMenuVisible(false);
-        application.showCreditsPage(true);
-      } else application.showCreditsPage(!(application.dialog instanceof ScrollablePage));
-    });
+    this.applyAction(() => getApplication().toggleSettings());
   }
 }
 export function createSettingsButton(): SettingsButton {

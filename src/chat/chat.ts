@@ -1,12 +1,11 @@
 import {roomAction, firestoreDocument} from '../services/protocol';
-import {surfaceSize, radius, timestampWindow, layer, screen, duration} from '../ui/theme';
+import {opacity, surfaceSize, radius, timestampWindow, layer, screen, duration} from '../ui/theme';
 import {colors} from '../ui/palette';
-import {HISTORY_ICON, TEAM_CHAT_ICON, ALL_CHAT_ICON} from '../ui/icons';
-import { AnimatedElement, ImageContainer, TextElement, KeydownHandler, createAnimatedContainer, createImageContainer, createTextElement, createTextInput, runScheduledCallback } from '../ui/elements';
+import {HIDDEN_CHAT_ICON, HISTORY_ICON, TEAM_CHAT_ICON, ALL_CHAT_ICON} from '../ui/icons';
+import { InteractiveElement, createInteractiveElement, AnimatedElement, ImageContainer, TextElement, KeydownHandler, createAnimatedContainer, createImageContainer, createTextElement, createTextInput, runScheduledCallback } from '../ui/elements';
 import { ActionCard, applySurface } from '../ui/components';
 import { ChatLogEntry, ChatMessageContainer } from '../ui/decorative';
 import { ChatInput, LargeTextLabel } from '../ui/stat-widgets';
-import { createChatVisibilityToggle, ChatVisibilityToggle } from '../ui/audio-controls';
 import { getMeasuringElement } from '../ui/measurement';
 import { getApplication, state } from '../app/runtime';
 import type { HomePage } from '../app/home-page';
@@ -319,4 +318,52 @@ export function createSmallTextLabel(text: string): LargeTextLabel {
   element.style.fontSize = '20px';
   element.style.position = '';
   return label;
+}
+
+export class ChatVisibilityToggle extends InteractiveElement {
+  constructor(public hiddenChatButton: InteractiveElement, public visibleChatButton: InteractiveElement, element: HTMLDivElement) {
+    super(element);
+  }
+  renderChatVisibilityToggle(): void {
+    const mutedImage = createImageContainer(HIDDEN_CHAT_ICON, 26, 2, 2, 26);
+    mutedImage.domElement.style.color = colors.mintLight;
+    mutedImage.setOpacity(opacity.faint);
+    this.hiddenChatButton.domElement.append(mutedImage.domElement);
+    this.hiddenChatButton.initializeClickable();
+    this.hiddenChatButton.setActionHandler(() => {
+      playSound(sounds.click);
+      this.setChatHidden(true);
+    });
+    const soundImage = createImageContainer(HIDDEN_CHAT_ICON, 26, 2, 2, 26);
+    soundImage.domElement.style.color = colors.mintLight;
+    this.visibleChatButton.domElement.append(soundImage.domElement);
+    this.visibleChatButton.initializeClickable();
+    this.visibleChatButton.setActionHandler(() => {
+      playSound(sounds.click);
+      this.setChatHidden(false);
+    });
+    this.setChatHidden(false);
+  }
+  setChatHidden(hidden: boolean): void {
+    if (hidden) {
+      this.hiddenChatButton.dispose(0);
+      this.domElement.append(this.visibleChatButton.domElement);
+    } else {
+      this.visibleChatButton.dispose(0);
+      this.domElement.append(this.hiddenChatButton.domElement);
+    }
+    const room = getApplication().dialog;
+    if (!(room instanceof RoomController) || room.chatPanel == null) return;
+    const chat = room.chatPanel;
+    for (const widget of [chat.audienceBackground, chat.input, chat.audienceButton, chat.historyButton, chat.floatingMessages, chat.history]) widget.domElement.style.visibility = hidden ? 'hidden' : '';
+  }
+}
+export function createChatVisibilityToggle(): ChatVisibilityToggle {
+  const muted = createInteractiveElement(30, null, null, 30),
+    sound = createInteractiveElement(30, null, null, 30);
+  const element = document.createElement('div'),
+    toggle = new ChatVisibilityToggle(muted, sound, element);
+  toggle.applyElementStyles(element, 30, null, null, 30);
+  toggle.renderChatVisibilityToggle();
+  return toggle;
 }

@@ -3,7 +3,6 @@ import { getApplication, getSettings, state } from '../app/runtime';
 import { allLanguages } from '../domain/enums';
 import { playSound, sounds } from '../services/audio';
 import { LANGUAGE_ICON } from './icons';
-import { createVolumeRow } from './mobile-volume';
 import type { MobileMainMenu } from './mobile-main-menu';
 
 import {surfaceSize, radius, screen} from './theme';
@@ -231,7 +230,7 @@ function textPair(label: string, detail: string, style: string): HTMLElement {
   return element;
 }
 
-export function createMobileSettings(shell: MobileMainMenu, deleteAccount: () => Promise<unknown>): HTMLElement {
+export function createMobileSettings(shell: MobileMainMenu, volumeRow: HTMLElement, deleteAccount: () => Promise<unknown>): HTMLElement {
   const texts = state.translations;
   const screen = mobileElement('section', 'mobile-settings-screen');
   const languageLabel = texts.getSettingsText('language');
@@ -263,7 +262,7 @@ export function createMobileSettings(shell: MobileMainMenu, deleteAccount: () =>
   titleCard.append(title);
   const store = link('Google Play', 'https://play.google.com/store/apps/details?id=net.godfield');
   store.classList.add('mobile-settings-store');
-  screen.append(createVolumeRow(), language, titleCard, store);
+  screen.append(volumeRow, language, titleCard, store);
 
   const credit = (key: string, major = false) => {
     const {heading, credit} = creditText(key);
