@@ -1465,6 +1465,31 @@ test('a second browser subscribes to Hidden Melee before joining, like the offic
       visitorFlow.indexOf('/api/watch') <
         visitorFlow.indexOf('/api/functions/join-room'),
     );
+    const desktopChat = ownerPage.locator('.web-client-canvas input');
+    await desktopChat.fill('Desktop draft');
+    await ownerPage.setViewportSize({width: 412, height: 732});
+    await ownerPage.getByRole('button', {name: 'Oracle', exact: true}).click();
+    const mobileChat = ownerPage.getByRole('textbox', {name: 'Oracle to All'});
+    assert.equal(await mobileChat.inputValue(), 'Desktop draft');
+    await mobileChat.fill('Edited on mobile');
+    await ownerPage.setViewportSize({width: 1280, height: 720});
+    assert.equal(await desktopChat.inputValue(), 'Edited on mobile');
+    await desktopChat.fill('   ');
+    await desktopChat.press('Enter');
+    await ownerPage.setViewportSize({width: 412, height: 732});
+    assert.equal(await mobileChat.inputValue(), '   ');
+    await mobileChat.fill('Shared draft');
+    await ownerPage.setViewportSize({width: 1280, height: 720});
+    // Retry while the initial history window blocks new messages.
+    for (let attempt = 0; attempt < 6 && await desktopChat.inputValue(); attempt++) {
+      await desktopChat.press('Enter');
+      if (await desktopChat.inputValue()) await ownerPage.waitForTimeout(500);
+    }
+    assert.equal(await desktopChat.inputValue(), '');
+    await ownerPage.setViewportSize({width: 412, height: 732});
+    assert.equal(await mobileChat.inputValue(), '');
+    await ownerPage.setViewportSize({width: 1280, height: 720});
+    assert.equal(await desktopChat.inputValue(), '');
     // Reconnecting an existing member must also work once the room is locked.
     rooms.invoke('set-room-locked', room.users[0].id, {
       mode: 'private',

@@ -1,11 +1,10 @@
 import { AnimatedElement } from '../ui/elements';
 import type { HomePage } from '../app/home-page';
 import { state } from '../app/state';
-import { handleChatInput } from '../chat/chat';
-import { MAX_CHAT_INPUT_LENGTH, MAX_PLAYERS } from '../domain/constants';
+import { MAX_PLAYERS } from '../domain/constants';
 import { TeamSolo, allTeams } from '../domain/enums';
 import type { RoomState } from '../domain/models';
-import { ALL_CHAT_ICON, CLOSE_ICON, SEND_ICON, TEAM_CHAT_ICON, HIDDEN_CHAT_ICON, HISTORY_ICON, LOCK_ICON, ROOM_USERS_ICON } from '../ui/icons';
+import { ALL_CHAT_ICON, CLOSE_ICON, SEND_ICON, HIDDEN_CHAT_ICON, HISTORY_ICON, LOCK_ICON, ROOM_USERS_ICON } from '../ui/icons';
 import { teamBackgroundColor, teamBorderColor } from '../ui/palette';
 import { createSmallTeamIcon } from '../battle/status-widgets';
 import { mobileSoundButton, createFittedLabel, fitLabels, mobileButton, mobileDialog, mobileElement } from '../ui/mobile-controls';
@@ -144,6 +143,7 @@ export class MobilePrivateLobby {
     this.view = null;
     this.logObserver?.disconnect();
     this.logObserver = null;
+    this.room.chatPanel?.unmountMobileInput();
     this.footer.querySelector('form')?.remove();
     this.toolbar.hidden = false;
     this.overlay.hidden = true;
@@ -163,51 +163,22 @@ export class MobilePrivateLobby {
     const close = mobileButton('mobile-private-chat-icon', () => this.dismissFooterView());
     close.innerHTML = CLOSE_ICON;
     close.setAttribute('aria-label', 'Close');
-    const input = document.createElement('input');
-    input.maxLength = MAX_CHAT_INPUT_LENGTH;
-    input.enterKeyHint = 'send';
     const send = document.createElement('button');
     send.type = 'submit';
     send.className = 'mobile-private-chat-icon';
     send.innerHTML = SEND_ICON;
     send.setAttribute('aria-label', 'Send');
     const field = mobileElement('div', 'mobile-private-input-wrap');
-    field.append(input);
-    const self = this.room.gamePage?.playerRoster.findPlayerStatById(this.application.userId);
-    const canUseTeam = self !== null && self !== undefined && self.team !== TeamSolo;
-    const refreshAudience = () => {
-      const audience = state.translations.getPrivateText(chat.isTeamAudience ? 'chatToTeam' : 'chatToAll');
-      input.setAttribute('aria-label', audience);
-      input.placeholder = audience;
-      form.classList.toggle('team-audience', chat.isTeamAudience);
-    };
-    chat.setChatAudience(chat.isTeamAudience);
-    if (canUseTeam) {
-      const team = mobileSoundButton('mobile-private-team-audience', () => {
-        chat.setChatAudience(!chat.isTeamAudience);
-        team.setAttribute('aria-pressed', String(chat.isTeamAudience));
-        refreshAudience();
-        input.focus();
-      });
-      team.innerHTML = TEAM_CHAT_ICON;
-      team.setAttribute('aria-label', state.translations.getPrivateText('chatToTeam'));
-      team.setAttribute('aria-pressed', String(chat.isTeamAudience));
-      team.addEventListener('mousedown', event => event.preventDefault());
-      field.append(team);
-    }
-    refreshAudience();
     form.append(close, field, send);
-    form.addEventListener('submit', async event => {
+    chat.mountMobileInput(field);
+    form.addEventListener('submit', event => {
       event.preventDefault();
-      chat.input.domElement.value = input.value;
-      const request = handleChatInput(chat)('Enter');
-      input.value = chat.input.domElement.value;
-      input.focus();
-      await request;
+      void chat.sendMessage();
+      chat.mobileInput.focus();
     });
     this.toolbar.hidden = true;
     this.footer.append(form);
-    input.focus();
+    chat.mobileInput.focus();
   }
 
   private toggleOverlay(view: 'log' | 'users'): void {

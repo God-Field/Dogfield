@@ -40,6 +40,18 @@ export function mobileDialog(className: string, label: string): HTMLElement {
   return panel;
 }
 
+// Update only the other field so editing never resets the active selection.
+export function shareInputValue(desktop: HTMLInputElement, mobile: HTMLInputElement) {
+  function mirror(source: HTMLInputElement, target: HTMLInputElement) {
+    source.addEventListener('input', () => {
+      if (target.value !== source.value) target.value = source.value;
+    });
+  }
+  mobile.value = desktop.value;
+  mirror(desktop, mobile);
+  mirror(mobile, desktop);
+}
+
 export function mobileTextField(caption: string, value: string) {
   const label = mobileElement('label', 'mobile-home-name');
   const input = document.createElement('input');

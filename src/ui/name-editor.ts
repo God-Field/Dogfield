@@ -1,5 +1,5 @@
 import { createColumn, createSizedBox } from './widget-layout';
-import { mobileElement, mobileSubmit, mobileTextField } from './mobile-controls';
+import { mobileElement, mobileSubmit, mobileTextField, shareInputValue } from './mobile-controls';
 import {surfaceSize, radius, timestampWindow} from './theme';
 import {colors} from './palette';
 import { KeydownHandler, createTextInput, createInteractiveElement } from './elements';
@@ -117,12 +117,7 @@ export function createMobileHome(editor: UserNameEditor): HTMLDivElement {
   const desktopInput = editor.input.domElement;
   const {label, input} = mobileTextField(texts.getHomeText('userName'), desktopInput.value);
   input.enterKeyHint = 'go';
-  input.addEventListener('input', () => {
-    if (desktopInput.value !== input.value) desktopInput.value = input.value;
-  });
-  desktopInput.addEventListener('input', () => {
-    if (input.value !== desktopInput.value) input.value = desktopInput.value;
-  });
+  shareInputValue(desktopInput, input);
   const form = mobileElement('form', 'mobile-home-form');
   const submit = mobileSubmit(form, texts.getHomeText('setUserName'), () => editor.submitUserNameChange(input.value));
   form.append(createColumn([label, submit], 'end'));

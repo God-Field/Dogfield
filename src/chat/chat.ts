@@ -1,3 +1,4 @@
+import {mobileButton, shareInputValue} from '../ui/mobile-controls';
 import {roomAction, firestoreDocument} from '../services/protocol';
 import {opacity, surfaceSize, radius, timestampWindow, layer, screen, duration} from '../ui/theme';
 import {colors} from '../ui/palette';
@@ -74,7 +75,12 @@ export class ChatMessageView extends ActionCard {
   }
 }
 export class ChatPanel extends AnimatedElement<HTMLDivElement> {
-  isTeamAudience = false;
+  private isTeamAudience = false;
+  readonly mobileInput = document.createElement('input');
+  private readonly mobileAudience = mobileButton('mobile-private-team-audience', () => {
+    this.toggleAudience();
+    this.mobileInput.focus();
+  });
   isProcessingMessages = false;
   allMessagesUnsubscribe: (() => void) | null = null;
   teamMessagesUnsubscribe: (() => void) | null = null;
@@ -86,23 +92,26 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     this.input.setBorderRadius(radius.small);
     this.input.setBackgroundColor(colors.inputYellow);
     this.input.applyNormalTextStyle(20, colors.text);
-    this.input.domElement.maxLength = MAX_CHAT_INPUT_LENGTH;
-    this.input.setKeydownHandler(handleChatInput(this));
+    this.input.domElement.maxLength = this.mobileInput.maxLength = MAX_CHAT_INPUT_LENGTH;
+    shareInputValue(this.input.domElement, this.mobileInput);
+    this.mobileInput.enterKeyHint = 'send';
+    this.mobileAudience.innerHTML = TEAM_CHAT_ICON;
+    this.mobileAudience.setAttribute('aria-label', state.translations.getPrivateText('chatToTeam'));
+    this.mobileAudience.addEventListener('mousedown', event => event.preventDefault());
+    this.input.setKeydownHandler(key => {
+      if (key === 'Enter') return this.sendMessage();
+      if (key === 'ArrowUp') this.toggleAudience();
+      if (key === 'ArrowDown') this.toggleHistory();
+    });
     this.domElement.append(this.input.domElement);
     this.audienceButton.domElement.style.left = '290px';
-    this.audienceButton.setActionHandler(() => {
-      playSound(sounds.click);
-      this.setChatAudience(!this.isTeamAudience);
-    });
+    this.audienceButton.setActionHandler(() => this.toggleAudience());
     this.domElement.append(this.audienceButton.domElement);
     this.setChatAudience(false);
     this.historyButton.domElement.style.left = '470px';
     this.historyButton.setMessageMarkup(HISTORY_ICON, colors.brand);
     this.historyButton.setMessageText(state.translations.getPrivateText('chatLog'), colors.brand);
-    this.historyButton.setActionHandler(() => {
-      playSound(sounds.click);
-      this.setChatHistoryVisible(!this.history.domElement.isConnected);
-    });
+    this.historyButton.setActionHandler(() => this.toggleHistory());
     this.domElement.append(this.historyButton.domElement);
     this.visibilityToggle.domElement.style.left = '650px';
     this.domElement.append(this.visibilityToggle.domElement);
@@ -110,29 +119,67 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     if (!(room instanceof RoomController)) throw new Error('Chat requires an active room');
     room.domElement.append(this.floatingMessages.domElement);
   }
-  private getPlayerTeam(): Team | null {
-    const application = getApplication(),
-      room = application.dialog;
-    return room instanceof RoomController ? room.gamePage?.playerRoster.findPlayerStatById(application.userId)?.team ?? null : null;
+  private toggleHistory(): void {
+    playSound(sounds.click);
+    this.setChatHistoryVisible(!this.history.domElement.isConnected);
   }
-  setChatAudience(teamOnly: boolean): void {
-    this.isTeamAudience = teamOnly && this.getPlayerTeam() !== null;
+  private toggleAudience(): void {
+    playSound(sounds.click);
+    this.setChatAudience(!this.isTeamAudience);
+  }
+  private get chatTeam(): Team | null {
+    const {dialog, userId} = getApplication();
+    if (!(dialog instanceof RoomController)) return null;
+    const team = dialog.gamePage?.playerRoster.findPlayerStatById(userId)?.team;
+    return team && team !== TeamSolo ? team : null;
+  }
+  mountMobileInput(field: HTMLElement): void {
+    field.append(this.mobileInput);
+    if (this.chatTeam) field.append(this.mobileAudience);
+    this.setChatAudience(this.isTeamAudience);
+  }
+  unmountMobileInput(): void {
+    this.mobileInput.remove();
+    this.mobileAudience.remove();
+  }
+  private setChatAudience(teamOnly: boolean): void {
+    this.isTeamAudience = teamOnly && this.chatTeam !== null;
     const color = this.isTeamAudience ? colors.periwinkle : colors.brand;
+    const label = state.translations.getPrivateText(this.isTeamAudience ? 'chatToTeam' : 'chatToAll');
     this.audienceBackground.setBackgroundColor(this.isTeamAudience ? colors.periwinkle : null);
     this.input.domElement.style.color = this.isTeamAudience ? colors.periwinkle : colors.text;
     this.audienceButton.setMessageMarkup(this.isTeamAudience ? TEAM_CHAT_ICON : ALL_CHAT_ICON, color);
-    this.audienceButton.setMessageText(state.translations.getPrivateText(this.isTeamAudience ? 'chatToTeam' : 'chatToAll'), color);
+    this.audienceButton.setMessageText(label, color);
+    this.mobileInput.setAttribute('aria-label', label);
+    this.mobileInput.placeholder = label;
+    this.mobileInput.form?.classList.toggle('team-audience', this.isTeamAudience);
+    this.mobileAudience.setAttribute('aria-pressed', String(this.isTeamAudience));
   }
   refreshTeamChatSubscription(): void {
     if (this.allMessagesUnsubscribe === null) this.allMessagesUnsubscribe = this.subscribeToAllRoomMessages();
-    const team = this.getPlayerTeam();
-    if (team === null) {
-      if (this.teamMessagesUnsubscribe !== null) {
-        this.teamMessagesUnsubscribe();
-        this.teamMessagesUnsubscribe = null;
+    const team = this.chatTeam;
+    if (!team) {
+      this.teamMessagesUnsubscribe?.();
+      this.teamMessagesUnsubscribe = null;
+      if (this.isTeamAudience) {
+        // Never carry an unsent team message into the public channel after a battle.
+        this.input.domElement.value = this.mobileInput.value = '';
         this.setChatAudience(false);
       }
-    } else if (team !== TeamSolo && this.teamMessagesUnsubscribe === null) this.teamMessagesUnsubscribe = this.subscribeToPrivateRoomMessages(team);
+    } else {
+      this.teamMessagesUnsubscribe ??= this.subscribeToPrivateRoomMessages(team);
+    }
+  }
+  async sendMessage(): Promise<null> {
+    const {dialog, userId} = getApplication();
+    if (!(dialog instanceof RoomController)) throw new Error('Chat requires an active room');
+    if (this.isWithinChatHistoryWindow(this.isTeamAudience) || this.countMessagesFromUser(userId) >= MAX_CHAT_MESSAGES_PER_USER) return null;
+    const text = trimText(this.input.domElement.value);
+    const team = this.isTeamAudience ? this.chatTeam : null;
+    if (!text || (this.isTeamAudience && !team)) return null;
+    this.input.domElement.value = this.mobileInput.value = '';
+    return dialog.sendRoomActionWithPayload(roomAction.postMessage,
+      new Map<string, unknown>([['text', text], ['team', team?.key ?? null]]));
   }
   isWithinChatHistoryWindow(teamOnly: boolean): boolean {
     return new Timestamp(Date.now(), 0, false).isBefore((teamOnly ? this.teamMessagesStartedAt : this.allMessagesStartedAt).addMicroseconds(timestampWindow.chatHistory));
@@ -205,39 +252,6 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     this.floatingMessages.dispose(0);
     this.disposeElement(0);
   }
-}
-export function handleChatInput(panel: ChatPanel): (key: string) => Promise<null> {
-  return async key => {
-    switch (key) {
-      case 'ArrowUp':
-        playSound(sounds.click);
-        panel.setChatAudience(!panel.isTeamAudience);
-        return null;
-      case 'ArrowDown':
-        playSound(sounds.click);
-        panel.setChatHistoryVisible(!panel.history.domElement.isConnected);
-        return null;
-      case 'Enter':
-        break;
-      default:
-        return null;
-    }
-    if (panel.isWithinChatHistoryWindow(panel.isTeamAudience)) return null;
-    const application = getApplication();
-    if (
-      panel.countMessagesFromUser(application.userId) >=
-      MAX_CHAT_MESSAGES_PER_USER
-    ) return null;
-    const input = panel.input.domElement,
-      text = trimText(input.value);
-    if (text.length === 0) return null;
-    input.value = '';
-    const room = application.dialog;
-    if (!(room instanceof RoomController)) throw new Error('Chat requires an active room');
-    const team = room.gamePage?.playerRoster.findPlayerStatById(application.userId)?.team ?? null;
-    if (panel.isTeamAudience && team === null) return null;
-    return await room.sendRoomActionWithPayload(roomAction.postMessage, new Map<string, unknown>([['text', text], ['team', panel.isTeamAudience ? team!.key : null]]));
-  };
 }
 export function handleIncomingChatMessage(panel: ChatPanel, teamOnly: boolean, application: HomePage): (data: Map<string, unknown>) => void {
   return data => {
