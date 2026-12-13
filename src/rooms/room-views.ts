@@ -19,7 +19,7 @@ import {createTiebreakBadge} from '../ui/stat-widgets';
 import {createChatPanel} from '../chat/chat';
 import {LobbyUserList, RoomLockDialog, RoomLockToggle} from './lobby-controls';
 import {createMatchmakingPage} from './matchmaking-page';
-import {createTrainingLobbyPanel} from './training-lobby';
+import {createTrainingLobby} from './training-lobby';
 import type {GameState, RoomState} from '../domain/models';
 import {first} from '../shared/collections';
 import {notNull, UNSET} from '../shared/values';
@@ -28,17 +28,14 @@ import {RoomController} from './room-controller';
 import type {HomePage} from '../app/home-page';
 import {getApplication} from '../app/runtime';
 import {desktopBattle, mobileBattleLayout, portraitBattle, useMobileLayout, usePortraitBattle} from '../ui/mobile-layout';
-import {createMobileTrainingLobby} from './mobile-training';
 import {createMobileDuelWaiting} from './mobile-duel';
 import {MobilePrivateLobby} from './mobile-private';
 
 // Training choices come from local settings. Keep the same view across the
 // first snapshot, but only enable it once the server confirms membership.
 export function prepareTrainingLobby(room: RoomController, application: HomePage) {
-  const panel = createTrainingLobbyPanel();
-  const mobile = createMobileTrainingLobby(application.mobileMenu, room, panel);
-  mobile.inert = true;
-  room.trainingLobby = {panel, mobile};
+  room.trainingLobby = createTrainingLobby(room, application);
+  room.trainingLobby.mobile.inert = true;
   return room.trainingLobby;
 }
 

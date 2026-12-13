@@ -1129,6 +1129,15 @@ test('local client signs in and plays through HTTP snapshots', async () => {
       .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]')
       .click();
     await resizeDesktop(960, 580);
+    const desktopButton = text => page.getByText(text, {exact: true})
+      .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]');
+    await desktopButton('2 trainees').click();
+    await desktopButton('3').click();
+    await page.setViewportSize({width: 412, height: 732});
+    await page.getByRole('button', {name: '3 trainees'}).click();
+    await page.getByRole('dialog', {name: 'Trainees'}).getByRole('button', {name: '2'}).click();
+    await resizeDesktop(960, 580);
+    await desktopButton('2 trainees').waitFor();
     await page
       .getByText('Start Battle', {
         exact: true,

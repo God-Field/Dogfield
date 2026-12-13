@@ -10,7 +10,7 @@ import { callCloudFunction, subscribeToFirestoreDocument } from '../services/fir
 import { ignoreCancelledAnimation, runScheduledCallback } from '../ui/elements';
 import { handleRoomEvent } from '../app/room-page';
 import { createScreenBackground } from '../ui/assets';
-import type { TrainingLobbyPanel } from './training-lobby';
+import type { createTrainingLobby } from './training-lobby';
 import type { MatchmakingPage } from './matchmaking-page';
 import type { LobbyUserList, RoomLockToggle } from './lobby-controls';
 import type { ChatPanel } from '../chat/chat';
@@ -23,7 +23,7 @@ export class RoomController extends DisposablePanel {
   isClosed = false;
   isJoining = false;
   isLeaving = false;
-  trainingLobby: {panel: TrainingLobbyPanel; mobile: HTMLElement} | null = null;
+  trainingLobby: ReturnType<typeof createTrainingLobby> | null = null;
   matchmakingPage: MatchmakingPage | null = null;
   mobilePrivateLobby: MobilePrivateLobby | null = null;
   userList: LobbyUserList | null = null;

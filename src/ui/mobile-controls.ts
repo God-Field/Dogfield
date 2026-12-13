@@ -97,3 +97,11 @@ export function fitLabels(parent: HTMLElement): void {
     while (height && label.offsetHeight > height && fontSize > 1) label.style.fontSize = `${--fontSize}px`;
   }
 }
+
+export function createPicker(title: string, style: string): HTMLElement {
+  const panel = mobileDialog(style, title);
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  panel.append(heading);
+  return panel;
+}

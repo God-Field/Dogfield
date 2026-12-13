@@ -1,3 +1,5 @@
+import {createPicker, mobileElement, mobileSoundButton} from '../ui/mobile-controls';
+import type {MobileMainMenu} from '../ui/mobile-main-menu';
 import {surfaceSize, radius} from '../ui/theme';
 import {colors} from '../ui/palette';
 import { AnimatedElement, createAnimatedContainer, createInteractiveElement } from '../ui/elements';
@@ -117,4 +119,33 @@ export function createTiebreakPanel(onSelect: TiebreakSelection): TiebreakPanel 
   });
   panel.renderTiebreakStatus(onSelect);
   return panel;
+}
+
+export function createMobileGfBadge(value: number | null): HTMLElement {
+  const badge = mobileElement('span', 'mobile-gf-choice');
+  if (value === null) {
+    badge.classList.add('none');
+    badge.textContent = state.translations.getPrivateText('tiebreakNone');
+  } else {
+    const amount = document.createElement('span');
+    amount.textContent = String(value);
+    badge.append('G.F.', amount);
+  }
+  return badge;
+}
+
+export function openMobileTiebreakPicker(shell: MobileMainMenu, onSelect: (gf: number | null) => void): void {
+  const title = state.translations.getPrivateText('tiebreak');
+  const panel = createPicker(title, 'mobile-gf-picker');
+  const options = mobileElement('div', 'mobile-gf-grid');
+  for (const value of [...TIEBREAK_VALUES, null]) {
+    const option = mobileSoundButton('mobile-gf-option', () => {
+      shell.closeDialog();
+      onSelect(value);
+    });
+    option.append(createMobileGfBadge(value));
+    options.append(option);
+  }
+  panel.append(options);
+  shell.showDialog(panel);
 }

@@ -13,7 +13,7 @@ import { mobileSoundButton, createFittedLabel, fitLabels, mobileButton, mobileDi
 import { useMobileLayout } from '../ui/mobile-layout';
 import { screen } from '../ui/theme';
 import { canStartLobbyGame, shuffleLobbyTeams, startLobbyGame, toggleLobbyEntry, type MatchmakingPage } from './matchmaking-page';
-import { createMobileGfBadge, openMobileTiebreakPicker } from './mobile-pickers';
+import { createMobileGfBadge, openMobileTiebreakPicker } from './tiebreak-controls';
 import type { RoomController } from './room-controller';
 
 export class MobilePrivateLobby {
