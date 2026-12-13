@@ -1,4 +1,4 @@
-import {mobileButton, shareInputValue} from '../ui/mobile-controls';
+import {mobileButton, mobileElement, shareInputValue} from '../ui/mobile-controls';
 import {roomAction, firestoreDocument} from '../services/protocol';
 import {opacity, surfaceSize, radius, timestampWindow, layer, screen, duration} from '../ui/theme';
 import {colors} from '../ui/palette';
@@ -6,7 +6,6 @@ import {HIDDEN_CHAT_ICON, HISTORY_ICON, TEAM_CHAT_ICON, ALL_CHAT_ICON} from '../
 import { InteractiveElement, createInteractiveElement, AnimatedElement, ImageContainer, TextElement, KeydownHandler, createAnimatedContainer, createImageContainer, createTextElement, createTextInput, runScheduledCallback } from '../ui/elements';
 import { ActionCard, applySurface } from '../ui/components';
 import { ChatLogEntry, ChatMessageContainer } from '../ui/decorative';
-import { ChatInput, LargeTextLabel } from '../ui/stat-widgets';
 import { getMeasuringElement } from '../ui/measurement';
 import { getApplication, state } from '../app/runtime';
 import type { HomePage } from '../app/home-page';
@@ -18,40 +17,49 @@ import { Timestamp } from '../shared/timestamp';
 import { trimText, stringify } from '../shared/values';
 import { subscribeToFirestoreDocument } from '../services/firebase';
 import {sounds, playSound} from '../services/audio';
-export class ChatLog extends AnimatedElement<HTMLDivElement> {
-  constructor(public messageEntries: ChatLogEntry[], element: HTMLDivElement) {
-    super(element);
+
+function appendMessageText(parent: HTMLElement, message: ChatMessage, size: number) {
+  function append(text: string, color: string, shadow: string) {
+    const label = createTextElement(text, size * 1.25, null, null, null);
+    label.domElement.style.position = '';
+    label.applyTextStyle(size, color, true);
+    label.setTextShadow(shadow);
+    parent.append(label.domElement);
   }
-  getContentHeight(): number {
+  append(stringify(message.sender) + ': ', colors.brand, colors.mintLight);
+  append(message.messageText, message.isTeamMessage ? colors.periwinkle : colors.mintLight,
+    message.isTeamMessage ? colors.mintLight : colors.text);
+}
+
+export class ChatLog extends AnimatedElement<HTMLDivElement> {
+  readonly mobile = mobileElement('section', 'mobile-private-log');
+  private readonly messageEntries: ChatLogEntry[] = [];
+
+  private getContentHeight(): number {
     return this.messageEntries.reduce((height, entry) => height + entry.getHeight() + 1, 0);
   }
   appendMessage(message: ChatMessage): void {
-    while (this.getContentHeight() > this.getHeight() + 50) this.messageEntries.shift()!.dispose(0);
-    const element = document.createElement('div'),
-      entry = new ChatLogEntry(element);
-    entry.applyElementStyles(element, 25, null, null, 550);
-    const prefix = stringify(message.sender) + ': ';
-    const text = createTextElement(prefix + message.messageText, null, null, null, null),
-      measure = getMeasuringElement().domElement;
-    text.domElement.style.fontSize = '20px';
-    text.domElement.style.fontWeight = 'bold';
-    measure.textContent = text.getText();
+    while (this.getContentHeight() > this.getHeight() + 50) {
+      this.messageEntries.shift()!.dispose(0);
+      this.mobile.firstElementChild?.remove();
+    }
+    const element = document.createElement('div');
+    const entry = new ChatLogEntry(element);
+    entry.applyElementStyles(element, 25, 15, null, 550);
+    appendMessageText(element, message, 20);
+    const measure = getMeasuringElement().domElement;
+    measure.textContent = element.textContent;
     measure.style.fontWeight = 'bold';
     measure.style.fontSize = '20px';
-    const width = measure.offsetWidth;
+    if (measure.offsetWidth > entry.getWidth()) entry.setHeight(50);
     measure.textContent = '';
-    if (width > entry.getWidth()) element.style.height = '50px';
-    const sender = createSmallTextLabel(prefix);
-    sender.applyTextStyle(20, colors.brand, true);
-    sender.setTextShadow(colors.mintLight);
-    element.append(sender.domElement);
-    const body = createSmallTextLabel(message.messageText);
-    body.applyTextStyle(20, message.isTeamMessage ? colors.periwinkle : colors.mintLight, true);
-    body.setTextShadow(message.isTeamMessage ? colors.mintLight : colors.text);
-    element.append(body.domElement);
-    element.style.left = '15px';
     this.domElement.append(element);
     this.messageEntries.push(entry);
+
+    const mobileLine = document.createElement('p');
+    appendMessageText(mobileLine, message, 20);
+    this.mobile.append(mobileLine);
+    if (this.mobile.isConnected) this.mobile.scrollTop = this.mobile.scrollHeight;
     let top = this.getHeight() - this.getContentHeight();
     for (const line of this.messageEntries) {
       line.domElement.style.top = `${top}px`;
@@ -223,14 +231,7 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     container.applyElementStyles(element, 100, null, null, 1060);
     element.style.left = '10px';
     element.style.pointerEvents = 'none';
-    const sender = createLargeTextElement(stringify(message.sender) + ': ');
-    sender.applyTextStyle(40, colors.brand, true);
-    sender.setTextShadow(colors.mintLight);
-    element.append(sender.domElement);
-    const body = createLargeTextElement(message.messageText);
-    body.applyTextStyle(40, message.isTeamMessage ? colors.periwinkle : colors.mintLight, true);
-    body.setTextShadow(message.isTeamMessage ? colors.mintLight : colors.text);
-    element.append(body.domElement);
+    appendMessageText(element, message, 40);
     element.style.top = '660px';
     this.floatingMessages.domElement.append(element);
     await container.animateToPosition({top: -120}, duration.chatScroll, null);
@@ -283,7 +284,7 @@ export function createChatPanel(): ChatPanel {
   messages.domElement.style.zIndex = layer.overlay;
   messages.domElement.style.pointerEvents = 'none';
   const logElement = document.createElement('div'),
-    log = new ChatLog([], logElement);
+    log = new ChatLog(logElement);
   log.applyElementStyles(logElement, screen.height, 500, null, 580);
   const logBackground = createAnimatedContainer(screen.height, 10, null, 560);
   applySurface(logBackground, {height: screen.height, left: 10, width: 560, background: colors.chatGreen});
@@ -314,26 +315,6 @@ export function createChatMessageView(): ChatMessageView {
   view.initializeClickable();
   return view;
 }
-export function createLargeTextElement(text: string): ChatInput {
-  const element = document.createElement('span'),
-    label = new ChatInput(element);
-  label.applyElementStyles(element, 50, null, null, null);
-  label.setText(text, 50, null, null, null);
-  element.style.fontSize = '40px';
-  element.style.fontWeight = 'bold';
-  element.style.position = '';
-  return label;
-}
-export function createSmallTextLabel(text: string): LargeTextLabel {
-  const element = document.createElement('span'),
-    label = new LargeTextLabel(element);
-  label.applyElementStyles(element, 25, null, null, null);
-  label.setText(text, 25, null, null, null);
-  element.style.fontSize = '20px';
-  element.style.position = '';
-  return label;
-}
-
 export class ChatVisibilityToggle extends InteractiveElement {
   constructor(public hiddenChatButton: InteractiveElement, public visibleChatButton: InteractiveElement, element: HTMLDivElement) {
     super(element);

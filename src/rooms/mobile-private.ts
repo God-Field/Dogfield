@@ -20,7 +20,6 @@ export class MobilePrivateLobby {
   private readonly toolbar = mobileElement('div', 'mobile-private-toolbar');
   private readonly overlay = mobileElement('section', 'mobile-private-footer-overlay');
   private readonly layout = mobileElement('div', 'mobile-private-lobby');
-  private readonly log = mobileElement('section', 'mobile-private-log');
   private readonly entries = mobileElement('div', 'mobile-private-entries');
   private readonly teams = new Map(allTeams.map(team => [team, this.createTeamButton(team)]));
   private readonly count: HTMLButtonElement;
@@ -31,11 +30,9 @@ export class MobilePrivateLobby {
   private lobby: RoomState | null = null;
   private lockToggle: HTMLButtonElement | null = null;
   private decorateMessages = true;
-  private logObserver: MutationObserver | null = null;
 
   constructor(private readonly room: RoomController, private readonly application: HomePage) {
     const texts = state.translations;
-    this.log.hidden = true;
     const layout = mobileElement('div', 'mobile-private-teams');
     const solo = this.teamColumn(texts.getPrivateText('solo'), [this.teams.get(TeamSolo)!]);
     const teams = this.teamColumn(texts.getPrivateText('teams'), allTeams.slice(1).map(team => this.teams.get(team)!));
@@ -61,7 +58,7 @@ export class MobilePrivateLobby {
     name.textContent = application.userName;
     this.toolbar.append(name, chat, log, this.count);
     new ResizeObserver(() => fitLabels(this.toolbar)).observe(this.toolbar);
-    this.footer.append(this.toolbar, this.log, this.overlay);
+    this.footer.append(this.toolbar, this.overlay);
   }
 
   private createTeamButton(team: (typeof allTeams)[number]): HTMLButtonElement {
@@ -141,14 +138,12 @@ export class MobilePrivateLobby {
   dismissFooterView(): boolean {
     if (this.view === null) return false;
     this.view = null;
-    this.logObserver?.disconnect();
-    this.logObserver = null;
+    this.room.chatPanel?.history.mobile.remove();
     this.room.chatPanel?.unmountMobileInput();
     this.footer.querySelector('form')?.remove();
     this.toolbar.hidden = false;
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
-    this.log.hidden = true;
     this.layout.hidden = false;
     this.mountFloatingMessages();
     return true;
@@ -191,23 +186,11 @@ export class MobilePrivateLobby {
       this.renderUsers();
     } else {
       this.layout.hidden = true;
-      this.log.hidden = false;
       this.mountFloatingMessages();
-      const history = this.room.chatPanel?.history;
-      if (!history) return;
-      const update = () => {
-        // Reuse the sender and body styling of the desktop Oracle Log.
-        const lines = history.messageEntries.map(entry => {
-          const line = document.createElement('p');
-          line.append(...Array.from(entry.domElement.children, part => part.cloneNode(true)));
-          return line;
-        });
-        this.log.replaceChildren(...lines);
-        this.log.scrollTop = this.log.scrollHeight;
-      };
-      this.logObserver = new MutationObserver(update);
-      this.logObserver.observe(history.domElement, {childList: true});
-      update();
+      const log = this.room.chatPanel?.history.mobile;
+      if (!log) return;
+      this.footer.append(log);
+      log.scrollTop = log.scrollHeight;
     }
   }
 

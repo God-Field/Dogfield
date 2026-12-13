@@ -6,16 +6,6 @@ import { AnimatedElement, TextElement, createTextElement } from './elements';
 import { Card } from './components';
 import { parseInteger } from '../shared/values';
 import { transferStat } from '../engine/stats';
-export class ChatInput extends TextElement {
-  constructor(element: HTMLSpanElement) {
-    super(element);
-  }
-}
-export class LargeTextLabel extends TextElement {
-  constructor(element: HTMLSpanElement) {
-    super(element);
-  }
-}
 export class StatLabel extends TextElement {
   constructor(element: HTMLSpanElement) {
     super(element);
