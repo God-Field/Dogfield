@@ -13,7 +13,7 @@ import { preloadGameArtwork, createScreenBackground, createStoreBadge } from '..
 import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/audio';
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
-import { createDuelMenu } from '../rooms/duel-menu';
+import { createDuelMenu, createMobileDuelMenu } from '../rooms/duel-menu';
 import { createBackButton, createSettingsButton, createLanguageDropdown, HomePageLayer, ScrollablePage, CreditsPage, HomeDialogLayer } from '../ui/home-controls';
 import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
@@ -22,7 +22,6 @@ import { BattleViewport } from '../battle/mobile-viewport';
 import { MobileMainMenu, type MobileMenuPage } from '../ui/mobile-main-menu';
 import { createMobileReferenceMenu } from '../reference/mobile-menu';
 import { createMobileSettings } from '../ui/mobile-settings';
-import { createMobileDuelMenu } from '../rooms/mobile-duel';
 import { prepareTrainingLobby, refreshBattleOrientation } from '../rooms/room-views';
 import { useMobileLayout } from '../ui/mobile-layout';
 
@@ -171,7 +170,7 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
         if (mode === GameModeDuel) {
           const duelMenu = createDuelMenu();
           this.setHomeDialog(duelMenu);
-          const mobile = createMobileDuelMenu(duelMenu.summary, () => this.createRoomWithLanguage(GameModeDuel, state.language));
+          const mobile = createMobileDuelMenu(duelMenu.summary);
           this.mobileMenu.setPage('duel', mobile.element, mobile.footer, mobile.dismissRanking);
           return;
         }

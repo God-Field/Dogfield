@@ -28,7 +28,7 @@ import {RoomController} from './room-controller';
 import type {HomePage} from '../app/home-page';
 import {getApplication} from '../app/runtime';
 import {desktopBattle, mobileBattleLayout, portraitBattle, useMobileLayout, usePortraitBattle} from '../ui/mobile-layout';
-import {createMobileDuelWaiting} from './mobile-duel';
+import {createMobileDuelWaiting} from './duel-menu';
 import {MobilePrivateLobby} from './mobile-private';
 
 // Training choices come from local settings. Keep the same view across the

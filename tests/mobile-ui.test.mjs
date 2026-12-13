@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { BASE_RATING } from '../src/domain/constants.ts';
+import { duelRankingRows } from '../src/rooms/duel-menu.ts';
 import { CategorySundries } from '../src/domain/enums.ts';
 import { groupBreak } from '../src/reference/catalog.ts';
 import { whileDisabled } from '../src/ui/mobile-controls.ts';
@@ -42,4 +44,16 @@ test('Bible sundries retain separate mobile and desktop row breaks', () => {
     assert.equal(groupBreak(phenomenon, view), 'section');
     assert.equal(groupBreak(phenomenon, view === 'mobile' ? 'desktop' : 'mobile'), undefined);
   }
+});
+
+test('both Duel layouts use competition ranks and preserve incomplete records', () => {
+  const player = (userName, rating) => new Map([['userName', userName], ['rating', rating]]);
+  assert.deepEqual(duelRankingRows([player('A', 50), player('B', 50), player('C', 20), null, player(1, 0.1)]), [
+    {rank: '1', userName: 'A', score: String(BASE_RATING + 50)},
+    {rank: '1', userName: 'B', score: String(BASE_RATING + 50)},
+    {rank: '3', userName: 'C', score: String(BASE_RATING + 20)},
+    {rank: '4', userName: '', score: String(BASE_RATING)},
+    {rank: '4', userName: '', score: String(BASE_RATING)},
+  ]);
+  assert.deepEqual(duelRankingRows(undefined), []);
 });
