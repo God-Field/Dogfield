@@ -1,7 +1,7 @@
 import {roomAction} from '../services/protocol';
 import {screen} from '../ui/theme';
 import {RoomController} from '../rooms/room-controller';
-import {GameModePrivate, type GameMode} from '../domain/enums';
+import {GameModeDuel, GameModePrivate, type GameMode} from '../domain/enums';
 import type {RoomUser} from '../domain/models';
 import {decodeLobbyState} from '../domain/decode';
 import {appendAll} from '../shared/collections';
@@ -16,7 +16,8 @@ export function createRoomController(mode: GameMode, roomId: string): RoomContro
   const users: RoomUser[] = [];
   const element = document.createElement('div');
   const room = new RoomController(mode, roomId, users, new Timestamp(Date.now(), 0, false), element);
-  room.applyElementStyles(element, screen.height, null, 30, screen.width);
+  element.classList.add('room-route');
+  room.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
   room.openRoom();
   return room;
 }
@@ -27,6 +28,7 @@ function hasRoomUser(users: {userId: string}[], userId: string | null): boolean 
 
 export function handleRoomEvent(room: RoomController): (data: LobbyData) => void {
   return data => {
+    if (room.isClosed) return;
     const application = getApplication();
     if (data.documentState === 0) {
       window.location.reload();
@@ -58,6 +60,7 @@ export function handleRoomEvent(room: RoomController): (data: LobbyData) => void
     if (room.mode === GameModePrivate) {
       renderPrivateRoomControls(room, lobby, application);
     }
+    application.refreshBattleViewport();
   };
 }
 
@@ -65,7 +68,7 @@ function handleMissingRoomUser(room: RoomController, application: HomePage): voi
   const wasRoomMember = room.findRoomUser(application.userId) !== null;
   if (wasRoomMember || application.isRestoringRoom) {
     application.isRestoringRoom = false;
-    application.openHomePage(null);
+    application.openHomePage(room.isLeaving && room.mode === GameModeDuel ? room.mode : null);
     return;
   }
 

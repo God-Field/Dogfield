@@ -152,9 +152,7 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
       this.domElement.append(this.startButton.domElement);
     }
     this.shuffleButton.setDisabled(update.entries.length < 3);
-    const teamCount = new Set(update.entries.map(entry => entry.team)).size;
-    const canStart = update.entries.length >= 2 && (update.entries[0]!.team === TeamSolo || teamCount >= 2 && teamCount < update.entries.length);
-    this.startButton.setDisabled(!canStart);
+    this.startButton.setDisabled(!canStartLobbyGame(update.entries));
   }
   override dispose(unused?: unknown): void {
     super.dispose(unused);
@@ -162,6 +160,10 @@ export class MatchmakingPage extends AnimatedElement<HTMLDivElement> {
   updateMatchmakingTeams(update: RoomState): void {
     this.renderMatchmakingTeams(update, false);
   }
+}
+export function canStartLobbyGame(entries: readonly RoomPlayer[]): boolean {
+  const teamCount = new Set(entries.map(entry => entry.team)).size;
+  return entries.length >= 2 && (entries[0]!.team === TeamSolo || teamCount >= 2 && teamCount < entries.length);
 }
 export function createMatchmakingPage(): MatchmakingPage {
   const playersElement = document.createElement('div'),

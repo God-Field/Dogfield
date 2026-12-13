@@ -1,4 +1,4 @@
-import {MAX_PLAYERS} from '../domain/constants';
+import {MAX_PLAYERS, MIN_PLAYERS} from '../domain/constants';
 import {roomAction} from '../services/protocol';
 import {surfaceSize, radius, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
@@ -69,7 +69,7 @@ export class PlayerCountButton extends ActionCard {
       playSound(sounds.click);
       getApplication().createHomeDimmer(createPlayerCountPanel(this));
     });
-    this.renderPlayerCount(getSettings().trainingPlayerCount ?? 2);
+    this.renderPlayerCount(getSettings().trainingPlayerCount ?? MIN_PLAYERS);
   }
   renderPlayerCount(count: number): void {
     this.selectedCount = count;
@@ -94,7 +94,7 @@ export class PlayerCountPanel extends Card {
       height: 60, left: 10, top: 25, width: 460,
       size: 50, color: colors.brandBlue, bold: true, fit: true
     });
-    for (let count = 2; count <= MAX_PLAYERS; count++) {
+    for (let count = MIN_PLAYERS; count <= MAX_PLAYERS; count++) {
       const element = document.createElement('div'),
         option = new PlayerCountOption(element);
       option.renderCard({
@@ -111,7 +111,7 @@ export class PlayerCountPanel extends Card {
         getApplication().setHomeBanner(null);
         this.button!.renderPlayerCount(count);
         const settings = getSettings();
-        settings.trainingPlayerCount = count === 2 ? null : count;
+        settings.trainingPlayerCount = count === MIN_PLAYERS ? null : count;
         settings.saveSettings();
       });
       this.domElement.append(element);
@@ -130,7 +130,12 @@ export function submitStartGameRequest(panel: TrainingLobbyPanel, application: R
     playSound(sounds.click);
     const room = application.dialog;
     if (!(room instanceof RoomController)) throw new Error('No active room');
-    await room.sendRoomActionWithPayload(roomAction.startGame, new Map<string, unknown>([['lang', state.language.key], ['playerCount', panel.playerCount.count], ['gf', panel.tiebreak.selectedGf]]));
+    await startTrainingGame(room, panel.playerCount.count, panel.tiebreak.selectedGf);
     return null;
   };
+}
+
+export function startTrainingGame(room: RoomController, playerCount: number, gf: number | null): Promise<null> {
+  return room.sendRoomActionWithPayload(roomAction.startGame,
+    new Map<string, unknown>([['lang', state.language.key], ['playerCount', playerCount], ['gf', gf]]));
 }

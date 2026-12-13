@@ -1,0 +1,479 @@
+.mobile-private-screen {
+  position: relative;
+  display: grid;
+}
+
+.mobile-private-lobby:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+/* The app hangs the portrait lobby from the top and scrolls it on short screens. */
+@media (orientation: portrait) {
+  .mobile-private-lobby:not([hidden]) {
+    padding-block: 95px 32px;
+  }
+}
+
+.mobile-private-log {
+  box-sizing: border-box;
+  width: var(--content-width);
+  margin-inline: auto;
+  padding: 15px 10px;
+  border-inline: 10px solid var(--mobile-brand);
+  background: #eeffbf;
+  color: var(--mobile-brand);
+  font-size: 32px;
+}
+
+.mobile-private-log p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.mobile-private-teams {
+  display: grid;
+  grid-template-columns: 120px 380px 120px;
+  gap: 10px;
+}
+
+.mobile-private-teams > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-private-teams strong {
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--mobile-brand);
+  color: var(--mobile-mint);
+  font-size: 30px;
+  line-height: 50px;
+  text-align: center;
+}
+
+button.mobile-private-team {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 100px;
+  padding: 0;
+  border: 2px solid var(--team-border);
+  border-radius: 20px;
+  background: var(--team-background);
+  color: var(--team-border);
+}
+
+.mobile-private-team:disabled {
+  filter: brightness(.5);
+}
+
+.mobile-private-teams .mobile-private-entries {
+  gap: 8px;
+  padding-top: 65px;
+}
+
+.mobile-private-entries > span {
+  position: relative;
+  color: var(--mobile-brand);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 40px;
+  border: 2px solid var(--mobile-brand);
+  border-radius: 20px;
+  font-size: 30px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mobile-private-entries .battle-team-icon {
+  position: absolute;
+  top: calc(50% - 15px);
+  left: 5px;
+}
+
+.mobile-private-lobby .mobile-private-shuffle {
+  width: 480px;
+  height: 90px;
+  font-size: 64px;
+}
+
+.mobile-private-lobby .mobile-private-start {
+  width: 600px;
+}
+
+.mobile-private-lobby .mobile-room-start:disabled {
+  border-color: #66614c;
+  background: #827a60;
+  color: #292820;
+}
+
+.mobile-main-menu[data-route="private"] .mobile-route-footer-action {
+  width: 100%;
+}
+
+.mobile-private-footer {
+  position: relative;
+  width: 100%;
+}
+
+.mobile-private-toolbar:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.mobile-private-footer-button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: var(--mobile-bar-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mobile-mint);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.mobile-private-toolbar .mobile-private-footer-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+.mobile-private-footer form {
+  display: flex;
+  align-items: center;
+  height: var(--mobile-bar-height);
+}
+
+.mobile-private-footer input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #eeffaa;
+  color: var(--mobile-brand);
+  font: 20px Roboto, system-ui, sans-serif;
+  outline: none;
+}
+
+.mobile-private-footer input::placeholder {
+  color: #889955;
+}
+
+@media (orientation: landscape) {
+  .mobile-private-footer form {
+    box-sizing: border-box;
+    padding-inline: 200px;
+  }
+
+  .mobile-private-footer form input {
+    font-size: 32px;
+    letter-spacing: .5px;
+  }
+}
+
+.mobile-private-chat-icon {
+  flex: 0 0 50px;
+  height: var(--mobile-bar-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mobile-mint);
+  font-size: 32px;
+}
+
+/* The app draws this sheet 240px wide and shrinks it uniformly on narrow screens. */
+.mobile-private-footer-overlay:not([hidden]) {
+  --sheet-unit: min(1px, 100vw / 466);
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 var(--mobile-bar-height) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(5 * var(--sheet-unit));
+  max-height: 48dvh;
+  overflow: auto;
+  border-radius: calc(14 * var(--sheet-unit)) calc(14 * var(--sheet-unit)) 0 0;
+  box-sizing: border-box;
+  width: calc(240 * var(--sheet-unit));
+  padding: calc(5 * var(--sheet-unit));
+  border: calc(5 * var(--sheet-unit)) solid var(--mobile-brand);
+  border-bottom-width: 0;
+  background: var(--mobile-mint);
+}
+
+.mobile-private-user {
+  height: calc(50 * var(--sheet-unit));
+  border: 0;
+  border-radius: calc(25 * var(--sheet-unit));
+  min-width: 0;
+  padding: 0 calc(10 * var(--sheet-unit));
+  background: var(--mobile-brand);
+  color: var(--mobile-mint);
+  font-size: calc(30 * var(--sheet-unit));
+}
+
+.mobile-private-footer [data-fit-text] {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mobile-private-user-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(5 * var(--sheet-unit));
+}
+
+.mobile-private-user-actions button {
+  width: calc(50 * var(--sheet-unit));
+  height: calc(50 * var(--sheet-unit));
+  min-height: 0;
+  border-radius: calc(10 * var(--sheet-unit));
+  background: var(--mobile-brand);
+}
+
+.mobile-private-user-actions svg {
+  width: calc(32 * var(--sheet-unit));
+  height: calc(32 * var(--sheet-unit));
+}
+
+.mobile-private-user-actions button[aria-pressed="false"] svg,
+.mobile-private-user-actions button:disabled svg {
+  opacity: .35;
+}
+
+.mobile-private-confirm {
+  position: relative;
+  box-sizing: border-box;
+  width: 560px;
+  height: 350px;
+  border-radius: 30px;
+  background: var(--mobile-mint);
+  color: var(--mobile-brand);
+  font-size: 80px;
+  font-weight: 700;
+  text-align: center;
+  zoom: var(--mobile-game-scale);
+}
+
+.mobile-private-confirm strong,
+.mobile-private-confirm button {
+  position: absolute;
+  left: 30px;
+  width: 500px;
+  height: 100px;
+}
+
+.mobile-private-confirm strong {
+  top: 48px;
+  font-weight: 700;
+  line-height: 100px;
+}
+
+.mobile-private-confirm [data-fit-text] {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mobile-private-confirm .mobile-home-submit {
+  top: 189px;
+  font-size: 80px;
+}
+
+.mobile-private-confirm .mobile-home-submit::after {
+  inset: 5px;
+  border-width: 3px;
+  border-radius: 15px;
+}
+
+.mobile-private-lock {
+  display: flex;
+  align-items: center;
+  top: 125px;
+  padding: 0 17px 0 5px;
+  border: 3px solid #aaaaaa;
+  border-radius: 20px;
+  background: none;
+  color: #aaaaaa;
+  font-size: 80px;
+  font-weight: 700;
+}
+
+.mobile-private-lock svg {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.mobile-private-lock [data-fit-text] {
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-private-lock[aria-pressed="true"] {
+  border-color: #dd4444;
+  background: #dd4444;
+  color: #ffeeee;
+}
+
+.mobile-private-confirm:has(.mobile-private-lock[aria-pressed="true"]) {
+  background: #ffeeee;
+}
+
+.mobile-private-footer > .mobile-private-log {
+  position: absolute;
+  inset: auto 0 var(--mobile-bar-height);
+  width: 100%;
+  height: calc(var(--mobile-viewport-height, 100dvh) - 2 * var(--mobile-bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  padding: 0 6px;
+  border-inline-width: 6px;
+}
+
+.mobile-private-footer > .mobile-private-log:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-private-footer > .mobile-private-log p {
+  flex: none;
+  margin: 0 0 1px;
+  line-height: 25px;
+}
+
+.mobile-private-footer > .mobile-private-log p:first-child {
+  margin-top: auto;
+}
+
+.mobile-private-battle-confirm > .mobile-private-confirm {
+  zoom: 1;
+}
+
+.mobile-private-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-private-input-wrap input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.mobile-private-input-wrap:has(.mobile-private-team-audience) input {
+  padding-inline-end: 48px;
+}
+
+.mobile-private-team-audience {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mobile-brand);
+}
+
+.mobile-private-team-audience svg,
+.mobile-private-chat-icon svg {
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+}
+
+.mobile-private-footer .team-audience input,
+.mobile-private-footer .team-audience .mobile-private-team-audience {
+  color: #7777ff;
+}
+
+.mobile-private-floating > div {
+  max-width: calc(100% - 20px);
+}
+
+@media (orientation: landscape) {
+  .mobile-private-lobby:not([hidden]) {
+    position: relative;
+    display: block;
+    width: var(--stage-width);
+    height: var(--stage-height);
+  }
+
+  .mobile-private-teams {
+    position: absolute;
+    top: 25px;
+    left: 120px;
+    grid-template-columns: 200px 280px 200px;
+    gap: 80px;
+  }
+
+  .mobile-private-teams strong {
+    font-size: 40px;
+  }
+
+  button.mobile-private-team {
+    width: 200px;
+    height: 75px;
+  }
+
+  .mobile-private-teams .mobile-private-entries {
+    gap: 6px;
+    padding-top: 65px;
+  }
+
+  .mobile-private-entries > span {
+    height: 30px;
+    font-size: 25px;
+  }
+
+  .mobile-private-lobby .mobile-private-shuffle {
+    position: absolute;
+    top: 440px;
+    left: 300px;
+  }
+
+  .mobile-private-lobby .mobile-training-apocalypse {
+    position: absolute;
+    top: 320px;
+    left: 120px;
+  }
+
+  .mobile-private-lobby .mobile-private-start {
+    position: absolute;
+    top: 550px;
+    left: 240px;
+    height: 90px;
+  }
+
+  .mobile-private-toolbar:not([hidden]) {
+    grid-template-columns: repeat(3, minmax(0, 230px));
+    justify-content: end;
+    align-items: center;
+    box-sizing: border-box;
+    gap: 20px;
+    padding: 8px 10px;
+  }
+
+  .mobile-private-toolbar > .mobile-private-footer-button {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 40px;
+    line-height: 40px;
+    white-space: nowrap;
+  }
+}

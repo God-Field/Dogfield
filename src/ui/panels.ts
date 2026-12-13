@@ -5,21 +5,22 @@ import {FullScreenPanel, MessageBar} from './decorative';
 export function createFullScreenPanel(): FullScreenPanel {
   const element = document.createElement('div');
   const panel = new FullScreenPanel(element);
-  panel.applySurface({height: 30, width: screen.width, background: colors.brand});
+  panel.applySurface({height: screen.desktopBarHeight, width: screen.width, background: colors.brand});
   return panel;
 }
 
-export function createMessageBar(input: string, isEnabled: boolean): MessageBar {
-  const width = isEnabled ? 380 : 480;
+export function createMessageBar(input: string, isEnabled: boolean, nativeMobile = false): MessageBar {
+  const width = nativeMobile ? 500 : isEnabled ? 380 : 480;
+  const inset = nativeMobile ? 25 : 10;
   const element = document.createElement('div');
   const messageBar = new MessageBar(element);
   messageBar.renderCard({
-    height: 90, width, radius: radius.large,
+    height: 90, width, radius: nativeMobile ? 30 : radius.large,
     background: colors.creamYellow,
-    border: {width: 4, color: colors.tan},
+    border: {width: nativeMobile ? 5 : 4, color: colors.tan},
     label: {
-      text: input, height: 90, left: 10, top: null, width: width - 20,
-      size: 60, color: colors.text, bold: true, fit: true
+      text: input, height: 90, left: inset, top: null, width: width - inset * 2,
+      size: nativeMobile ? 70 : 60, color: colors.text, bold: true, fit: true
     }
   });
   messageBar.initializeClickable();

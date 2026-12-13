@@ -26,18 +26,40 @@ import {notNull, UNSET} from '../shared/values';
 import {createScreenBackground} from '../ui/assets';
 import {RoomController} from './room-controller';
 import type {HomePage} from '../app/home-page';
+import {getApplication} from '../app/runtime';
+import {desktopBattle, mobileBattleLayout, portraitBattle, useMobileLayout, usePortraitBattle} from '../ui/mobile-layout';
+import {createMobileTrainingLobby} from './mobile-training';
+import {createMobileDuelWaiting} from './mobile-duel';
+import {MobilePrivateLobby} from './mobile-private';
+
+// Training choices come from local settings. Keep the same view across the
+// first snapshot, but only enable it once the server confirms membership.
+export function prepareTrainingLobby(room: RoomController, application: HomePage) {
+  const panel = createTrainingLobbyPanel();
+  const mobile = createMobileTrainingLobby(application.mobileMenu, room, panel);
+  mobile.inert = true;
+  room.trainingLobby = {panel, mobile};
+  return room.trainingLobby;
+}
 
 export function renderLobbyView(room: RoomController, lobby: RoomState, application: HomePage): boolean {
-  room.gamePage?.dispose(0);
-  room.gamePage = null;
+  room.latestGame = null;
+  if (room.gamePage) {
+    room.mobilePrivateLobby?.dismissFooterView();
+    room.mobilePrivateLobby = null;
+    room.gamePage.dispose(0);
+    room.gamePage = null;
+  }
 
   switch (room.mode.index) {
-    case 0:
-      if (room.trainingLobby === null) {
-        room.trainingLobby = createTrainingLobbyPanel();
-        room.domElement.append(room.trainingLobby.domElement);
-      }
+    case 0: {
+      const prepared = room.trainingLobby;
+      const {panel, mobile} = prepared ?? prepareTrainingLobby(room, application);
+      if (!prepared) application.mobileMenu.setPage('training', mobile);
+      if (!panel.domElement.parentElement) room.domElement.append(panel.domElement);
+      mobile.inert = false;
       return true;
+    }
     case 1:
       if (room.matchmakingPage === null) {
         room.matchmakingPage = createMatchmakingPage();
@@ -46,10 +68,17 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
       } else {
         room.matchmakingPage.updateMatchmakingTeams(lobby);
       }
+      if (room.mobilePrivateLobby === null) {
+        const mobile = new MobilePrivateLobby(room, room.matchmakingPage, application);
+        room.mobilePrivateLobby = mobile;
+        application.mobileMenu.setPage('private', mobile.element, mobile.footer, () => mobile.dismissFooterView());
+      }
+      room.mobilePrivateLobby.update(lobby);
       return true;
     case 2:
       if (room.loadingIndicator === null) {
         createRoomLoadingIndicator(room, application);
+        application.mobileMenu.setPage('matching', createMobileDuelWaiting());
       }
       return false;
     default:
@@ -57,15 +86,20 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
   }
 }
 
-export function renderGameView(room: RoomController, game: GameState): GamePageController {
-  room.trainingLobby?.dispose(0);
+export function renderGameView(room: RoomController, game: GameState, resumeStartedAt: number | null = null): GamePageController {
+  room.latestGame = game;
+  if (room.trainingLobby !== null || room.matchmakingPage !== null || room.loadingIndicator !== null) {
+    getApplication().mobileMenu.setPage(null);
+    room.mobilePrivateLobby?.dismissFooterView();
+  }
+  room.trainingLobby?.panel.dispose(0);
   room.trainingLobby = null;
   room.matchmakingPage?.dispose(0);
   room.matchmakingPage = null;
   room.loadingIndicator?.dispose(0);
   room.loadingIndicator = null;
 
-  const gamePage = room.gamePage ?? createGamePage(room, game);
+  const gamePage = room.gamePage ?? createGamePage(room, game, resumeStartedAt);
   gamePage.applyUpdate(game);
   return gamePage;
 }
@@ -92,15 +126,18 @@ export function renderPrivateRoomControls(room: RoomController, lobby: RoomState
     application.footer.domElement.append(room.chatPanel.domElement);
   }
   room.chatPanel.refreshTeamChatSubscription();
+  if (room.gamePage) {
+    room.mobilePrivateLobby ??= new MobilePrivateLobby(room, null, application);
+    room.mobilePrivateLobby.update(lobby);
+  }
 }
 
 export function createRoomTimeout(room: RoomController, application: HomePage): () => Promise<null> {
   return async () => {
     await room.animateAsync(duration.roomTimeout);
-    const current = application.dialog;
-    const activeRoom = current instanceof RoomController ? current : null;
-    if (activeRoom !== null && activeRoom.gamePage === null) {
-      application.openHomePage(room.mode);
+    if (application.dialog === room && room.gamePage === null) {
+      if (useMobileLayout()) await room.leaveCurrentRoom();
+      else application.openHomePage(room.mode);
     }
     return null;
   };
@@ -139,54 +176,117 @@ function createRoomLockToggle(application: HomePage): RoomLockToggle {
   return toggle;
 }
 
-function createGamePage(room: RoomController, game: GameState): GamePageController {
+function createGamePage(room: RoomController, game: GameState, resumeStartedAt: number | null): GamePageController {
+  const mobile = usePortraitBattle();
+  const nativeLayout = useMobileLayout();
+  const pageWidth = mobile ? screen.contentWidth : screen.width;
   const turnMessage = createAnimatedContainer(null, null, null, null);
   const fog = createAnimatedContainer(null, null, null, null);
+  const {boardHeight, gauge, roster, itemPanel} = nativeLayout ? mobileBattleLayout(mobile) : desktopBattle;
   const boardElement = document.createElement('div');
-  const board = new BattleBoard(new Map(), [], [], new Map(), boardElement);
-  board.applyElementStyles(boardElement, screen.battleHeight, null, null, screen.battleWidth);
+  const board = new BattleBoard(new Map(), [], [], new Map(), boardElement, mobile, nativeLayout);
+  board.applyElementStyles(boardElement, boardHeight, 0, 0, mobile ? pageWidth : screen.battleWidth);
   const effectsElement = document.createElement('div');
-  const effects = new BattleEffects(effectsElement);
-  effects.applyElementStyles(effectsElement, screen.battleHeight, null, null, screen.battleWidth);
+  effectsElement.className = 'battle-effects';
+  const effects = new BattleEffects(effectsElement, nativeLayout);
+  // Effects use the 680-unit desktop coordinates. Center them on the
+  // 660-unit portrait board so transfers land on the underlying cards.
+  const effectsLeft = mobile ? (pageWidth - screen.battleWidth) / 2 : 0;
+  effects.applyElementStyles(effectsElement, boardHeight, effectsLeft, 0, screen.battleWidth);
   effectsElement.style.pointerEvents = 'none';
   const overlayElement = document.createElement('div');
-  const overlay = new ItemCommandOverlay(new Set(), overlayElement);
-  overlay.applyElementStyles(overlayElement, 20, null, 420, screen.contentWidth);
+  const overlay = new ItemCommandOverlay(new Set(), overlayElement, resumeStartedAt);
+  overlay.applyElementStyles(overlayElement, gauge.height, gauge.left, gauge.top, gauge.width);
   overlay.initializeItemCommandOverlay();
   const playersElement = document.createElement('div');
-  const players = new PlayerRoster([], playersElement);
-  players.applyElementStyles(playersElement, 400, 680, null, 390);
-  playersElement.append(createUsedMiraclesCounter().domElement);
+  const players = new PlayerRoster([], playersElement, mobile, nativeLayout);
+  players.applyElementStyles(playersElement, roster.height, roster.left, roster.top, roster.width);
+  const miraclesCounter = createUsedMiraclesCounter(mobile, nativeLayout);
+  players.miraclesCounter = miraclesCounter;
+  if (mobile) {
+    miraclesCounter.setPosition(portraitBattle.miraclesLeft, null);
+  } else if (nativeLayout) {
+    miraclesCounter.setPosition(100, 360);
+  }
+  playersElement.append(miraclesCounter.domElement);
   const itemsElement = document.createElement('div');
-  const items = new ItemActionPanel([], itemsElement);
-  items.applyElementStyles(itemsElement, 292, 10, 367, 736);
-  const tiebreak = createTiebreakBadge(game.tiebreakGF);
+  const items = new ItemActionPanel([], itemsElement, mobile, nativeLayout);
+  items.applyElementStyles(itemsElement, itemPanel.height, itemPanel.left, itemPanel.top, itemPanel.width);
+  const tiebreak = createTiebreakBadge(game.tiebreakGF, nativeLayout);
   const pageElement = document.createElement('div');
-  const page = new GamePageController(turnMessage, fog, tiebreak, board, effects, overlay, players, items, pageElement);
-  page.applyElementStyles(pageElement, screen.height, null, null, screen.width);
+  const scrollContent = mobile ? document.createElement('div') : null;
+  const page = new GamePageController(turnMessage, fog, tiebreak, board, effects, overlay, players, items, scrollContent, pageElement);
+  page.applyElementStyles(pageElement, screen.height, mobile ? screen.contentLeft : null, mobile ? 0 : null, pageWidth);
   if (page.turnController !== UNSET) {
     notNull('eventHandler');
   }
   page.turnController = new TurnController(page, []);
-  tiebreak.domElement.style.left = `${game.tiebreakGF == null ? 480 : 460}px`;
-  tiebreak.domElement.style.top = '1px';
+  tiebreak.domElement.style.left = `${mobile ? 428 : game.tiebreakGF == null ? 480 : 460}px`;
+  tiebreak.domElement.style.top = mobile ? '15px' : '1px';
   if (page.commandRules !== UNSET) {
     notNull('command');
   }
   page.commandRules = new CommandRules(page, []);
-  turnMessage.setElementBounds({height: page.getHeight(), width: page.getWidth()});
-  turnMessage.domElement.append(createScreenBackground('tiebreak').domElement);
+  for (const [layer, name] of [[turnMessage, 'tiebreak'], [fog, 'fog']] as const) {
+    layer.setElementBounds({height: page.getHeight(), width: pageWidth});
+    layer.domElement.append(createScreenBackground(name).domElement);
+    if (nativeLayout) layer.domElement.classList.add('battle-backdrop');
+    pageElement.append(layer.domElement);
+  }
   turnMessage.domElement.style.visibility = 'hidden';
-  pageElement.append(turnMessage.domElement);
-  fog.setElementBounds({height: page.getHeight(), width: page.getWidth()});
   fog.setOpacity(opacity.hidden);
-  fog.domElement.append(createScreenBackground('fog').domElement);
-  pageElement.append(fog.domElement);
+  if (nativeLayout) pageElement.classList.add('mobile-battle-stage');
   pageElement.append(boardElement);
   pageElement.append(effectsElement);
   pageElement.append(overlayElement);
+  if (scrollContent) {
+    const scroller = document.createElement('div');
+    scroller.className = 'battle-hand-scroll';
+    scroller.style.top = `${boardHeight}px`;
+    scrollContent.className = 'battle-hand-scroll-content';
+    scroller.append(scrollContent);
+    pageElement.append(scroller);
+  }
   players.renderPlayerStats(game.players);
+  page.refreshPlayerRosterLayout();
   room.gamePage = page;
   room.domElement.append(pageElement);
   return page;
+}
+
+/** Rebuild only after queued turn animations settle, using the latest room snapshot. */
+export function refreshBattleOrientation(room: RoomController, application: HomePage): void {
+  const page = room.gamePage;
+  if (!page || !room.latestGame) return;
+  if (page.board.mobileLayout === usePortraitBattle() && page.mobileViewport === useMobileLayout()) return;
+  if (page.turnController !== UNSET && page.turnController.isProcessing) return;
+  const rules = page.commandRules;
+  const selectedSlots = rules === UNSET ? [] : rules.selectedItems.map(item => item.slotIndex);
+  const targetId = rules === UNSET ? null : rules.targetPlayer?.playerId;
+  const exchange = rules === UNSET ? null : rules.exchangeControls?.statDisplay;
+  const turnStartedAt = page.commandOverlay.turnStartedAt;
+  const rosterView = page.playerRoster.view;
+  const restoring = application.isRestoringRoom;
+  application.isRestoringRoom = true;
+  try {
+    page.dispose(0);
+    room.gamePage = null;
+    const next = renderGameView(room, room.latestGame, turnStartedAt);
+    next.playerRoster.showView(rosterView);
+    next.tiebreakBadge.domElement.style.visibility = application.referenceMenu.domElement.isConnected ? 'hidden' : '';
+    const nextRules = next.commandRules;
+    if (nextRules !== UNSET && !next.isOver) {
+      for (const slot of selectedSlots) {
+        const item = slot === 0 ? next.itemPanel.selectedItemCommand
+          : next.itemPanel.items.find(item => item.slotIndex === slot);
+        if (item?.isSelectable) nextRules.selectExchangeItem(item);
+      }
+      if (exchange) nextRules.exchangeControls?.restoreExchange(exchange);
+      if (targetId != null && nextRules.targetPlayer?.playerId !== targetId) {
+        nextRules.resolveActiveTarget(next.playerRoster.requirePlayer(targetId));
+      }
+    }
+  } finally {
+    application.isRestoringRoom = restoring;
+  }
 }

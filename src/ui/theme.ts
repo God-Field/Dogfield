@@ -1,11 +1,18 @@
 
+const stageWidth = 1080;
+const stageHeight = 660;
+const contentWidth = 660;
+const desktopBarHeight = 30;
+
 export const screen = {
-  width: 1080,
-  height: 660,
-  homeHeight: 720,
+  width: stageWidth,
+  height: stageHeight,
+  desktopBarHeight,
+  homeHeight: stageHeight + 2 * desktopBarHeight,
   battleWidth: 680,
   battleHeight: 405,
-  contentWidth: 660,
+  contentWidth,
+  contentLeft: (stageWidth - contentWidth) / 2,
 } as const;
 
 export const duration = {
@@ -48,7 +55,6 @@ export const surfaceSize = {
   toast: {height: 50, width: 650},
   commandPanel: {height: 40, width: 260},
   commandButton: {height: 300, width: 310},
-  itemButton: {height: 40, width: 80},
   selectionBadge: {height: 20, width: 20},
   detailBadge: {height: 22, width: 80},
   usedMiracles: {height: 40, width: 250},
@@ -77,7 +83,6 @@ export const surfaceSize = {
 export const itemLayout = {
   commandHeight: 100,
   commandWidth: 80,
-  giftOffset: 80,
   detailBadgeTop: 78,
   rowStep: 82,
   firstRowTop: 88,

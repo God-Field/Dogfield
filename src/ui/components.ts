@@ -36,6 +36,7 @@ export interface LabelOptions {
   decoration?: string | null;
   nowrap?: boolean;
   markup?: string;
+  letterSpacing?: number;
 }
 
 export interface CardOptions extends SurfaceOptions {
@@ -72,6 +73,7 @@ export function appendLabel(target: AnimatedElement, options: LabelOptions): Tex
   if (options.decoration !== undefined) label.setTextDecoration(options.decoration);
   if (options.nowrap) label.domElement.style.whiteSpace = 'nowrap';
   if (options.markup !== undefined) label.domElement.innerHTML = options.markup;
+  if (options.letterSpacing !== undefined) label.domElement.style.letterSpacing = `${options.letterSpacing}px`;
   if (options.fit) label.fitFontSize();
   target.domElement.append(label.domElement);
   return label;

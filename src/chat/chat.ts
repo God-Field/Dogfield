@@ -12,7 +12,7 @@ import { getApplication, state } from '../app/runtime';
 import type { HomePage } from '../app/home-page';
 import { ChatMessage } from '../domain/models';
 import { Team, TeamSolo } from '../domain/enums';
-import { MAX_CHAT_MESSAGES_PER_USER } from '../domain/constants';
+import { MAX_CHAT_INPUT_LENGTH, MAX_CHAT_MESSAGES_PER_USER } from '../domain/constants';
 import { RoomController } from '../rooms/room-controller';
 import { Timestamp } from '../shared/timestamp';
 import { trimText, stringify } from '../shared/values';
@@ -87,7 +87,7 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     this.input.setBorderRadius(radius.small);
     this.input.setBackgroundColor(colors.inputYellow);
     this.input.applyNormalTextStyle(20, colors.text);
-    this.input.domElement.maxLength = 50;
+    this.input.domElement.maxLength = MAX_CHAT_INPUT_LENGTH;
     this.input.setKeydownHandler(handleChatInput(this));
     this.domElement.append(this.input.domElement);
     this.audienceButton.domElement.style.left = '290px';

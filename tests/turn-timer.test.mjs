@@ -5,12 +5,17 @@ import { RoomController } from '../src/rooms/room-controller.ts';
 import { getApplication, registerApplication, state } from '../src/app/runtime.ts';
 import { GameModeTraining, GameModePrivate, GameModeDuel } from '../src/domain/enums.ts';
 
-for (const [mode, warningMs, finalMs] of [
+for (const [mode, warningMs, finalMs, hideAfter] of [
   [GameModeTraining, 0, 0],
   [GameModePrivate, 40000, 20000],
   [GameModeDuel, 10000, 5000],
+  [GameModePrivate, 40000, 20000, 1],
+  [GameModePrivate, 40000, 20000, 2],
 ]) {
-  test(`${mode.key} leaves only after its visible turn timer finishes`, async () => {
+  const description = hideAfter
+    ? `hiding the timer as phase ${hideAfter} finishes prevents stale callbacks`
+    : `${mode.key} leaves only after its visible turn timer finishes`;
+  test(description, async () => {
     const originalDocument = globalThis.document;
     const originalMuted = state.isMuted;
     let originalApplication;
@@ -27,6 +32,8 @@ for (const [mode, warningMs, finalMs] of [
       createElement() {
         return {
           style: { left: '', top: '', width: '', height: '' },
+          getAnimations() { return []; },
+          remove() {},
           animate(_frames, options) {
             let finish;
             const finished = new Promise((resolve) => { finish = resolve; });
@@ -44,7 +51,10 @@ for (const [mode, warningMs, finalMs] of [
       openHomePage(selectedMode) { menuCalls.push(selectedMode); },
     };
     registerApplication(application);
-    const overlay = new ItemCommandOverlay(new Set(), { append() {} });
+    const overlay = new ItemCommandOverlay(new Set(), {
+      style: {height: '20px', width: '660px'},
+      append() {},
+    });
 
     try {
       overlay.initializeItemCommandOverlay();
@@ -54,16 +64,19 @@ for (const [mode, warningMs, finalMs] of [
         assert.equal(animations[0].duration, warningMs);
         assert.deepEqual(roomActions, []);
         animations[0].finish();
-        while (animations.length < 2) {
-          await Promise.resolve();
+        // The animation has finished, but its await continuation has not run yet.
+        if (hideAfter === 1) overlay.hideItemCommandOverlay();
+        else {
+          await new Promise(resolve => setImmediate(resolve));
+          assert.equal(animations[1].duration, finalMs);
+          assert.deepEqual(roomActions, []);
+          animations[1].finish();
+          if (hideAfter === 2) overlay.hideItemCommandOverlay();
         }
-        assert.equal(animations[1].duration, finalMs);
-        assert.deepEqual(roomActions, []);
-        animations[1].finish();
       }
       await playback;
-      if (mode === GameModeTraining) {
-        assert.deepEqual(animations, []);
+      if (mode === GameModeTraining || hideAfter) {
+        assert.equal(animations.length, hideAfter ?? 0);
         assert.deepEqual(roomActions, []);
         assert.deepEqual(menuCalls, []);
       } else {

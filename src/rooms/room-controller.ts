@@ -2,7 +2,7 @@ import { roomAction, firestoreDocument } from '../services/protocol';
 import { timestampWindow, duration } from '../ui/theme';
 import { DisposablePanel } from '../ui/decorative';
 import { GameMode, GameModePrivate } from '../domain/enums';
-import { RoomUser } from '../domain/models';
+import { RoomUser, type GameState } from '../domain/models';
 import { Timestamp } from '../shared/timestamp';
 import { assertPresent } from '../shared/values';
 import { getApplication, getSettings } from '../app/runtime';
@@ -16,19 +16,22 @@ import type { LobbyUserList, RoomLockToggle } from './lobby-controls';
 import type { ChatPanel } from '../chat/chat';
 import type { LoadingDots } from '../battle/status-widgets';
 import type { GamePageController } from '../battle/game-page';
+import type { MobilePrivateLobby } from './mobile-private';
 
 export class RoomController extends DisposablePanel {
   unsubscribe: (() => void) | null = null;
   isClosed = false;
   isJoining = false;
   isLeaving = false;
-  trainingLobby: TrainingLobbyPanel | null = null;
+  trainingLobby: {panel: TrainingLobbyPanel; mobile: HTMLElement} | null = null;
   matchmakingPage: MatchmakingPage | null = null;
+  mobilePrivateLobby: MobilePrivateLobby | null = null;
   userList: LobbyUserList | null = null;
   lockToggle: RoomLockToggle | null = null;
   chatPanel: ChatPanel | null = null;
   loadingIndicator: LoadingDots | null = null;
   gamePage: GamePageController | null = null;
+  latestGame: GameState | null = null;
 
   constructor(
     public mode: GameMode,
@@ -40,7 +43,9 @@ export class RoomController extends DisposablePanel {
     super(element);
   }
   openRoom(): void {
-    this.domElement.append(createScreenBackground('room').domElement);
+    const background = createScreenBackground('room').domElement;
+    background.classList.add('room-backdrop');
+    this.domElement.append(background);
     this.unsubscribe = subscribeToFirestoreDocument(firestoreDocument.room(this.mode.key, this.roomId), handleRoomEvent(this));
     if (this.mode === GameModePrivate) runScheduledCallback(this.keepRoomAlive());
   }
@@ -80,9 +85,16 @@ export class RoomController extends DisposablePanel {
         await this.sendRoomAction(roomAction.leaveRoom);
         break;
       case 2: {
-        application.openHomePage(mode);
         const game = this.gamePage;
-        if (game !== null && !game.isOver) {
+        if (game === null) {
+          if (this.isLeaving) return null;
+          this.isLeaving = true;
+          await this.sendRoomAction(roomAction.leaveRoom);
+          if (application.dialog === this) application.openHomePage(mode);
+          break;
+        }
+        application.openHomePage(mode);
+        if (!game.isOver) {
           const player = game.playerRoster.findPlayerStatById(application.userId);
           if (player !== null && !player.dead) await this.sendRoomAction(roomAction.leaveRoom);
         }
@@ -100,6 +112,7 @@ export class RoomController extends DisposablePanel {
     }
   }
   override dispose(_unused?: unknown): void {
+    this.mobilePrivateLobby?.dismissFooterView();
     this.isClosed = true;
     this.unsubscribe?.();
     this.unsubscribe = null;

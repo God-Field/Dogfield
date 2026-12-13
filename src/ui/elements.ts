@@ -1,8 +1,10 @@
 import { opacity, layer } from './theme';
 import { colors } from './palette';
 import { Easing, EasingLinear, TextAlignment } from '../domain/enums';
-import { parseInteger, parseDouble } from '../shared/values';
+import { parseDouble } from '../shared/values';
 import { getMeasuringElement } from './measurement';
+import { useMobileLayout } from './mobile-layout';
+import { startMobilePress, whilePressed } from './mobile-press';
 
 export type Dimension = number | null;
 export type Frames = readonly (Keyframe | ReadonlyMap<string, string | number>)[];
@@ -16,7 +18,7 @@ export interface ElementPosition {
   left?: Dimension;
   top?: Dimension;
 }
-const pixels = (value: string): number => value.length ? parseInteger(value.replaceAll('px', '')) : 0;
+const pixels = (value: string): number => value.length ? parseDouble(value.replaceAll('px', '')) : 0;
 
 export class GameElement<T extends HTMLElement = HTMLElement> {
   domElement!: T;
@@ -141,6 +143,24 @@ export class AnimatedElement<T extends HTMLElement = HTMLElement> extends GameEl
   setMouseOverHandler(callback: () => unknown): void {
     this.domElement.addEventListener('mouseover', () => callback(), false);
   }
+  /**
+   * Desktop previews on hover; mobile previews while pressed. `holdDelay` keeps a quick
+   * tap on an actionable item from flashing its card, as in the app.
+   */
+  setDetailPreviewHandler(show: () => (() => void) | void, holdDelay: () => number = () => 0): void {
+    this.setMouseOverHandler(() => {
+      if (!useMobileLayout()) show();
+    });
+    this.domElement.addEventListener('pointerdown', event => {
+      if (!useMobileLayout() || !event.isPrimary || event.button !== 0) return;
+      const delay = holdDelay();
+      let hide: (() => void) | void;
+      const timer = delay > 0 ? window.setTimeout(() => hide = show(), delay) : undefined;
+      if (timer === undefined) hide = show();
+      // Dragging away abandons a held tap, as it does for the selection itself.
+      whilePressed(event, () => { window.clearTimeout(timer); hide?.(); }, delay > 0);
+    });
+  }
   createRoundedClone(): AnimatedElement {
     const clone = createAnimatedContainer(this.getHeight(), null, null, this.getWidth());
     const original = this.domElement.style;
@@ -257,19 +277,17 @@ export class InteractiveElement extends AnimatedElement {
     element.style.cursor = 'pointer';
     const overlay = this.createRoundedClone();
     overlay.setOpacity(opacity.hidden);
-    overlay.setMouseOverHandler(() => {
-      overlay.setBackgroundColor(colors.white);
+    // Touch browsers replay mouse events after a tap, which would leave the hover tint stuck.
+    const tint = (color: string) => {
+      if (useMobileLayout()) return;
+      overlay.setBackgroundColor(color);
       overlay.setOpacity(opacity.faint);
-    });
+    };
+    overlay.setMouseOverHandler(() => tint(colors.white));
     overlay.domElement.addEventListener('mouseout', () => overlay.setOpacity(opacity.hidden), false);
-    overlay.domElement.addEventListener('mousedown', () => {
-      overlay.setBackgroundColor(colors.black);
-      overlay.setOpacity(opacity.faint);
-    }, false);
-    overlay.domElement.addEventListener('mouseup', () => {
-      overlay.setBackgroundColor(colors.white);
-      overlay.setOpacity(opacity.faint);
-    }, false);
+    overlay.domElement.addEventListener('mousedown', () => tint(colors.black), false);
+    overlay.domElement.addEventListener('mouseup', () => tint(colors.white), false);
+    overlay.domElement.addEventListener('pointerdown', event => startMobilePress(element, event));
     this.interactionOverlay = overlay;
     element.append(overlay.domElement);
   }
@@ -349,16 +367,26 @@ export class TextElement extends TextStyler {
     }
     this.domElement.style.textShadow = shadows.join(',');
   }
-  fitFontSize(): void {
+  fitFontSize(fractional: boolean | 'contain' = false): void {
     const measure = getMeasuringElement().domElement;
     const element = this.domElement;
-    measure.textContent = this.getText();
+    // Explicit line breaks must survive so the longest line sets the size.
+    if (element.querySelector('br')) measure.innerHTML = element.innerHTML;
+    else measure.textContent = this.getText();
     measure.style.fontWeight = element.style.fontWeight === 'bold' ? 'bold' : '';
+    // The measuring node sits outside the screen, so tracking must be set on the label to count.
+    measure.style.letterSpacing = element.style.letterSpacing;
     let size = pixels(element.style.fontSize);
-    for (; size >= 12; size--) {
+    if (fractional) {
       measure.style.fontSize = `${size}px`;
-      if (measure.offsetWidth < pixels(element.style.width)) {
-        break;
+      const {width, height} = measure.getBoundingClientRect();
+      // Contain fitting also enlarges short labels until one edge fits.
+      const limit = fractional === 'contain' && height > 0 ? this.getHeight() / height : 1;
+      if (width > 0) size *= Math.min(limit, this.getWidth() / width);
+    } else {
+      for (; size >= 12; size--) {
+        measure.style.fontSize = `${size}px`;
+        if (measure.offsetWidth < this.getWidth()) break;
       }
     }
     measure.textContent = '';

@@ -9,11 +9,11 @@ import {
   type CommandSelectionContext,
 } from '../engine/validation';
 import { GamePageController } from './game-page';
-import { Side, SideLeft, SideRight, CategoryArmor, CategoryMiracles, CategoryWeapons, CurseFlash, CurseFog } from '../domain/enums';
+import { Side, SideLeft, SideRight, CurseFlash, CurseFog } from '../domain/enums';
 import { ItemDefinition } from '../domain/models';
 import { getApplication } from '../app/runtime';
 import { RoomController } from '../rooms/room-controller';
-import { first, last, removeAt } from '../shared/collections';
+import { first, removeAt } from '../shared/collections';
 import { assertPresent, indexError, invalidState, randomIndex } from '../shared/values';
 import { sounds, playSound } from '../services/audio';
 import { runScheduledCallback } from '../ui/elements';
@@ -39,7 +39,7 @@ export class CommandRules {
     this.submitButton?.dispose(0);
     this.submitButton = null;
     if (side === null) return;
-    const button = createCommandButton(side);
+    const button = createCommandButton(side, this.page.board.mobileLayout);
     button.setActionHandler(submitItemActionCommand(this));
     this.submitButton = button;
     this.page.domElement.append(button.domElement);
@@ -48,7 +48,8 @@ export class CommandRules {
     this.exchangeControls?.dispose(0);
     this.exchangeControls = null;
     if (player !== null) {
-      const controls = createTrainingStatControls(player);
+      const {mobileViewport, board} = this.page;
+      const controls = createTrainingStatControls(player, mobileViewport, mobileViewport && !board.mobileLayout);
       this.exchangeControls = controls;
       this.page.domElement.append(controls.domElement);
     }
@@ -93,7 +94,7 @@ export class CommandRules {
     }
     selected.push(item);
     item.setItemCommandHighlight(true);
-    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(itemDefinitionOf(item), 0, false, 0, null, item.fakeItemModel !== null, 0, 0));
+    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(itemDefinitionOf(item), {disguised: item.fakeItemModel !== null}));
     board.animatePlayerSideItemsDefault(side);
     this.renderCommandPanels();
     page.itemPanel.renderSelectedCommand();

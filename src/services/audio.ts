@@ -1,5 +1,10 @@
 import {state, getSettings} from '../app/runtime';
 
+export const maxVolume = 100;
+export const volumeStep = 10;
+export const volumeSteps = maxVolume / volumeStep;
+const defaultVolume = 50;
+
 export const sounds = {
   addCurse: 'add-curse',
   addItem: 'add-item',
@@ -86,13 +91,13 @@ export function initializeVolumeControls(): void {
   if (state.audioElements.size !== 0) return;
   const settings = getSettings();
   state.isMuted = settings.isMuted;
-  state.volume = settings.volume ?? 50;
+  state.volume = settings.volume ?? defaultVolume;
   preloadSound(sounds.click);
 }
 export function applyMuteSetting(): void {
   const settings = getSettings();
   settings.isMuted = state.isMuted;
-  settings.volume = state.volume === 50 ? null : state.volume;
+  settings.volume = state.volume === defaultVolume ? null : state.volume;
   settings.saveSettings();
 }
 export function createAudioElement(name: string): HTMLAudioElement {
@@ -105,7 +110,7 @@ export function playSound(name: string): void {
   const isRegistered = soundSources.has(name) || state.audioElements.has(name);
   if (!isRegistered) return;
   const audio = createAudioElement(name);
-  audio.volume = state.volume / 100;
+  audio.volume = state.volume / maxVolume;
   void audio.play();
 }
 export function preloadSound(name: string): void {

@@ -10,7 +10,7 @@ import {createForgiveCommandPanel, createAttackPreviewPanel} from './action-pane
 import {isAttackEveryEnemyCommand} from './command-rules';
 import { assertPresent, indexError, invalidState } from "../shared/values";
 import { appendAll, first, getValue, last, removeAt, removeEntry, removeValue, setValue } from "../shared/collections";
-import { createElement, createTextElement, runScheduledCallback } from "../ui/elements";
+import { createTextElement, runScheduledCallback } from "../ui/elements";
 import { getApplication, state } from "../app/runtime";
 import { BattleBackdrop, BattleHeader } from "../ui/decorative";
 import { CategoryArmor, CategoryDevils, CategoryMiracles, CurseDarkcloud, CurseDream, CurseFlash, CurseFog, Side, SideLeft, SideRight } from "../domain/enums";
@@ -105,8 +105,10 @@ export class TurnController {
   enqueueTurnEvent(input: BattleEvent[]) {
     return this.processTurnActionQueue(input);
   }
-  processTurnActionQueue(actions: BattleEvent[]): Promise<unknown> {
-    return this.actionQueue.enqueue(actions);
+  async processTurnActionQueue(actions: BattleEvent[]): Promise<unknown> {
+    const result = await this.actionQueue.enqueue(actions);
+    getApplication().refreshBattleViewport();
+    return result;
   }
   async dispatchTurnAction(action: BattleEvent) {
     const handler = turnActionHandlers.get(action.action);
@@ -126,15 +128,31 @@ export class TurnController {
     let board = page.board;
     let backdropElement = globalThis.document.createElement("div");
     let backdrop = new BattleBackdrop(backdropElement);
-    backdrop.applyElementStyles(backdropElement, 200, 20, 110, 640);
+    backdropElement.className = 'battle-opening';
+    backdrop.applyElementStyles(backdropElement, 200, board.mobileLayout ? 10 : 20, page.mobileViewport ? 105 : 110, 640);
     backdrop.setBorderRadius(radius.panel);
     backdrop.setBackgroundColor(colors.brand);
     let backdropWidth = backdrop.getWidth();
-    let label = createTextElement("", backdrop.getHeight(), null, 30, backdropWidth);
+    let label = createTextElement("", backdrop.getHeight(), page.mobileViewport ? 20 : null,
+      page.mobileViewport ? 0 : 30, backdropWidth - (page.mobileViewport ? 40 : 0));
     let labelElement = label.domElement;
-    labelElement.style.lineHeight = "75px";
-    labelElement.innerHTML = state.translations.getGameText("opening");
-    label.applyTextStyle(48, colors.mintLight, true);
+    const opening = state.translations.getGameText("opening");
+    if (page.mobileViewport) {
+      const lines = opening.split('<br>');
+      let fontSize = 60;
+      for (const line of lines) {
+        label.setText(line);
+        label.applyTextStyle(fontSize, colors.mintLight, true);
+        label.fitFontSize();
+        fontSize = parseFloat(labelElement.style.fontSize);
+      }
+      label.setText(lines.join('\n'));
+      Object.assign(labelElement.style, {display: 'grid', alignItems: 'center', whiteSpace: 'pre-line', lineHeight: '1.2'});
+    } else {
+      labelElement.style.lineHeight = "75px";
+      labelElement.innerHTML = opening;
+      label.applyTextStyle(48, colors.mintLight, true);
+    }
     backdropElement.append(labelElement);
     board.attackOverlay = backdrop;
     board.domElement.append(backdropElement);
@@ -142,9 +160,7 @@ export class TurnController {
     if (playerStats.findPlayerStatById(application.userId) != null) {
       page.itemPanel.populateEmptyItemSlots();
     }
-    let pageElement = page.domElement;
-    pageElement.append(playerStats.domElement);
-    pageElement.append(page.itemPanel.domElement);
+    page.mountHandAndRoster();
     await page.animateAsync(duration.display);
     return;
   }
@@ -199,7 +215,7 @@ export class TurnController {
         break;
     }
     board.setPlayerBoardBadgeWithoutAnimation(SideRight, player);
-    board.addPlayerSideItemWithoutAnimation(SideRight, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, false, 0, 0));
+    board.addPlayerSideItemWithoutAnimation(SideRight, createCombatCounterDetails(slot.getItemModel()));
     board.animatePlayerSideItemsDefault(SideRight);
     let application = getApplication();
     if (player === playerStats.findPlayerStatById(application.userId)) {
@@ -296,7 +312,7 @@ export class TurnController {
       } else {
         itemModel = state.itemModels[modelIndex];
         itemModels.push(itemModel);
-        board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(itemModel, 0, false, 0, null, false, 0, 0));
+        board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(itemModel));
         board.animatePlayerSideItemsDefault(side);
         board.setPlayerSideOverlay(side, createAttackPreviewPanel(itemModels, false, 0, 0));
         await page.animateAsync(duration.normal);
@@ -335,11 +351,11 @@ export class TurnController {
         const isFake = slot.fakeModelId !== 0;
         definitions.push(slot.getItemModel());
         if (isHidden) {
-          board.addPlayerSideItem(side, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, isFake, 0, 0), true);
+          board.addPlayerSideItem(side, createCombatCounterDetails(slot.getItemModel(), {disguised: isFake}), true);
           board.animatePlayerSideItemsDefault(side);
           board.setPlayerSideOverlay(side, createAttackPreviewPanel(definitions, false, 0, 0));
         } else {
-          board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, isFake, 0, 0));
+          board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), {disguised: isFake}));
           board.animatePlayerSideItemsDefault(side);
           board.setPlayerSideOverlay(side, createAttackPreviewPanel(definitions, false, 0, 0));
           if (isConfusedSelf) panel.getItemAtSlot(slot.id).setItemCommandHighlight(true);
@@ -434,7 +450,7 @@ export class TurnController {
       if (board.guardianArtwork != null) {
         removeAt(board.getPlayerSideItemList(side), 0).dispose(0);
       }
-      board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(definition, 0, false, 0, null, false, 0, 0));
+      board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(definition));
       board.animatePlayerSideItemsDefault(side);
       board.setPlayerSideOverlay(side, createAttackPreviewPanel(guardianItems, false, 0, 0));
       await page.animateAsync(duration.message);
@@ -459,7 +475,7 @@ export class TurnController {
       for (const slot of slots) {
         playSound(sounds.selectItem);
         const isFake = slot.fakeModelId !== 0;
-        board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, isFake, 0, 0));
+        board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), {disguised: isFake}));
         board.animatePlayerSideItemsDefault(side);
         if (slot.getItemModel().ability === 'filterAtkElement') {
           if (isFake) await this.resolveDreamActionWithDefaults(side, slot);
@@ -563,7 +579,7 @@ export class TurnController {
     if (board.guardianArtwork != null && board.getPlayerSideItemList(side).length !== 0) {
       removeAt(board.getPlayerSideItemList(side), 0).dispose(0);
     }
-    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, isFakeItem, 0, 0));
+    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), {disguised: isFakeItem}));
     board.animatePlayerSideItemsDefault(side);
     let application = getApplication();
     if (player === playerStats.findPlayerStatById(application.userId)) {
@@ -1192,7 +1208,7 @@ export class TurnController {
     await page.animateAsync(duration.normal);
     playSound(sounds.revive);
     let isFakeItem = slot.fakeModelId !== 0;
-    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), 0, false, 0, null, isFakeItem, 0, 0));
+    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot.getItemModel(), {disguised: isFakeItem}));
     board.animatePlayerSideItemsDefault(side);
     let application = getApplication();
     if (player === playerStats.findPlayerStatById(application.userId)) {
@@ -1230,6 +1246,7 @@ export class TurnController {
     }
     await page.effects.createDeathEffect(side);
     player.showDefeatedPlayerState();
+    page.refreshPlayerRosterLayout();
     if (player === playerStats.findPlayerStatById(getApplication().userId)) {
       page.itemPanel.resetItemArrangement(0);
       if (page.fogOverlay.getOpacity() === 1) {
@@ -1255,7 +1272,7 @@ export class TurnController {
     let displayedAttack = isDisguised ? 0 : attack!.attack;
     let displayedHitRate = isDisguised ? 0 : attack!.hitRate;
     board.setPlayerBoardBadgeWithoutAnimation(side, player);
-    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot!.getItemModel(), displayedAttack, false, 0, null, isFakeItem, displayedHitRate, 0));
+    board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(slot!.getItemModel(), {damage: displayedAttack, disguised: isFakeItem, hitRate: displayedHitRate}));
     board.animatePlayerSideItemsDefault(side);
     board.setPlayerSideOverlay(side, createAttackPreviewPanel([slot!.getItemModel()], false, displayedAttack, displayedHitRate));
     let currentPlayer = board.findPlayer(board.currentSide);
@@ -1342,7 +1359,7 @@ export class TurnController {
     if (!(modelIndex >= 0 && modelIndex < state.itemModels.length)) {
       indexError(state.itemModels, modelIndex);
     } else {
-      let counter = createCombatCounterDetails(state.itemModels[modelIndex], attackDamage, false, 0, null, false, hitRate, 0);
+      let counter = createCombatCounterDetails(state.itemModels[modelIndex], {damage: attackDamage, hitRate});
       await last(page.board.getPlayerSideItemList(side)).swapPlayerItem(counter, isDreamed);
     }
     return;
@@ -1399,7 +1416,7 @@ export class TurnController {
       playSound(sounds.showRemovedItem);
       const isFake = slot.fakeModelId !== 0,
         definition = slot.getItemModel();
-      board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(definition, 0, false, 0, null, isFake, 0, 0));
+      board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(definition, {disguised: isFake}));
       board.animatePlayerSideItemsDefault(side);
       if (player == status.findPlayerStatById(getApplication().userId)) {
         const view = panel.getItemAtSlot(slot.id);

@@ -1,5 +1,6 @@
 import {opacity, duration} from '../ui/theme';
 import {colors} from '../ui/palette';
+import {portraitBattle} from '../ui/mobile-layout';
 import {AnimatedElement, InteractiveElement, createAnimatedContainer, createInteractiveElement} from '../ui/elements';
 import {SmallStatLabel, SmallStatValue} from '../ui/stat-widgets';
 import {STARTING_CP, STARTING_HP, STARTING_MP} from '../domain/constants';
@@ -30,7 +31,7 @@ import {
 } from './status-widgets';
 
 export class PlayerStatusList extends AnimatedElement<HTMLDivElement> {
-  constructor(public headerWidget: PlayerNameRow, public commandList: ElementBadge[], element: HTMLDivElement) {
+  constructor(public headerWidget: PlayerNameRow, public commandList: ElementBadge[], element: HTMLDivElement, public mobileLayout = false) {
     super(element);
   }
   removeCommand(input: ItemDefinition): void {
@@ -48,13 +49,15 @@ export class PlayerStatusList extends AnimatedElement<HTMLDivElement> {
     const count = commands.length;
     const container = this.domElement;
     const header = this.headerWidget.domElement;
-    const compact = count <= 5;
+    const iconSize = this.mobileLayout ? 60 : 40;
+    const available = this.getWidth() - this.headerWidget.getWidth();
+    const compact = count * iconSize <= available;
     for (let index = 0; index < count; index++) {
       if (!(index < commands.length)) return indexError(commands, index);
       const badge = commands[index];
       const leftText = header.style.width;
       const left = leftText.length === 0 ? 0 : parseInteger(replaceAll(leftText, 'px', ''));
-      const offset = compact ? index * 40 : count === 1 ? 0 : Math.trunc((index * 180) / (count - 1));
+      const offset = compact ? index * iconSize : count === 1 ? 0 : Math.trunc(index * (available - iconSize) / (count - 1));
       badge.domElement.style.left = `${left + offset}px`;
       container.append(badge.domElement);
     }
@@ -92,41 +95,44 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
   ) {
     super(element);
   }
-  renderCombatCounters(player: PlayerStatus): void {
-    const translations = state.translations;
+  renderCombatCounters(native: boolean): void {
     this.outerContainer.setSize(this.getHeight(), this.getWidth());
     this.statusContainer.setSize(this.getHeight(), this.getWidth());
-    const statusContainer = this.nameRow;
-    const hpLabel = createSmallStatLabel(translations.getGameText('hp')).domElement;
-    hpLabel.style.left = '160px';
-    const health = statusContainer.domElement;
-    health.append(hpLabel);
-    const hpValue = this.hpLabel.domElement;
-    hpValue.style.left = '190px';
-    health.append(hpValue);
-    const mpLabel = createSmallStatLabel(translations.getGameText('mp')).domElement;
-    mpLabel.style.left = '220px';
-    health.append(mpLabel);
-    const mpValue = this.mpLabel.domElement;
-    mpValue.style.left = '250px';
-    health.append(mpValue);
-    const cpLabel = createSmallStatLabel(translations.getGameText('cp')).domElement;
-    cpLabel.style.left = '275px';
-    health.append(cpLabel);
-    const cpValue = this.cpLabel.domElement;
-    cpValue.style.left = '305px';
-    health.append(cpValue);
+    const row = this.nameRow.domElement;
+    const counters = [
+      {key: 'hp', value: this.hpLabel, desktopLeft: [160, 190], nativeRight: [196, 168], initial: STARTING_HP},
+      {key: 'mp', value: this.mpLabel, desktopLeft: [220, 250], nativeRight: [136, 108], initial: STARTING_MP},
+      {key: 'cp', value: this.cpLabel, desktopLeft: [275, 305], nativeRight: [82, 54], initial: STARTING_CP},
+    ] as const;
+    const scale = this.usedMiracles.mobileLayout ? 1.5 : 1;
+    for (const {key, value, desktopLeft, nativeRight, initial} of counters) {
+      const label = createSmallStatLabel(state.translations.getGameText(key));
+      value.setText(String(initial));
+      if (native) {
+        // Position the counters from the right edge and keep both boxes at the top
+        // of the row to leave 16 units for curse icons below.
+        const labelWidth = 26 * scale;
+        const valueWidth = 28 * scale;
+        label.setBounds(24 * scale, this.getWidth() - nativeRight[0] * scale - labelWidth, 0, labelWidth);
+        value.setBounds(24 * scale, this.getWidth() - nativeRight[1] * scale - valueWidth, 0, valueWidth);
+        label.domElement.style.textAlign = 'center';
+        label.applyTextStyle(18 * scale, colors.slate, true);
+        value.applyTextStyle(22 * scale, colors.text, true);
+      } else {
+        label.setPosition(desktopLeft[0], null);
+        value.setPosition(desktopLeft[1], null);
+      }
+      row.append(label.domElement, value.domElement);
+    }
     const statusElement = this.statusContainer.domElement;
-    statusElement.append(health);
+    statusElement.append(row);
     const outer = this.outerContainer.domElement;
     outer.append(statusElement);
     this.domElement.append(outer);
-    hpValue.textContent = String(STARTING_HP);
-    mpValue.textContent = String(STARTING_MP);
-    cpValue.textContent = String(STARTING_CP);
-    this.selectionOverlay.setSize(this.getHeight(), statusContainer.getWidth());
-    this.selectionOverlay.domElement.style.borderTopLeftRadius = '20px';
-    this.selectionOverlay.domElement.style.borderBottomLeftRadius = '20px';
+    this.selectionOverlay.setSize(this.getHeight(), this.nameRow.getWidth());
+    const corner = `${this.nameRow.getHeight() / 2}px`;
+    this.selectionOverlay.domElement.style.borderTopLeftRadius = corner;
+    this.selectionOverlay.domElement.style.borderBottomLeftRadius = corner;
     this.selectionOverlay.initializeClickable();
     this.selectionOverlay.setActionHandler(openCommandTarget(this));
   }
@@ -141,7 +147,7 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
     for (const slot of items) {
       if (items.length !== itemCount) invalidState(items);
       if (slot.used) {
-        commandList.push(createElementBadge(this.resolveSlotModel(slot)));
+        commandList.push(createElementBadge(this.resolveSlotModel(slot), this.usedMiracles.mobileLayout));
       }
     }
     this.usedMiracles.arrangeCommands();
@@ -196,7 +202,7 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
       const visible = this.findVisibleStatusEffect();
       if (visible !== null) this.removeStatusEffect(visible);
     } else if (hasStatusEffect(this.curseIcons.keys(), curse)) return;
-    const icon = createCurseIconWidget(curse);
+    const icon = createCurseIconWidget(curse, this.usedMiracles.mobileLayout);
     this.statusContainer.domElement.append(icon.domElement);
     this.curseIcons.set(curse, icon);
     this.setConfusionCounter(this.confusionCount);
@@ -213,9 +219,10 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
     if (isEnabled) {
       statusContainer.dispose(0);
       const highlight = createAnimatedContainer(this.nameRow.getHeight(), null, null, this.nameRow.getWidth());
+      const corner = this.nameRow.getHeight() / 2;
       applySurface(highlight, {
         height: this.nameRow.getHeight(), width: this.nameRow.getWidth(),
-        corners: {topLeft: 20, bottomLeft: 20},
+        corners: {topLeft: corner, bottomLeft: corner},
         background: colors.violet, opacity: opacity.placeholder
       });
       this.turnHighlight = highlight;
@@ -244,7 +251,7 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
     this.guardianIcon?.dispose(0);
     this.guardianIcon = null;
     if (guardian !== null) {
-      this.guardianIcon = createGuardianIconWidget(guardian);
+      this.guardianIcon = createGuardianIconWidget(guardian, this.usedMiracles.mobileLayout);
       this.statusContainer.domElement.append(this.guardianIcon.domElement);
     }
   }
@@ -254,9 +261,10 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
     this.confusionOverlay = null;
     if (this.confusionCount > 0) {
       const overlay = createAnimatedContainer(this.nameRow.getHeight(), null, null, this.nameRow.getWidth());
+      const corner = this.nameRow.getHeight() / 2;
       applySurface(overlay, {
         height: this.nameRow.getHeight(), width: this.nameRow.getWidth(),
-        corners: {topLeft: 20, bottomLeft: 20},
+        corners: {topLeft: corner, bottomLeft: corner},
         border: {width: 3, color: colors.orange}
       });
       overlay.domElement.style.pointerEvents = 'none';
@@ -273,7 +281,7 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
       }
     }
     if (selected.length === 0) return;
-    for (const model of selected) this.usedMiracles.commandList.push(createElementBadge(model));
+    for (const model of selected) this.usedMiracles.commandList.push(createElementBadge(model, this.usedMiracles.mobileLayout));
     this.usedMiracles.arrangeCommands();
   }
   removeUsedMiracles(items: ItemSlot[]): void {
@@ -308,27 +316,28 @@ export class PlayerStatusPanel extends AnimatedElement<HTMLDivElement> {
   }
 }
 
-export function createPlayerStatusPanel(input: PlayerStatus): PlayerStatusPanel {
+export function createPlayerStatusPanel(input: PlayerStatus, mobile: boolean, native: boolean): PlayerStatusPanel {
   const outer = createAnimatedContainer(null, null, null, null);
   const status = createAnimatedContainer(null, null, null, null);
   const hp = createSmallStatValue();
   const mp = createSmallStatValue();
   const cp = createSmallStatValue();
   const selection = createInteractiveElement(null, null, null, null);
-  const header = createPlayerNameRow(input, 340);
+  const header = createPlayerNameRow(input, mobile ? portraitBattle.rosterRowWidth : 340, mobile, native);
+  if (mobile) header.valueWidget.setTop(0);
   const items: ElementBadge[] = [];
-  const listHeader = createPlayerNameRow(input, 170);
+  const listHeader = createPlayerNameRow(input, mobile ? 250 : 170, mobile, native);
   const element = document.createElement('div');
-  const commandList = new PlayerStatusList(listHeader, items, element);
-  commandList.applyElementStyles(element, 40, null, null, 390);
+  const commandList = new PlayerStatusList(listHeader, items, element, mobile);
+  commandList.applyElementStyles(element, mobile ? 60 : 40, null, null, mobile ? 585 : 390);
   element.append(listHeader.domElement);
   const panelElement = document.createElement('div');
   const panel = new PlayerStatusPanel(
     input.id, input.userId, input.name, input.alias, input.team, input.isBot,
     outer, status, header, hp, mp, cp, new Map(), commandList, selection, panelElement
   );
-  panel.applyElementStyles(panelElement, 40, null, null, 390);
-  panel.renderCombatCounters(input);
+  panel.applyElementStyles(panelElement, mobile ? portraitBattle.rosterRowHeight : 40, null, null, mobile ? 585 : 390);
+  panel.renderCombatCounters(native);
   return panel;
 }
 

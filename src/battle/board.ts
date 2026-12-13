@@ -1,10 +1,10 @@
 import {surfaceSize, radius, duration} from '../ui/theme';
+import {landscapeBattle} from '../ui/mobile-layout';
 import {colors} from '../ui/palette';
 import {TARGET_ARROW} from '../ui/icons';
 import { AnimatedElement, ImageElement, createImageContainer, runScheduledCallback } from '../ui/elements';
-import { applySurface, appendLabel } from '../ui/components';
 import { BattleFooter, TurnSideMarker, BattleOverlay, ItemAnimationLayer } from '../ui/decorative';
-import { Side, SideLeft, SideRight, Guardian, EasingEaseOut, CategoryArmor } from '../domain/enums';
+import { Side, SideLeft, SideRight, Guardian, EasingEaseOut } from '../domain/enums';
 import { AttackCommand, ItemDefinition } from '../domain/models';
 import { getApplication, state } from '../app/runtime';
 import { RoomController } from '../rooms/room-controller';
@@ -15,12 +15,26 @@ import { createGuardianArtwork } from '../ui/assets';
 import { indexError } from '../shared/values';
 import { AttackPreviewPanel, ForgiveCommandPanel, createAttackPreviewPanel } from './action-panels';
 import type { PlayerStatusPanel } from './player-panels';
-export function calculateItemSlotPosition(side: Side): number {
-  return side.index === 0 ? 20 : 360;
+export function calculateItemSlotPosition(side: Side, portrait = false): number {
+  return (portrait ? 10 : 20) + 340 * side.index;
 }
-export function calculateItemSlotOffset(count: number, index: number): number {
-  return count <= 3 ? index * 100 : Math.trunc(index * 200 / (count - 1));
+export function calculateItemSlotOffset(count: number, index: number, nativeLayout = false): number {
+  const offset = count <= 3 ? index * 100 : index * 200 / (count - 1);
+  return nativeLayout ? offset : Math.trunc(offset);
 }
+function attackDetails(model: ItemDefinition, {attack: damage, hitRate, mp, cp}: AttackCommand): CounterState {
+  switch (model.ability) {
+    case 'atkBy2xMP': return createCombatCounterDetails(model, {damage, isAttack: true});
+    case 'attackDyingly': return createCombatCounterDetails(model, {damage, hitRate});
+    case 'counterAtk':
+    case 'counter2xAtk': return createCombatCounterDetails(model, {damage});
+    case 'counterBoost2xMP': return createCombatCounterDetails(model, {mpBoost: mp});
+    case 'counterTakeCP': return createCombatCounterDetails(model, {cpTaken: cp});
+    case 'counterCurse': return createCombatCounterDetails(model, {counterCurse: model.curse});
+    default: return createCombatCounterDetails(model);
+  }
+}
+
 function getGamePage() {
   const room = getApplication().dialog;
   if (!(room instanceof RoomController) || room.gamePage === null) throw new Error('No active battle');
@@ -34,7 +48,15 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
   currentEffect: ItemAnimationLayer | null = null;
   isReversed = false;
   isOver = false;
-  constructor(public playerBadges: Map<Side, PlayerBadge>, public leftItems: ItemDetailSlot[], public rightItems: ItemDetailSlot[], public commandPanels: Map<Side, AttackPreviewPanel | ForgiveCommandPanel>, element: HTMLDivElement) {
+  constructor(
+    public playerBadges: Map<Side, PlayerBadge>,
+    public leftItems: ItemDetailSlot[],
+    public rightItems: ItemDetailSlot[],
+    public commandPanels: Map<Side, AttackPreviewPanel | ForgiveCommandPanel>,
+    element: HTMLDivElement,
+    public mobileLayout = false,
+    private readonly nativeLayout = mobileLayout,
+  ) {
     super(element);
   }
   renderGameEnding(): void {
@@ -44,21 +66,23 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
       draw = winners.length === 0,
       element = document.createElement('div'),
       panel = draw ? new TurnSideMarker(element) : new BattleFooter(element);
+    const boardLeft = this.nativeLayout && !this.mobileLayout ? landscapeBattle.boardLeft : 0;
     panel.applySurface({
-      ...surfaceSize.endingBanner, left: 20, top: draw ? 150 : 60, radius: radius.panel,
+      ...surfaceSize.endingBanner, left: this.nativeLayout ? boardLeft + 10 : 20,
+      top: draw ? (this.nativeLayout ? 155 : 150) : this.nativeLayout ? 20 : 60, radius: radius.panel,
       background: draw ? colors.purpleBright : colors.hotPink,
       border: game.tiebreakBadge.isTiebreakComplete() ? {width: 2, color: colors.ink} : undefined
     });
     panel.appendLabel({
       text: state.translations.getGameText(draw ? 'endingDraw' : 'endingWin'),
       height: 100, left: 10, top: null, width: 620,
-      size: 60, color: draw ? colors.lavender : colors.roseWhisper, bold: true, fit: true
+      size: this.nativeLayout && !draw ? 64 : 60, color: draw ? colors.lavender : colors.roseWhisper, bold: true, fit: true
     });
     this.domElement.append(element);
     if (!draw) for (const [index, player] of winners.entries()) {
-      const badge = createPlayerBadge(player, false);
-      badge.domElement.style.left = '200px';
-      badge.domElement.style.top = `${190 + index * 35}px`;
+      const badge = createPlayerBadge(player, false, this.nativeLayout);
+      badge.domElement.style.left = this.nativeLayout ? `${boardLeft + 190}px` : '200px';
+      badge.domElement.style.top = `${(this.nativeLayout ? 140 : 190) + index * (this.nativeLayout ? 50 : 35)}px`;
       this.domElement.append(badge.domElement);
     }
   }
@@ -78,9 +102,9 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
     this.playerBadges.get(side)?.dispose(0);
     this.playerBadges.delete(side);
     if (player !== null) {
-      const badge = createPlayerBadge(player, hidden);
-      badge.domElement.style.left = `${side.index === 0 ? 30 : 370}px`;
-      badge.domElement.style.top = '15px';
+      const badge = createPlayerBadge(player, hidden, this.nativeLayout);
+      badge.domElement.style.left = `${side.index === 0 ? (this.mobileLayout ? 20 : 30) : (this.mobileLayout ? 360 : 370)}px`;
+      badge.domElement.style.top = this.nativeLayout ? '10px' : '15px';
       this.domElement.append(badge.domElement);
       this.playerBadges.set(side, badge);
     }
@@ -94,7 +118,7 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
     if (side === null) return;
     const element = document.createElement('div'),
       overlay = new BattleOverlay(element);
-    overlay.applySurface({...surfaceSize.targetIndicator, left: 310});
+    overlay.applySurface({...surfaceSize.targetIndicator, left: this.mobileLayout ? 300 : 310});
     const arrow = createImageContainer(TARGET_ARROW, 60, null, null, 60),
       game = getGamePage();
     arrow.domElement.style.color = game.tiebreakBadge.isTiebreakComplete() && game.fogOverlay.getOpacity() !== 1 ? colors.ink : colors.hotPink;
@@ -108,7 +132,7 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
     this.guardianArtwork = null;
     if (guardian === null) return;
     const image = createGuardianArtwork(guardian, 'large');
-    image.setPosition(20, 55);
+    image.setPosition(calculateItemSlotPosition(SideLeft, this.mobileLayout), 55);
     this.guardianArtwork = image;
     this.domElement.append(image.domElement);
   }
@@ -117,12 +141,15 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
     const element = document.createElement('div'),
       effect = new ItemAnimationLayer(element);
     effect.applySurface({...surfaceSize.flashEffect, top: 160, radius: radius.medium, background: colors.yellow});
-    effect.appendLabel({
+    const inset = this.nativeLayout ? 10 : 20;
+    const label = effect.appendLabel({
       text: state.translations.getGameText('flash'),
-      height: 100, left: 20, top: 45, width: 260,
-      size: 70, color: colors.cream, bold: true, fit: true
+      height: this.nativeLayout ? surfaceSize.flashEffect.height : 100,
+      left: inset, top: this.nativeLayout ? 0 : 45, width: surfaceSize.flashEffect.width - 2 * inset,
+      size: 70, color: colors.cream, bold: true, nowrap: this.nativeLayout
     });
-    element.style.left = `${side.index === 0 ? 20 : 360}px`;
+    label.fitFontSize(this.nativeLayout && 'contain');
+    element.style.left = `${calculateItemSlotPosition(side, this.mobileLayout)}px`;
     this.currentEffect = effect;
     this.domElement.append(element);
   }
@@ -146,7 +173,7 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
   addPlayerSideItem(side: Side, details: CounterState | null, hidden: boolean): void {
     const slots = this.getPlayerSideItemList(side),
       slot = createItemDetailSlot(details, hidden);
-    slot.setPosition(calculateItemSlotPosition(side), 60 + calculateItemSlotOffset(slots.length + 1, slots.length));
+    slot.setPosition(calculateItemSlotPosition(side, this.mobileLayout), 60 + calculateItemSlotOffset(slots.length + 1, slots.length, this.nativeLayout));
     this.domElement.append(slot.domElement);
     slots.push(slot);
   }
@@ -156,8 +183,8 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
   animatePlayerSideItems(side: Side | null, duration: number): void {
     const slots = this.getPlayerSideItemList(side);
     for (const [index, slot] of slots.entries()) {
-      const left = calculateItemSlotPosition(side!),
-        top = 60 + calculateItemSlotOffset(slots.length, index);
+      const left = calculateItemSlotPosition(side!, this.mobileLayout),
+        top = 60 + calculateItemSlotOffset(slots.length, index, this.nativeLayout);
       if (slot.getLeft() !== left || slot.getTop() !== top) runScheduledCallback(slot.translateElement(duration, EasingEaseOut, left, top));
     }
   }
@@ -198,8 +225,8 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
     this.commandPanels.get(side)?.dispose(0);
     this.commandPanels.delete(side);
     if (overlay === null) return;
-    overlay.domElement.style.left = `${side.index === 0 ? 40 : 380}px`;
-    overlay.domElement.style.top = '365px';
+    const left = this.mobileLayout ? 20 : this.nativeLayout ? 30 : 40;
+    overlay.setPosition(left + 340 * side.index, this.nativeLayout ? 360 : 365);
     this.domElement.append(overlay.domElement);
     this.commandPanels.set(side, overlay);
   }
@@ -218,31 +245,7 @@ export class BattleBoard extends AnimatedElement<HTMLDivElement> {
       const index = id - 1;
       if (!(index >= 0 && index < state.itemModels.length)) indexError(state.itemModels, index);
       const model = state.itemModels[index];
-      let details: CounterState;
-      switch (model.ability) {
-        case 'atkBy2xMP':
-          details = createCombatCounterDetails(model, command.attack, true, 0, null, false, 0, 0);
-          break;
-        case 'attackDyingly':
-          details = createCombatCounterDetails(model, command.attack, false, 0, null, false, command.hitRate, 0);
-          break;
-        case 'counterAtk':
-        case 'counter2xAtk':
-          details = createCombatCounterDetails(model, command.attack, false, 0, null, false, 0, 0);
-          break;
-        case 'counterBoost2xMP':
-          details = createCombatCounterDetails(model, 0, false, 0, null, false, 0, command.mp);
-          break;
-        case 'counterTakeCP':
-          details = createCombatCounterDetails(model, 0, false, command.cp, null, false, 0, 0);
-          break;
-        case 'counterCurse':
-          details = createCombatCounterDetails(model, 0, false, 0, model.curse, false, 0, 0);
-          break;
-        default:
-          details = createCombatCounterDetails(model, 0, false, 0, null, false, 0, 0);
-      }
-      this.addPlayerSideItemWithoutAnimation(side, details);
+      this.addPlayerSideItemWithoutAnimation(side, attackDetails(model, command));
       definitions.push(model);
     }
     this.animatePlayerSideItems(side, 0);

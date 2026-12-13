@@ -11,6 +11,7 @@ export const STARTING_HP = 40;
 export const STARTING_MP = 10;
 export const STARTING_CP = 20;
 export const CONFUSION_TURNS = 3;
+export const MAX_CHAT_INPUT_LENGTH = 50;
 export const MAX_CHAT_MESSAGES_PER_USER = 3;
 export const TIEBREAK_VALUES = [1, 50, 75, 100, 150] as const;
 export const MAX_ITEM_SLOTS = 18;

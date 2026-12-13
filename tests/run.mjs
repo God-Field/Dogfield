@@ -4,6 +4,7 @@ import './elements.test.mjs';
 import './decode.test.mjs';
 import './i18n.test.mjs';
 import './game-page.test.mjs';
+import './mobile-ui.test.mjs';
 import './room-page.test.mjs';
 import './turn-timer.test.mjs';
 import './local-bridge.test.mjs';

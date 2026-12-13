@@ -6,7 +6,7 @@ import {CommandButton, CurseCard, ItemPriceTooltip, PurchaseConfirmationDialog, 
 import {CategoryWeapons, Curse, ItemElement, Side, SideLeft, sidePosition} from '../domain/enums';
 import type {ItemDefinition} from '../domain/models';
 import {first, removeAt} from '../shared/collections';
-import {assertPresent, replaceFirst, UNSET, uninitialized} from '../shared/values';
+import {replaceFirst, UNSET, uninitialized} from '../shared/values';
 import {calculateAttackDamage, getAttackElement, getSharedElement} from '../engine/calculations';
 import {hasAttackValue as modelsHaveAttackValue} from '../engine/validation';
 import {colors, curseTextColor, elementColor, responseBackgroundColor, responseTextColor} from '../ui/palette';
@@ -15,19 +15,33 @@ import {getApplication, state} from '../app/runtime';
 import {RoomController} from '../rooms/room-controller';
 import {sounds, playSound} from '../services/audio';
 import type {CommandRules} from './command-rules';
+import {mobileBattleLayout} from '../ui/mobile-layout';
+
+export function isMobileBattle(): boolean {
+  const room = getApplication().dialog;
+  return room instanceof RoomController && room.gamePage?.mobileViewport === true;
+}
 
 export class ElementIcon extends Card {
+  applyCommandSurface(): void {
+    const size = isMobileBattle() ? {height: 50, width: 280} : surfaceSize.commandPanel;
+    this.applySurface({...size, radius: radius.medium});
+  }
+
   renderElementIcon(element: ItemElement | null): void {
     this.addBorderOverlay(4, elementColor(element)!);
     if (element !== null) {
       const image = createElementArtwork(element);
       image.setPosition(10, 10);
+      // The app's mobile panel draws the element at 30 units, not the desktop's 20.
+      if (isMobileBattle()) Object.assign(image.domElement.style, {width: '30px', height: '30px'});
       this.domElement.append(image.domElement);
     }
   }
   renderElementLabel(label: string, color: string): void {
     const text = createTextElement(label, this.getHeight(), 5, null, this.getWidth() - 10);
-    text.applyTextStyle(28, color, true);
+    text.applyTextStyle(isMobileBattle() ? 40 : 28, color, true);
+    if (isMobileBattle()) text.fitFontSize();
     this.domElement.append(text.domElement);
   }
 }
@@ -71,7 +85,7 @@ export class AttackPreviewPanel extends ElementIcon {
 export function createAttackPreviewPanel(items: ItemDefinition[], hasElementFilter: boolean, attackOverride: number, hitRateOverride: number): AttackPreviewPanel {
   const element = document.createElement('div');
   const panel = new AttackPreviewPanel(items, attackOverride, hitRateOverride, hasElementFilter, element);
-  panel.applySurface({...surfaceSize.commandPanel, radius: radius.medium});
+  panel.applyCommandSurface();
   panel.renderAttackPreview();
   return panel;
 }
@@ -121,7 +135,7 @@ export class ForgiveCommandPanel extends ElementIcon {
 export function createForgiveCommandPanel(items: ItemDefinition[]): ForgiveCommandPanel {
   const element = document.createElement('div');
   const panel = new ForgiveCommandPanel(element);
-  panel.applySurface({...surfaceSize.commandPanel, radius: radius.medium});
+  panel.applyCommandSurface();
   panel.renderForgiveCommand(items);
   return panel;
 }
@@ -142,6 +156,7 @@ export class PurchaseChoiceButton extends Card {
 export function createPurchaseChoiceButton(isBuyChoice: boolean): PurchaseChoiceButton {
   const top = isBuyChoice ? 0 : 200;
   const element = document.createElement('div');
+  element.className = 'battle-purchase-choice';
   const button = new PurchaseChoiceButton(isBuyChoice, element);
   button.renderCard({
     ...surfaceSize.purchaseChoice, top, radius: radius.large,
@@ -150,7 +165,7 @@ export function createPurchaseChoiceButton(isBuyChoice: boolean): PurchaseChoice
     label: {
       text: state.translations.getGameText(isBuyChoice ? 'doBuy' : 'doNotBuy'),
       height: 90, left: 10, top: null, width: 280,
-      size: 50, color: colors.cream, bold: true, fit: true
+      size: isMobileBattle() ? 60 : 50, color: colors.cream, bold: true, fit: true
     }
   });
   return button;
@@ -184,34 +199,33 @@ export function submitSelectedCommand(button: PurchaseChoiceButton): () => Promi
 }
 
 export class AbandonGameDialog extends Card {
-  constructor(element: HTMLDivElement) {
-    super(element);
-  }
-  renderAbandonGameDialog(): void {
+  private mobileLayout: boolean | null = null;
+
+  setLayout(mobile: boolean): void {
+    if (this.mobileLayout === mobile) return;
+    this.mobileLayout = mobile;
+    this.domElement.replaceChildren();
+    const size = mobile ? {width: 560, height: 300} : surfaceSize.dialog;
+    this.applySurface({...size, radius: mobile ? 30 : radius.large, background: colors.roseWhisper});
     const foreground = colors.roseWhisper;
-    const button = createInteractiveElement(100, 20, 100, 440);
+    const width = mobile ? 500 : 440;
+    const height = mobile ? 150 : 100;
+    const button = createInteractiveElement(height, mobile ? 30 : 20, mobile ? 75 : 100, width);
     applySurface(button, {
-      ...surfaceSize.action, left: 20, top: 100, radius: radius.large,
+      width, height, left: mobile ? 30 : 20, top: mobile ? 75 : 100, radius: radius.large,
       background: colors.red,
-      insetBorder: {width: 2, color: foreground, inset: 4}
+      insetBorder: {width: mobile ? 3 : 2, color: foreground, inset: mobile ? 5 : 4}
     });
     appendLabel(button, {
       text: state.translations.getGameText('abandon'),
-      height: 100, left: 10, top: null, width: 420,
-      size: 60, color: foreground, bold: true, fit: true
+      height, left: mobile ? 28 : 10, top: null, width: width - (mobile ? 56 : 20),
+      size: mobile ? 80 : 60, color: foreground, bold: true, fit: true
     });
     button.initializeClickable();
+    button.domElement.classList.add('battle-abandon-action');
     button.setActionHandler(abandonGame());
     this.container.append(button.domElement);
   }
-}
-
-export function createAbandonGameDialog(): AbandonGameDialog {
-  const element = document.createElement('div');
-  const dialog = new AbandonGameDialog(element);
-  dialog.applySurface({...surfaceSize.dialog, radius: radius.large, background: colors.roseWhisper});
-  dialog.renderAbandonGameDialog();
-  return dialog;
 }
 
 export function abandonGame(): () => Promise<null> {
@@ -231,11 +245,12 @@ export function resetGame(room: RoomController): () => Promise<null> {
   };
 }
 
-export function createCommandButton(side: Side): CommandButton {
-  const top = sidePosition(side, 15, 355);
+export function createCommandButton(side: Side, portrait = false): CommandButton {
+  const left = portrait ? sidePosition(side, 5, 345) : sidePosition(side, 15, 355);
   const element = document.createElement('div');
+  element.className = 'battle-command-action';
   const button = new CommandButton(element);
-  button.applySurface({...surfaceSize.commandButton, left: top, top: 55, radius: radius.medium});
+  button.applySurface({...surfaceSize.commandButton, left, top: 55, radius: radius.medium});
   element.style.zIndex = layer.raised;
   button.initializeClickable();
   return button;
@@ -246,20 +261,31 @@ export function showCommandAlert(commandRules: CommandRules, alert: string): () 
     const message = state.translations.alerts.get(alert) ?? '';
     const element = document.createElement('div');
     const notification = new ToastNotification(element);
-    const room = getApplication().dialog;
-    const page = room instanceof RoomController ? room.gamePage : null;
-    assertPresent(page);
+    const {page} = commandRules;
+    const mobile = page.mobileViewport;
+    const boardLeft = mobileBattleLayout(page.board.mobileLayout).boardLeft;
+    const height = mobile ? 70 : surfaceSize.toast.height;
     const tiebreak = page.tiebreakBadge;
     const isTiebreakVisible = tiebreak.isTiebreakComplete() && page.fogOverlay.getOpacity() !== 1;
     notification.renderCard({
-      ...surfaceSize.toast, left: 15, top: 180, radius: radius.medium,
-      background: isTiebreakVisible ? colors.ink : colors.red,
-      label: {
-        text: message, height: 50, left: 10, top: null, width: 630,
-        size: 30, color: isTiebreakVisible ? colors.neutral : colors.roseWhisper, bold: true, fit: true
-      }
+      ...surfaceSize.toast, height, left: mobile ? boardLeft + 5 : 15, top: mobile ? 170 : 180,
+      radius: radius.medium, background: isTiebreakVisible ? colors.ink : colors.red,
     });
-    commandRules.page.domElement.append(element);
+    if (mobile) {
+      // Show one alert at a time and let taps reach the controls underneath.
+      page.domElement.querySelector(':scope > .battle-command-alert')?.remove();
+      element.className = 'battle-command-alert';
+      element.setAttribute('role', 'alert');
+      element.style.pointerEvents = 'none';
+      element.style.zIndex = layer.raised;
+    }
+    const label = notification.appendLabel({
+      text: message, height, left: 10, top: null, width: surfaceSize.toast.width - 20,
+      size: mobile ? 60 : 30, color: isTiebreakVisible ? colors.neutral : colors.roseWhisper,
+      bold: true, nowrap: mobile,
+    });
+    label.fitFontSize(mobile && 'contain');
+    page.domElement.append(element);
     await notification.animateAsync(duration.display);
     notification.dispose(0);
     return null;

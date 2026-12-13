@@ -84,6 +84,13 @@ export class TrainingStatDisplay extends AnimatedElement<HTMLDivElement> {
     this.renderValues();
   }
 
+  setValues(hp: number, mp: number, cp: number): void {
+    this.hp = hp;
+    this.mp = mp;
+    this.cp = cp;
+    this.renderValues();
+  }
+
   private renderValues(): void {
     this.hpLabel.setText(String(this.hp));
     this.mpLabel.setText(String(this.mp));
@@ -108,7 +115,7 @@ export function createStatValue(): StatValue {
   label.applyTextStyle(40, colors.text, true);
   return label;
 }
-export function createTrainingStatDisplay(team: Team, hp: number, mp: number, cp: number): TrainingStatDisplay {
+export function createTrainingStatDisplay(team: Team, hp: number, mp: number, cp: number, mobile = false): TrainingStatDisplay {
   const hpValue = createStatValue(),
     mpValue = createStatValue(),
     cpValue = createStatValue(),
@@ -120,38 +127,40 @@ export function createTrainingStatDisplay(team: Team, hp: number, mp: number, cp
   display.setBackgroundColor(teamBackgroundColor(team));
   display.addBorderOverlay(1, teamBorderColor(team)!);
   const hpLabel = createStatLabel(state.translations.getGameText('hp'));
-  hpLabel.domElement.style.left = '10px';
+  hpLabel.domElement.style.left = mobile ? '20px' : '10px';
   element.append(hpLabel.domElement);
   hpValue.domElement.style.left = '70px';
   element.append(hpValue.domElement);
   const mpLabel = createStatLabel(state.translations.getGameText('mp'));
-  mpLabel.domElement.style.left = '150px';
+  mpLabel.domElement.style.left = mobile ? '160px' : '150px';
   element.append(mpLabel.domElement);
-  mpValue.domElement.style.left = '205px';
+  mpValue.domElement.style.left = mobile ? '210px' : '205px';
   element.append(mpValue.domElement);
   const cpLabel = createStatLabel(state.translations.getGameText('cp'));
-  cpLabel.domElement.style.left = '280px';
+  cpLabel.domElement.style.left = mobile ? '290px' : '280px';
   element.append(cpLabel.domElement);
   cpValue.domElement.style.left = '340px';
   element.append(cpValue.domElement);
+  if (mobile) for (const label of [hpLabel, mpLabel, cpLabel]) label.domElement.style.fontSize = '33px';
   hpValue.domElement.textContent = String(hp);
   mpValue.domElement.textContent = String(mp);
   cpValue.domElement.textContent = String(cp);
   return display;
 }
 
-export function createTiebreakBadge(maximum: number | null): TiebreakBadge {
+export function createTiebreakBadge(maximum: number | null, mobileBattle = false): TiebreakBadge {
   const label = createTextElement('', null, null, null, null);
-  const width = maximum == null ? 120 : 160;
+  const width = mobileBattle ? (maximum == null ? 225 : 285) : maximum == null ? 120 : 160;
+  const height = mobileBattle ? 60 : 28;
   const element = document.createElement('div');
   const badge = new TiebreakBadge(label, maximum, element);
   badge.applySurface({
-    height: 28, width, radius: radius.tiebreak,
+    height, width, radius: mobileBattle ? 30 : radius.tiebreak,
     background: colors.mintLight,
-    edgeBorder: {width: 2, color: colors.brand}
+    edgeBorder: mobileBattle ? undefined : {width: 2, color: colors.brand}
   });
   label.setSize(badge.getHeight() - 4, badge.getWidth() - 4);
-  label.applyTextStyle(20, colors.orangeDark, true);
+  label.applyTextStyle(mobileBattle ? 50 : 20, colors.orangeDark, true);
   element.append(label.domElement);
   return badge;
 }

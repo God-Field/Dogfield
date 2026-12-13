@@ -1,4 +1,4 @@
-import { GameMode, allGameModes as allGameModes } from '../domain/enums';
+import { GameMode, Language, allGameModes, allLanguages } from '../domain/enums';
 import { Timestamp, parseTimestamp } from '../shared/timestamp';
 import { asMap, decodeJson } from '../shared/collections';
 import { isInteger } from '../shared/values';
@@ -7,6 +7,7 @@ export class UserSettings {
   isMuted = false;
   volume: number | null = null;
   userName: string | null = null;
+  language: Language | null = null;
   trainingPlayerCount: number | null = null;
   trainingTiebreakGF: number | null = null;
   roomPassword: string | null = null;
@@ -29,6 +30,7 @@ export class UserSettings {
     };
     this.volume = integer('volume');
     this.userName = text('userName');
+    this.language = allLanguages.find(language => language.key === text('language')) ?? null;
     this.trainingPlayerCount = integer('trainingPlayerCount');
     this.trainingTiebreakGF = integer('trainingTiebreakGF');
     this.roomPassword = text('roomPassword');
@@ -41,6 +43,7 @@ export class UserSettings {
     if (this.isMuted) data.isMute = true;
     if (this.volume !== null) data.volume = this.volume;
     if (this.userName !== null) data.userName = this.userName;
+    if (this.language !== null) data.language = this.language.key;
     if (this.trainingPlayerCount !== null) data.trainingPlayerCount = this.trainingPlayerCount;
     if (this.trainingTiebreakGF !== null) data.trainingTiebreakGF = this.trainingTiebreakGF;
     if (this.roomPassword !== null) data.roomPassword = this.roomPassword;

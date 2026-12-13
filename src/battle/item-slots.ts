@@ -1,6 +1,6 @@
 import {surfaceSize, radius, opacity, duration} from '../ui/theme';
 import {colors, itemCommandElementColor} from '../ui/palette';
-import {AnimatedElement, createAnimatedContainer} from '../ui/elements';
+import {createAnimatedContainer} from '../ui/elements';
 import {Card, applySurface} from '../ui/components';
 import { ItemImage, ItemImageLayer, PlayerItemPlaceholder } from '../ui/decorative';
 import { EasingEaseIn } from '../domain/enums';
@@ -11,11 +11,11 @@ import { createItemImage } from './status-widgets';
 import type { PlayerStatusPanel } from './player-panels';
 export class PlayerBadge extends Card {
   placeholder: PlayerItemPlaceholder | null = null;
-  constructor(public player: PlayerStatusPanel, public image: ItemImage, element: HTMLDivElement) {
+  constructor(public player: PlayerStatusPanel, public image: ItemImage, element: HTMLDivElement, public mobileLayout = false) {
     super(element);
   }
   async showItem(): Promise<null> {
-    this.placeholder ??= createItemPlaceholder();
+    this.placeholder ??= createItemPlaceholder(this.mobileLayout);
     this.domElement.append(this.placeholder.domElement);
     this.image.setOpacity(opacity.hidden);
     this.domElement.append(this.image.domElement);
@@ -26,23 +26,23 @@ export class PlayerBadge extends Card {
     return null;
   }
 }
-export function createPlayerBadge(player: PlayerStatusPanel, hidden: boolean): PlayerBadge {
+export function createPlayerBadge(player: PlayerStatusPanel, hidden: boolean, mobile = false): PlayerBadge {
   const alias = player.nameRow.alias,
     name = alias ?? player.name,
-    image = createItemImage(name, player.team, alias !== null, player.userId === null),
+    image = createItemImage(name, player.team, alias !== null, player.userId === null, mobile),
     element = document.createElement('div'),
-    badge = new PlayerBadge(player, image, element);
-  badge.applySurface({...surfaceSize.itemRow});
+    badge = new PlayerBadge(player, image, element, mobile);
+  badge.applySurface({...surfaceSize.itemRow, height: mobile ? 40 : surfaceSize.itemRow.height});
   if (hidden) {
-    badge.placeholder = createItemPlaceholder();
+    badge.placeholder = createItemPlaceholder(mobile);
     element.append(badge.placeholder.domElement);
   } else element.append(image.domElement);
   return badge;
 }
-export function createItemPlaceholder(): PlayerItemPlaceholder {
+export function createItemPlaceholder(mobile = false): PlayerItemPlaceholder {
   const element = document.createElement('div'),
     placeholder = new PlayerItemPlaceholder(element);
-  placeholder.applySurface({...surfaceSize.itemRow, radius: radius.badge, background: colors.violet, opacity: opacity.placeholder});
+  placeholder.applySurface({...surfaceSize.itemRow, height: mobile ? 40 : surfaceSize.itemRow.height, radius: mobile ? 20 : radius.badge, background: colors.violet, opacity: opacity.placeholder});
   return placeholder;
 }
 export class ItemDetailSlot extends Card {
@@ -59,12 +59,12 @@ export class ItemDetailSlot extends Card {
       this.placeholderWidget = placeholder;
       this.domElement.append(element);
     } else this.domElement.append(this.itemWidget.domElement);
-    this.setMouseOverHandler(() => {
+    this.setDetailPreviewHandler(() => {
       const details = this.placeholderWidget === null ? this.itemWidget : null;
       if (details === null) return;
       const room = getApplication().dialog;
       if (!(room instanceof RoomController) || room.gamePage === null) throw new Error('No active battle');
-      room.gamePage.showTurnOverlay(createCombatCounterDetails(details.model, 0, false, 0, null, false, 0, 0));
+      return room.gamePage.showTurnOverlay(createCombatCounterDetails(details.model));
     });
   }
   async showItem(): Promise<null> {
@@ -93,7 +93,7 @@ export class ItemDetailSlot extends Card {
     this.domElement.append(overlay.domElement);
     await overlay.fadeInWithDefaults(duration.fast);
     this.itemWidget!.dispose(0);
-    this.itemWidget = createCombatCounterDetails(this.itemWidget!.model, damage, true, 0, null, false, 0, 0);
+    this.itemWidget = createCombatCounterDetails(this.itemWidget!.model, {damage, isAttack: true});
     this.domElement.append(this.itemWidget.domElement);
     this.domElement.append(overlay.domElement);
     await overlay.fadeOutWithDefaults(duration.fast);

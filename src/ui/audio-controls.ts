@@ -3,8 +3,14 @@ import {colors} from './palette';
 import {MUTED_ICON, LOW_VOLUME_ICON, HIGH_VOLUME_ICON, HIDDEN_CHAT_ICON} from './icons';
 import { AnimatedElement, InteractiveElement, ImageContainer, createImageContainer, createInteractiveElement } from './elements';
 import { state, getApplication } from '../app/runtime';
-import {sounds, initializeVolumeControls, applyMuteSetting, playSound} from '../services/audio';
+import {maxVolume, volumeStep, volumeSteps, sounds, initializeVolumeControls, applyMuteSetting, playSound} from '../services/audio';
 import { RoomController } from '../rooms/room-controller';
+
+export function volumeIcon() {
+  if (state.isMuted) return MUTED_ICON;
+  return state.volume <= maxVolume / 2 ? LOW_VOLUME_ICON : HIGH_VOLUME_ICON;
+}
+
 export class VolumeSlider extends InteractiveElement {
   constructor(public image: ImageContainer, element: HTMLDivElement) {
     super(element);
@@ -26,7 +32,7 @@ export class VolumeControl extends AnimatedElement<HTMLDivElement> {
       this.updateVolumeIcon();
     });
     this.domElement.append(this.volumeIcon.domElement);
-    for (let index = 0; index < 10; index++) {
+    for (let index = 0; index < volumeSteps; index++) {
       const fillElement = document.createElement('div'),
         fill = new AnimatedElement(fillElement);
       fill.applyElementStyles(fillElement, null, null, null, null);
@@ -39,7 +45,7 @@ export class VolumeControl extends AnimatedElement<HTMLDivElement> {
       bar.initializeClickable();
       element.style.left = `${30 + index * 12}px`;
       bar.setActionHandler(() => {
-        state.volume = (index + 1) * 10;
+        state.volume = (index + 1) * volumeStep;
         state.isMuted = false;
         applyMuteSetting();
         this.updateVolumeIcon();
@@ -52,15 +58,9 @@ export class VolumeControl extends AnimatedElement<HTMLDivElement> {
   }
   updateVolumeIcon(): void {
     const icon = this.volumeIcon.image;
-    if (state.isMuted) {
-      icon.domElement.innerHTML = MUTED_ICON;
-      icon.setOpacity(opacity.faint);
-    } else {
-      icon.domElement.innerHTML = state.volume <= 50 ? LOW_VOLUME_ICON : HIGH_VOLUME_ICON;
-      icon.setOpacity(opacity.visible);
-    }
+    icon.domElement.innerHTML = volumeIcon();
     icon.setOpacity(state.isMuted ? opacity.faint : opacity.visible);
-    this.volumeBars.forEach((bar, index) => bar.barWidget.setOpacity(state.isMuted || state.volume <= index * 10 ? opacity.faint : opacity.visible));
+    this.volumeBars.forEach((bar, index) => bar.barWidget.setOpacity(state.isMuted || state.volume <= index * volumeStep ? opacity.faint : opacity.visible));
   }
 }
 export function createVolumeControl(): VolumeControl {

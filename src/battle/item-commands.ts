@@ -1,6 +1,6 @@
 import {MAX_ITEM_SLOTS, ITEM_SLOTS_PER_ROW} from '../domain/constants';
 import {roomAction} from '../services/protocol';
-import {surfaceSize, radius, layer, screen, duration, itemLayout} from '../ui/theme';
+import {surfaceSize, radius, layer, duration, itemLayout} from '../ui/theme';
 import {SELECTION_ICON} from '../ui/icons';
 import {
   AnimatedElement,
@@ -31,10 +31,7 @@ import {
   indexError,
   invalidState,
   modulo,
-  parseInteger,
-  replaceAll,
   replaceFirst,
-  truncateDivide,
   uninitialized,
   UNSET,
   waitAll
@@ -44,6 +41,7 @@ import {getAttackElement} from '../engine/calculations';
 import {createCombatCounterDetails} from './item-details';
 import {colors, itemCommandElementColor, responseBackgroundColor, responseTextColor} from '../ui/palette';
 import {getApplication, state} from '../app/runtime';
+import {mobileBattleLayout, portraitBattle as mobileUi} from '../ui/mobile-layout';
 import {RoomController} from '../rooms/room-controller';
 import type {HomePage} from '../app/home-page';
 import {sounds, playSound} from '../services/audio';
@@ -53,7 +51,15 @@ import type {PlayerStatusPanel} from './player-panels';
 
 const removalActions: ReadonlySet<string> = new Set(['discard', 'sacrifice', 'sell']);
 
-function itemSlotPosition(position: number): {left: number; top: number} {
+function itemSlotPosition(position: number, portrait: boolean, native: boolean): {left: number; top: number} {
+  if (native) {
+    const layout = mobileBattleLayout(portrait);
+    const columns = portrait ? mobileUi.itemColumns : ITEM_SLOTS_PER_ROW;
+    return {
+      left: (layout.itemWidth + layout.itemColumnGap) * modulo(position, columns),
+      top: Math.floor(position / columns) * (layout.itemTileHeight + layout.itemRowGap),
+    };
+  }
   return {
     left: itemLayout.rowStep * modulo(position, ITEM_SLOTS_PER_ROW),
     top: position < ITEM_SLOTS_PER_ROW ? itemLayout.firstRowTop : itemLayout.wrappedRowTop,
@@ -76,6 +82,7 @@ export class GiftEffect extends AnimatedElement<HTMLDivElement> {
   constructor(
     public firstGiftIcon: AnimatedElement,
     public secondGiftIcon: AnimatedElement,
+    private readonly tileSize: number,
     element: HTMLDivElement
   ) {
     super(element);
@@ -83,17 +90,21 @@ export class GiftEffect extends AnimatedElement<HTMLDivElement> {
   async playGiftEffect(): Promise<null> {
     playSound(sounds.gift);
     await waitAll(new Set([
-      this.firstGiftIcon.animateToPosition({top: -40}, duration.fast, EasingEaseOut),
-      this.secondGiftIcon.animateToPosition({top: itemLayout.giftOffset}, duration.fast, EasingEaseOut)
+      this.firstGiftIcon.animateToPosition({top: -this.tileSize / 2}, duration.fast, EasingEaseOut),
+      this.secondGiftIcon.animateToPosition({top: this.tileSize}, duration.fast, EasingEaseOut)
     ]));
     return null;
   }
 }
 
-export function createItemButtonBackground(): ItemButtonBackground {
+function createItemButtonBackground(tileSize: number): ItemButtonBackground {
   const element = document.createElement('div');
   const background = new ItemButtonBackground(element);
-  background.applySurface({...surfaceSize.itemButton, background: colors.mint, insetBorder: {width: 1, color: colors.mintPale, inset: 2}});
+  const scale = tileSize / itemLayout.commandWidth;
+  background.applySurface({
+    width: tileSize, height: tileSize / 2, background: colors.mint,
+    insetBorder: {width: scale, color: colors.mintPale, inset: 2 * scale},
+  });
   return background;
 }
 
@@ -113,6 +124,8 @@ export class ItemCommand extends AnimatedElement<HTMLDivElement> {
     public clickControl: InteractiveElement,
     public detailLayer: AnimatedElement,
     element: HTMLDivElement,
+    public mobileLayout = false,
+    private readonly nativeLayout = mobileLayout,
   ) {
     super(element);
   }
@@ -132,6 +145,11 @@ export class ItemCommand extends AnimatedElement<HTMLDivElement> {
     }
     return model;
   }
+  private itemArtwork(item: ItemDefinition): HTMLElement {
+    const artwork = createItemArtwork(item);
+    if (this.mobileLayout) artwork.setSize(mobileUi.itemWidth, mobileUi.itemWidth);
+    return artwork.domElement;
+  }
   selectItemCommand(slot: ItemSlot): void {
     this.slotIndex = slot.id;
     const modelIndex = slot.modelId - 1;
@@ -139,27 +157,31 @@ export class ItemCommand extends AnimatedElement<HTMLDivElement> {
     if (!(modelIndex >= 0 && modelIndex < modelCount)) return indexError(state.itemModels, modelIndex);
     this.itemModel = state.itemModels[modelIndex];
     let fakeModelIndex = slot.fakeModelId;
-    if (fakeModelIndex === 0) this.domElement.append(createItemArtwork(this.getItemModel()).domElement);
+    if (fakeModelIndex === 0) this.domElement.append(this.itemArtwork(this.getItemModel()));
     else {
       fakeModelIndex--;
       if (!(fakeModelIndex >= 0 && fakeModelIndex < modelCount)) return indexError(state.itemModels, fakeModelIndex);
       this.fakeItemModel = state.itemModels[fakeModelIndex];
-      const container = createAnimatedContainer(itemLayout.commandWidth, null, null, itemLayout.commandWidth);
+      const size = this.mobileLayout ? mobileUi.itemWidth : itemLayout.commandWidth;
+      const container = createAnimatedContainer(size, null, null, size);
       const element = container.domElement;
-      element.append(createItemArtwork(this.fakeItemModel).domElement);
-      element.append(createHiddenItemArtwork().domElement);
+      element.append(this.itemArtwork(this.fakeItemModel));
+      const hidden = createHiddenItemArtwork();
+      if (this.mobileLayout) hidden.setSize(size, size);
+      element.append(hidden.domElement);
       this.transitionContainer = container;
       this.domElement.append(element);
     }
     if (slot.used) this.createSelectionIndicator();
-    this.setMouseOverHandler(() => this.showItemDetails());
+    this.domElement.classList.add('battle-hand-item');
+    this.setDetailPreviewHandler(() => this.showItemDetails(), () => this.isSelectable ? 100 : 0);
     this.clickControl.setActionHandler(handleItemSelectionClick(this));
     this.domElement.append(this.clickControl.domElement);
   }
   async renderSelectedItemCommand(): Promise<null> {
     assertPresent(this.itemModel);
     const element = this.domElement;
-    element.append(createItemArtwork(this.itemModel).domElement);
+    element.append(this.itemArtwork(this.itemModel));
     element.append(this.transitionContainer!.domElement);
     element.append(this.clickControl.domElement);
     await this.transitionContainer!.fadeOut(duration.normal, EasingEaseIn);
@@ -172,11 +194,13 @@ export class ItemCommand extends AnimatedElement<HTMLDivElement> {
     if (this.selectionOverlay !== null) return;
     const element = document.createElement('div');
     const overlay = new ItemSelectionOverlay(element);
-    overlay.applySurface({...surfaceSize.selectionBadge, radius: radius.small, background: colors.mint});
-    const icon = createImageContainer(SELECTION_ICON, 20, null, null, 20).domElement;
+    const scale = this.mobileLayout ? mobileUi.itemWidth / itemLayout.commandWidth : 1;
+    const size = this.nativeLayout ? 25 * scale : surfaceSize.selectionBadge.width;
+    overlay.applySurface({height: size, width: size, radius: radius.small * scale, background: colors.mint});
+    const icon = createImageContainer(SELECTION_ICON, size, null, null, size).domElement;
     icon.style.color = colors.mintPale;
     element.append(icon);
-    overlay.setPosition(58, 2);
+    overlay.setPosition(itemLayout.commandWidth * scale - size - 2 * scale, 2 * scale);
     this.selectionOverlay = overlay;
     this.domElement.append(element);
     this.domElement.append(this.clickControl.domElement);
@@ -257,64 +281,79 @@ export class ItemCommand extends AnimatedElement<HTMLDivElement> {
     }
     if (text !== null) {
       const labelColor = textColor ?? itemCommandElementColor(this.getItemModel());
+      const layout = mobileBattleLayout(this.mobileLayout);
+      const labelHeight = this.nativeLayout ? layout.itemLabelHeight : itemLayout.detailHeight;
+      const scale = layout.itemWidth / itemLayout.commandWidth;
+      const padding = 2 * scale;
+      const bottomRadius = this.nativeLayout ? 10 * scale : 8;
       const element = document.createElement('div');
+      element.className = 'battle-hand-value';
       const badge = new ItemSelectionHighlight(element);
       badge.applySurface({
-        ...surfaceSize.detailBadge, top: itemLayout.detailBadgeTop,
-        corners: {bottomLeft: 8, bottomRight: 8},
+        ...surfaceSize.detailBadge,
+        ...(this.nativeLayout
+          ? {height: labelHeight, width: layout.itemWidth, top: 0}
+          : {top: itemLayout.detailBadgeTop}),
+        corners: {bottomLeft: bottomRadius, bottomRight: bottomRadius},
         background: backgroundColor ?? colors.mintPale,
         border: borderColor !== null ? {width: 1, color: borderColor} : undefined
       });
-      badge.appendLabel({
-        text, height: itemLayout.detailHeight, left: itemLayout.detailLeft, top: itemLayout.detailTop, width: itemLayout.detailWidth,
-        size: 18, color: labelColor!, bold: true, fit: true
+      const label = badge.appendLabel({
+        text,
+        height: labelHeight,
+        left: this.nativeLayout ? padding : itemLayout.detailLeft,
+        top: this.nativeLayout ? null : itemLayout.detailTop,
+        width: this.nativeLayout ? layout.itemWidth - 2 * padding : itemLayout.detailWidth,
+        size: this.nativeLayout ? 25 * scale : 18,
+        lineHeight: this.nativeLayout ? labelHeight + 2 * scale : undefined,
+        color: labelColor!, bold: true, fit: !this.nativeLayout,
       });
+      if (this.nativeLayout) {
+        label.domElement.style.whiteSpace = 'nowrap';
+        label.fitFontSize(true);
+      }
       this.detailBadge = badge;
       this.detailLayer.domElement.append(element);
     }
   }
-  showItemDetails(): void {
+  showItemDetails(): () => void {
     const application = getApplication();
     const room = application.dialog;
     const page = (room instanceof RoomController ? room : null)!.gamePage!;
     const useModel = page.playerRoster.findPlayerStatById(application.userId)!.dead || page.board.isOver;
     const detail = useModel ? this.itemModel! : this.getItemModel();
-    page.showTurnOverlay(createCombatCounterDetails(detail, 0, false, 0, null, false, 0, 0));
+    return page.showTurnOverlay(createCombatCounterDetails(detail));
   }
 }
 
-export function createItemCommand(slot: ItemSlot): ItemCommand {
-  const clickControl = createInteractiveElement(itemLayout.commandWidth, null, null, itemLayout.commandWidth);
-  const transition = createAnimatedContainer(itemLayout.commandHeight, null, null, itemLayout.commandWidth);
+export function createItemCommand(slot: ItemSlot, portrait = false, native = portrait): ItemCommand {
+  const layout = mobileBattleLayout(portrait);
+  const width = native ? layout.itemWidth : itemLayout.commandWidth;
+  const height = native ? layout.itemTileHeight : itemLayout.commandHeight;
+  const clickControl = createInteractiveElement(width, null, null, width);
+  const detailLayer = native
+    ? createAnimatedContainer(layout.itemLabelHeight, 0, layout.itemLabelTop, width)
+    : createAnimatedContainer(height, null, null, width);
   const element = document.createElement('div');
-  const item = new ItemCommand(clickControl, transition, element);
-  item.applyElementStyles(element, itemLayout.commandHeight, null, null, itemLayout.commandWidth);
-  element.append(transition.domElement);
+  element.className = 'battle-hand-slot';
+  const item = new ItemCommand(clickControl, detailLayer, element, portrait, native);
+  item.applyElementStyles(element, height, null, null, width);
+  element.append(detailLayer.domElement);
   if (slot.modelId === 0) {
-    const firstBackground = createItemButtonBackground();
-    const secondBackground = createItemButtonBackground();
+    const firstBackground = createItemButtonBackground(width);
+    const secondBackground = createItemButtonBackground(width);
     const giftElement = document.createElement('div');
-    const giftEffect = new GiftEffect(firstBackground, secondBackground, giftElement);
-    giftEffect.applyElementStyles(giftElement, itemLayout.commandWidth, null, null, itemLayout.commandWidth);
+    const giftEffect = new GiftEffect(firstBackground, secondBackground, width, giftElement);
+    giftEffect.applyElementStyles(giftElement, width, null, null, width);
     giftElement.style.zIndex = layer.raised;
     firstBackground.domElement.style.top = '0px';
     giftElement.append(firstBackground.domElement);
-    secondBackground.domElement.style.top = '40px';
+    secondBackground.setTop(width / 2);
     giftElement.append(secondBackground.domElement);
     item.giftEffect = giftEffect;
     element.append(giftElement);
   } else item.selectItemCommand(slot);
   return item;
-}
-
-function copyItemPosition(source: ItemCommand, target: ItemCommand): void {
-  const sourceStyle = source.domElement.style;
-  const targetStyle = target.domElement.style;
-  for (const property of ['left', 'top'] as const) {
-    const value = sourceStyle[property];
-    const pixels = value.length === 0 ? 0 : parseInteger(replaceAll(value, 'px', ''));
-    targetStyle[property] = `${pixels}px`;
-  }
 }
 
 export function handleItemSelectionClick(item: ItemCommand): () => void {
@@ -362,11 +401,35 @@ export function hasTransition(item: ItemCommand): boolean {
 
 export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
   selectedItemCommand: ItemCommand | null = null;
-  constructor(public items: ItemCommand[], element: HTMLDivElement) {
+  constructor(
+    public items: ItemCommand[],
+    element: HTMLDivElement,
+    public mobileLayout = false,
+    private readonly nativeLayout = mobileLayout,
+  ) {
     super(element);
   }
   hasSpecialItemCommand(): boolean {
     return this.items.some(isWeaponItem);
+  }
+  private get expandedPortraitGrid(): boolean {
+    return this.mobileLayout && this.items.length > 2 * mobileUi.itemColumns;
+  }
+  private syncPortraitGrid(): void {
+    if (!this.mobileLayout) return;
+    const extraRow = this.expandedPortraitGrid ? mobileUi.itemTileHeight + mobileUi.itemRowGap : 0;
+    const height = mobileUi.itemPanel.height + extraRow;
+    if (this.getHeight() === height) return;
+    this.setHeight(height);
+    getBattleContext().page.refreshPlayerRosterLayout();
+  }
+  private positionOfItem(item: ItemCommand, index: number): {left: number; top: number} {
+    let position = index;
+    if (item.selectionOverlay !== null) {
+      position += MAX_ITEM_SLOTS - this.items.length;
+      if (this.mobileLayout && !this.expandedPortraitGrid) position -= mobileUi.itemColumns;
+    }
+    return itemSlotPosition(position, this.mobileLayout, this.nativeLayout);
   }
   replaceItemSlots(items: ItemSlot[]): void {
     for (const item of this.items) item.dispose(0);
@@ -381,8 +444,8 @@ export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
         reordered.push(item);
         continue;
       }
-      const replacement = createItemCommand(removeAt(input, 0));
-      copyItemPosition(item, replacement);
+      const replacement = createItemCommand(removeAt(input, 0), this.mobileLayout, this.nativeLayout);
+      replacement.setPosition(item.getLeft(), item.getTop());
       replacement.renderItemCommandDetails();
       item.dispose(0);
       container.append(replacement.domElement);
@@ -427,12 +490,13 @@ export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
       removeValue(this.items, last);
     }
     const unselectedCount = sizeOf(filterValues(this.items, hasNoSelectionOverlay));
-    const position = itemSlotPosition(unselectedCount);
-    const item = createItemCommand(slot);
+    const position = itemSlotPosition(unselectedCount, this.mobileLayout, this.nativeLayout);
+    const item = createItemCommand(slot, this.mobileLayout, this.nativeLayout);
     item.setPosition(position.left, position.top);
     item.renderItemCommandDetails();
     this.domElement.append(item.domElement);
     this.items.push(item);
+    this.syncPortraitGrid();
   }
   renderItemCommandSelection(slotIndex: number | null): void {
     const selectedModel = slotIndex === null ? null : this.getItemAtSlot(slotIndex).itemModel;
@@ -477,8 +541,8 @@ export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
             break;
         }
       }
-      const replacement = createItemCommand(new ItemSlot(0, 0, 0, false));
-      copyItemPosition(item, replacement);
+      const replacement = createItemCommand(new ItemSlot(0, 0, 0, false), this.mobileLayout, this.nativeLayout);
+      replacement.setPosition(item.getLeft(), item.getTop());
       container.append(replacement.domElement);
       commandItems.splice(originalIndex, 0, replacement);
     }
@@ -487,12 +551,12 @@ export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
     this.renderItemCommandSelection(null);
   }
   arrangeItemSlots(_unused: number, isCommandOrder: boolean): void {
+    this.syncPortraitGrid();
     this.appendVisibleItemWidgets();
     this.sortItemsByCommandPriority(isCommandOrder);
     const items = this.items;
     for (const [index, item] of items.entries()) {
-      const position = item.selectionOverlay !== null ? MAX_ITEM_SLOTS - (items.length - index) : index;
-      const slotPosition = itemSlotPosition(position);
+      const slotPosition = this.positionOfItem(item, index);
       runScheduledCallback(item.translateElement(duration.normal, EasingEaseOut, slotPosition.left, slotPosition.top));
     }
   }
@@ -500,11 +564,11 @@ export class ItemActionPanel extends AnimatedElement<HTMLDivElement> {
     this.arrangeItemSlots(0, false);
   }
   repositionItemSlots(): void {
+    this.syncPortraitGrid();
     this.sortItemsByDefaultOrder();
     const items = this.items;
     for (const [index, item] of items.entries()) {
-      const position = item.selectionOverlay !== null ? MAX_ITEM_SLOTS - (items.length - index) : index;
-      const slotPosition = itemSlotPosition(position);
+      const slotPosition = this.positionOfItem(item, index);
       item.setPosition(slotPosition.left, slotPosition.top);
     }
   }
@@ -567,8 +631,13 @@ export class ItemCommandOverlay extends AnimatedElement<HTMLDivElement> {
   turnDurationSeconds = 0;
   elapsedSeconds = 0;
   currentCommand: AnimatedElement | null = null;
+  turnStartedAt: number | null = null;
 
-  constructor(public targetedPlayers: Set<PlayerStatusPanel>, element: HTMLDivElement) {
+  constructor(
+    public targetedPlayers: Set<PlayerStatusPanel>,
+    element: HTMLDivElement,
+    private resumeStartedAt: number | null = null,
+  ) {
     super(element);
   }
   initializeItemCommandOverlay(): void {
@@ -600,6 +669,14 @@ export class ItemCommandOverlay extends AnimatedElement<HTMLDivElement> {
     this.targetedPlayers.clear();
     this.currentCommand?.dispose(0);
     this.currentCommand = null;
+    this.turnStartedAt = null;
+    this.resumeStartedAt = null;
+  }
+  startTimer(): number | null {
+    const resumed = this.resumeStartedAt;
+    this.resumeStartedAt = null;
+    this.turnStartedAt = resumed ?? performance.now();
+    return resumed;
   }
   get deviceMode(): Set<PlayerStatusPanel> {
     return this.targetedPlayers;
@@ -623,21 +700,29 @@ export class ItemCommandOverlay extends AnimatedElement<HTMLDivElement> {
 
 export function createTurnControls(overlay: ItemCommandOverlay): () => Promise<null> {
   return async () => {
-    playSound(sounds.startTurn);
-    const gauge = createAnimatedContainer(20, null, null, screen.contentWidth);
+    const resumed = overlay.startTimer();
+    if (resumed === null) playSound(sounds.startTurn);
+    const gauge = createAnimatedContainer(overlay.getHeight(), null, null, overlay.getWidth());
+    gauge.domElement.className = 'battle-turn-gauge';
     gauge.domElement.style.borderTopRightRadius = '5px';
     gauge.domElement.style.borderBottomRightRadius = '5px';
     gauge.setBackgroundColor(colors.brand);
     overlay.currentCommand = gauge;
     overlay.domElement.append(gauge.domElement);
     if (overlay.turnDurationSeconds !== 0) {
-      let width = gauge.getWidth();
-      let elapsed = overlay.elapsedSeconds;
-      await gauge.animateToPosition({left: truncateDivide(-width * elapsed, overlay.turnDurationSeconds)}, elapsed * 1000, null);
-      playSound(sounds.timeGaugeAlarm);
+      const duration = overlay.turnDurationSeconds * 1000;
+      const alarm = overlay.elapsedSeconds * 1000;
+      const elapsed = resumed === null ? 0 : Math.min(duration, performance.now() - resumed);
+      const width = gauge.getWidth();
+      gauge.setElementBounds({left: -width * elapsed / duration});
+      if (elapsed < alarm) {
+        await gauge.animateToPosition({left: -width * alarm / duration}, alarm - elapsed, null);
+        if (overlay.currentCommand !== gauge) return null;
+        playSound(sounds.timeGaugeAlarm);
+      }
       gauge.setBackgroundColor(colors.red);
-      width = gauge.getWidth();
-      await gauge.animateToPosition({left: -width}, (overlay.turnDurationSeconds - elapsed) * 1000, null);
+      await gauge.animateToPosition({left: -width}, duration - Math.max(alarm, elapsed), null);
+      if (overlay.currentCommand !== gauge) return null;
       const application = getApplication();
       const room = application.dialog;
       if (room instanceof RoomController) {
@@ -654,12 +739,16 @@ export function createTurnControls(overlay: ItemCommandOverlay): () => Promise<n
 
 export function createKickUserControl(overlay: ItemCommandOverlay, extraSeconds: number, application: HomePage): () => Promise<null> {
   return async () => {
+    const resumed = overlay.startTimer();
     const gauge = createAnimatedContainer(null, null, null, null);
     overlay.currentCommand = gauge;
     overlay.domElement.append(gauge.domElement);
-    await gauge.animateAsync((overlay.turnDurationSeconds + extraSeconds) * 1000);
+    const remaining = (overlay.turnDurationSeconds + extraSeconds) * 1000 -
+      (resumed === null ? 0 : performance.now() - resumed);
+    await gauge.animateAsync(Math.max(0, remaining));
+    if (overlay.currentCommand !== gauge) return null;
     const room = application.dialog;
-    await (room instanceof RoomController ? room : null)!.sendRoomAction(roomAction.kickUser);
+    if (room instanceof RoomController) await room.sendRoomAction(roomAction.kickUser);
     return null;
   };
 }

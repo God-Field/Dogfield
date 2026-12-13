@@ -1,15 +1,27 @@
 import {surfaceSize, radius} from '../ui/theme';
-import { AnimatedElement, createAnimatedContainer } from '../ui/elements';
-import { Card, applySurface, appendLabel } from '../ui/components';
+import { createAnimatedContainer } from '../ui/elements';
+import { Card, applySurface, appendLabel, type LabelOptions } from '../ui/components';
 import { createItemArtwork, createHiddenItemArtwork, createElementArtwork, createCurseArtwork, createGuardianArtwork } from '../ui/assets';
 import { state } from '../app/state';
 import { ItemDefinition } from '../domain/models';
 import { Curse, Guardian, CategoryWeapons, CategoryMiracles, CategoryDevils, CategoryGuardians, CategoryPhenomena, CategoryArmor, CategorySundries } from '../domain/enums';
 import {colors, curseColor, guardianColor, itemCommandElementColor} from '../ui/palette';
 import { replaceFirst, replaceAll } from '../shared/values';
+import { isMobileBattle } from './action-panels';
 export class SpeechBubble extends Card {
-  renderBubbleBackground(): void {
-    this.applySurface({height: this.getHeight(), width: this.getWidth(), radius: radius.small, background: colors.mint});
+  // Mobile cards use larger text with extra letter spacing.
+  constructor(element: HTMLDivElement, protected readonly native = isMobileBattle()) {
+    super(element);
+    this.renderBubbleBackground();
+  }
+
+  override appendLabel(options: LabelOptions) {
+    // Include letter spacing when measuring the label so it fits the bubble.
+    return super.appendLabel(this.native ? {letterSpacing: 0.25, ...options} : options);
+  }
+
+  private renderBubbleBackground(): void {
+    this.applySurface({...surfaceSize.detail, radius: radius.small, background: colors.mint});
     const title = createAnimatedContainer(33, 90, 5, 205);
     applySurface(title, {height: 33, left: 90, top: 5, width: 205, corners: {topRight: 5}, background: colors.mintPale, insetBorder: {width: 1, color: colors.mint, inset: 1}});
     this.domElement.append(title.domElement);
@@ -20,13 +32,14 @@ export class SpeechBubble extends Card {
   appendTextLine(text: string, color: string | null): void {
     this.appendLabel({
       text, height: 30, left: 97, top: 7, width: 195,
-      size: 20, color: color!, bold: true, align: 'left', fit: true
+      size: this.native ? 24 : 20, color: color!, bold: true, align: 'left', fit: true
     });
   }
   appendMarkupLine(markup: string, color: string | null, width: number | null): void {
     this.appendLabel({
-      text: '', markup, height: 45, left: 95, top: 43, width: width ?? 195,
-      size: 15, color: color!, align: 'left', lineHeight: 20, nowrap: true
+      text: '', markup, height: 45, left: 95, top: this.native ? 40 : 43, width: width ?? 195,
+      size: this.native ? 18 : 15, color: color!, align: 'left', lineHeight: this.native ? 22 : 20,
+      nowrap: true, fit: this.native
     });
   }
   appendLine(text: string, color: string | null): void {
@@ -38,7 +51,19 @@ interface ItemSummary {
   secondary: string | null;
   markup: string | null;
 }
-function summarizeItem(item: ItemDefinition, damage: number, isAttack: boolean, cpTaken: number, counterCurse: Curse | null, hitRate: number, mpBoost: number): ItemSummary {
+interface ItemDisplay {
+  damage?: number;
+  isAttack?: boolean;
+  cpTaken?: number;
+  counterCurse?: Curse | null;
+  disguised?: boolean;
+  hitRate?: number;
+  mpBoost?: number;
+  native?: boolean;
+}
+
+function summarizeItem(item: ItemDefinition, options: ItemDisplay): ItemSummary {
+  const {damage = 0, isAttack = false, cpTaken = 0, counterCurse = null, hitRate = 0, mpBoost = 0} = options;
   const texts = state.translations;
   let primary: string | null = null,
     secondary: string | null = null,
@@ -168,16 +193,16 @@ function summarizeItem(item: ItemDefinition, damage: number, isAttack: boolean, 
   };
 }
 export class CounterState extends SpeechBubble {
-  constructor(public model: ItemDefinition, element: HTMLDivElement) {
-    super(element);
+  constructor(public model: ItemDefinition, element: HTMLDivElement, native?: boolean) {
+    super(element, native);
   }
-  renderCombatCounterDetails(_model: ItemDefinition, damage: number, isAttack: boolean, cpTaken: number, counterCurse: Curse | null, disguised: boolean, hitRate: number, mpBoost: number): void {
+  renderCombatCounterDetails(options: ItemDisplay): void {
     const item = this.model,
       texts = state.translations,
       artwork = createItemArtwork(item);
     artwork.setPosition(5, 5);
     this.domElement.append(artwork.domElement);
-    if (disguised) {
+    if (options.disguised) {
       const hidden = createHiddenItemArtwork();
       hidden.setPosition(5, 5);
       this.domElement.append(hidden.domElement);
@@ -189,19 +214,19 @@ export class CounterState extends SpeechBubble {
       icon.setPosition(93, 42);
       this.domElement.append(icon.domElement);
     }
-    const summary = summarizeItem(item, damage, isAttack, cpTaken, counterCurse, hitRate, mpBoost);
+    const summary = summarizeItem(item, options);
     if (summary.primary !== null) {
       this.appendLabel({
         text: summary.primary, height: 22, left: 118, top: 42,
         width: item.cost > 0 || item.price > 0 ? 125 : 170,
-        size: 20, color: color!, bold: true, align: 'left', fit: true
+        size: this.native ? 24 : 20, color: color!, bold: true, align: 'left', fit: true
       });
     }
     if (summary.secondary !== null) {
       this.appendLabel({
         text: summary.secondary, height: 16, left: 95, top: 67,
         width: item.cost > 0 ? 150 : item.price > 0 ? 155 : 195,
-        size: 15, color: color!, align: 'left', fit: true
+        size: this.native ? 18 : 15, color: color!, align: 'left', fit: true
       });
     }
     if (summary.markup !== null) this.appendMarkupLine(summary.markup, color, item.cost > 0 ? 145 : item.price > 0 ? 150 : null);
@@ -211,40 +236,30 @@ export class CounterState extends SpeechBubble {
       appendLabel(price, {
         text: replaceFirst(texts.getGameText('priceCP'), '{{price}}', String(item.price)),
         height: 44, left: 1, top: null, width: 42,
-        size: 18, color: colors.text, fit: true
+        size: this.native ? 20 : 18, color: colors.text, letterSpacing: this.native ? 0.25 : undefined, fit: true
       });
       this.domElement.append(price.domElement);
     } else if (item.cost > 0) {
       const cost = createAnimatedContainer(42, 243, 41, 50);
       applySurface(cost, {...surfaceSize.costBadge, left: 243, top: 41, radius: radius.small, background: colors.periwinkle});
-      appendLabel(cost, {
-        text: texts.getGameText('cost'),
-        height: 21, left: null, top: 4, width: 50,
+      const lines = [texts.getGameText('cost'), replaceFirst(texts.getGameText('costMP'), '{{mp}}', String(item.cost))];
+      lines.forEach((text, index) => appendLabel(cost, {
+        text, height: 21, left: null, top: 4 + 19 * index, width: 50,
         size: 16, color: colors.lavender, lineHeight: 19, fit: true
-      });
-      appendLabel(cost, {
-        text: replaceFirst(texts.getGameText('costMP'), '{{mp}}', String(item.cost)),
-        height: 21, left: null, top: 23, width: 50,
-        size: 16, color: colors.lavender, lineHeight: 19, fit: true
-      });
+      }));
       this.domElement.append(cost.domElement);
     }
   }
 }
-export function createCombatCounterDetails(item: ItemDefinition, damage: number, isAttack: boolean, cpTaken: number, counterCurse: Curse | null, disguised: boolean, hitRate: number, mpBoost: number): CounterState {
-  const element = document.createElement('div'),
-    details = new CounterState(item, element);
-  details.applySurface({...surfaceSize.detail});
-  details.renderBubbleBackground();
-  details.renderCombatCounterDetails(item, damage, isAttack, cpTaken, counterCurse, disguised, hitRate, mpBoost);
+export function createCombatCounterDetails(item: ItemDefinition, options: ItemDisplay = {}): CounterState {
+  const details = new CounterState(item, document.createElement('div'), options.native);
+  details.renderCombatCounterDetails(options);
   return details;
 }
 export class CurseMediumIcon extends SpeechBubble {}
-export function createCurseMediumIcon(curse: Curse): CurseMediumIcon {
+export function createCurseMediumIcon(curse: Curse, native?: boolean): CurseMediumIcon {
   const element = document.createElement('div'),
-    details = new CurseMediumIcon(element);
-  details.applySurface({...surfaceSize.detail});
-  details.renderBubbleBackground();
+    details = new CurseMediumIcon(element, native);
   const image = createCurseArtwork(curse, 'medium');
   image.setPosition(15, 29);
   element.append(image.domElement);
@@ -255,11 +270,9 @@ export function createCurseMediumIcon(curse: Curse): CurseMediumIcon {
   return details;
 }
 export class GuardianMediumIcon extends SpeechBubble {}
-export function createGuardianMediumIcon(guardian: Guardian): GuardianMediumIcon {
+export function createGuardianMediumIcon(guardian: Guardian, native?: boolean): GuardianMediumIcon {
   const element = document.createElement('div'),
-    details = new GuardianMediumIcon(element);
-  details.applySurface({...surfaceSize.detail});
-  details.renderBubbleBackground();
+    details = new GuardianMediumIcon(element, native);
   const image = createGuardianArtwork(guardian, 'medium');
   image.setPosition(5, 13);
   element.append(image.domElement);

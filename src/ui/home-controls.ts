@@ -7,6 +7,7 @@ import { ActionCard, Card, applySurface, appendLabel } from './components';
 import { DisposablePanel, SettingsRow, SettingsDialog, LanguageOption, SettingsContent } from './decorative';
 import { getApplication, state } from '../app/runtime';
 import { GameModeDuel, allLanguages, allGameModes } from '../domain/enums';
+import { useMobileLayout } from './mobile-layout';
 import {sounds, playSound} from '../services/audio';
 import { subscribeToFirestoreDocument } from '../services/firebase';
 import { replaceFirst } from '../shared/values';
@@ -14,6 +15,7 @@ import { RoomController } from '../rooms/room-controller';
 import { createScreenBackground } from './assets';
 import { createModeCard } from './mode-selection';
 import type { ModeCard } from './mode-selection';
+import { createMobileModeMenu } from './mobile-home';
 export class BackButton extends ActionCard {
   renderBackButton(): void {
     const background = createAnimatedContainer(24, 10, 3, 100);
@@ -24,7 +26,7 @@ export class BackButton extends ActionCard {
     this.domElement.append(icon.domElement);
     this.applyAction(() => this.navigateBack());
   }
-  private async navigateBack(): Promise<void> {
+  async navigateBack(): Promise<void> {
     playSound(sounds.click);
     const application = getApplication();
     if (application.referenceMenu.domElement.isConnected) {
@@ -42,7 +44,7 @@ export class BackButton extends ActionCard {
     if (application.dialog instanceof RoomController) {
       const room = application.dialog,
         game = room.gamePage;
-      if (game === null && application.mode === GameModeDuel) return;
+      if (game === null && room.mode === GameModeDuel && !useMobileLayout()) return;
       if (game !== null && game.showReconnectPromptIfNeeded()) return;
       await room.leaveCurrentRoom();
       return;
@@ -55,6 +57,7 @@ export function createBackButton(): BackButton {
   const element = document.createElement('div'),
     button = new BackButton(element);
   button.applyElementStyles(element, 30, null, null, 120);
+  element.classList.add('desktop-room-chrome');
   button.renderBackButton();
   return button;
 }
@@ -231,11 +234,32 @@ export class ScrollablePage extends DisposablePanel {
   }
 }
 export class HomeDialogLayer extends AnimatedElement<HTMLDivElement> {
-  constructor(public contentWidget: InteractiveElement, element: HTMLDivElement) {
+  constructor(
+    public contentWidget: InteractiveElement,
+    public readonly content: AnimatedElement,
+    private readonly stage: HTMLElement,
+    element: HTMLDivElement,
+  ) {
     super(element);
+  }
+
+  fit(width: number, height: number, maxScale: number): void {
+    this.setSize(height, width);
+    this.contentWidget.setSize(height, width);
+    const contentWidth = this.content.getWidth();
+    const contentHeight = this.content.getHeight();
+    const scale = Math.min(maxScale, width / contentWidth, height / contentHeight);
+    Object.assign(this.stage.style, {
+      left: `${(width - contentWidth * scale) / 2}px`,
+      top: `${(height - contentHeight * scale) / 2}px`,
+      width: `${contentWidth}px`,
+      height: `${contentHeight}px`,
+      transform: `scale(${scale})`,
+    });
   }
 }
 export class LanguageSelectionMenu extends DisposablePanel {
+  readonly mobileMenu = createMobileModeMenu();
   unsubscribeUserCount: (() => void) | null = null;
   constructor(public modeCards: ModeCard[], element: HTMLDivElement) {
     super(element);
@@ -249,6 +273,7 @@ export class LanguageSelectionMenu extends DisposablePanel {
       this.domElement.append(card.domElement);
       this.modeCards.push(card);
     }
+    this.updateUserCounts(new Map());
     this.renderUserCount();
   }
   renderUserCount(): void {
@@ -263,6 +288,7 @@ export class LanguageSelectionMenu extends DisposablePanel {
       const value = counts.get(card.mode.key),
         count = typeof value === 'number' && Number.isInteger(value) ? value : 0;
       card.descriptionWidget.domElement.textContent = replaceFirst(state.translations.getMenuText('userCount'), '{{count}}', String(count));
+      this.mobileMenu.counts[card.mode.index].textContent = card.descriptionWidget.domElement.textContent;
     }
   }
   override dispose(_unused?: unknown): void {

@@ -14,6 +14,7 @@ import { callCloudFunction, loadFirestoreDocument } from '../services/firebase';
 import { replaceFirst } from '../shared/values';
 import { createMessageBar } from '../ui/panels';
 export class DuelMenu extends DisposablePanel {
+  readonly summary = loadDuelSummary();
   constructor(public rankingButton: RankingButton, element: HTMLDivElement) {
     super(element);
   }
@@ -31,7 +32,7 @@ export class DuelMenu extends DisposablePanel {
     const element = document.createElement('div'),
       records = new DuelRecordSummary(element);
     records.applyElementStyles(element, 160, null, null, 300);
-    void records.loadRecords();
+    void records.loadRecords(this.summary);
     records.setPosition(390, 460);
     this.domElement.append(element);
     getApplication().footer.domElement.append(this.rankingButton.domElement);
@@ -116,12 +117,8 @@ export class DuelRankingRecords extends AnimatedElement<HTMLDivElement> {
   }
 }
 export class DuelRecordSummary extends Card {
-  async loadRecords(): Promise<null> {
-    const data = await callCloudFunction(cloudFunction.getRecord, {mode: 'duel'}),
-      ratingValue = data.get('rating'),
-      countValue = data.get('gameCount');
-    const rating = typeof ratingValue === 'number' && Number.isInteger(ratingValue) ? ratingValue : 0,
-      count = typeof countValue === 'number' && Number.isInteger(countValue) ? countValue : 0;
+  async loadRecords(summary = loadDuelSummary()): Promise<null> {
+    const { rating, count } = await summary;
     this.applySurface({height: this.getHeight(), width: this.getWidth(), radius: radius.large, background: colors.pink});
     const texts = state.translations;
     const heading = createAnimatedContainer(40, null, null, 300);
@@ -137,11 +134,21 @@ export class DuelRecordSummary extends Card {
     return null;
   }
 }
+
+async function loadDuelSummary(): Promise<{rating: number; count: number}> {
+  const data = await callCloudFunction(cloudFunction.getRecord, {mode: 'duel'});
+  const rating = data.get('rating');
+  const count = data.get('gameCount');
+  return {
+    rating: typeof rating === 'number' && Number.isInteger(rating) ? rating : 0,
+    count: typeof count === 'number' && Number.isInteger(count) ? count : 0,
+  };
+}
 export function createDuelMenu(): DuelMenu {
   const ranking = createRankingButton(),
     element = document.createElement('div'),
     menu = new DuelMenu(ranking, element);
-  menu.applyElementStyles(element, screen.height, null, 30, screen.width);
+  menu.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
   menu.renderMenuPanel();
   return menu;
 }

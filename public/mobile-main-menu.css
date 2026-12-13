@@ -1,0 +1,510 @@
+@font-face {
+  font-family: Roboto;
+  src: url("/fonts/roboto-android.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@media (pointer: coarse), (max-width: 620px) {
+  body {
+    margin: 0;
+  }
+
+  #container {
+    position: fixed !important;
+    inset-inline: 0;
+    top: var(--mobile-viewport-top, 0px);
+    width: 100%;
+    height: var(--mobile-viewport-height, 100dvh);
+  }
+
+  /* The keyboard covers the home screen without resizing its artwork or footer. */
+  #container:has(.mobile-main-menu[data-view="home"]:not([hidden])) {
+    top: 0;
+    height: 100dvh;
+  }
+
+  #main {
+    -webkit-tap-highlight-color: transparent;
+    inset-inline: 0;
+    margin-inline: auto !important;
+    width: 100%;
+    height: 100%;
+    font-family: Roboto, system-ui, sans-serif;
+  }
+
+  #main:has(> .mobile-main-menu:not([hidden])) > .web-client-canvas {
+    visibility: hidden;
+  }
+}
+
+/* Keep compact portrait viewports full width before adding tablet margins. */
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) and (min-height: 600px) {
+  #main {
+    width: min(100%, max(620px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2)));
+  }
+}
+
+.mobile-main-menu:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--mobile-brand);
+  color: var(--mobile-mint);
+  font-family: Roboto, system-ui, sans-serif;
+}
+
+.mobile-main-menu > header,
+.mobile-main-menu > footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 var(--mobile-bar-height);
+  width: 100%;
+  background: inherit;
+}
+
+.mobile-route-footer-action {
+  margin-inline: auto;
+}
+
+.mobile-route-footer-action:empty {
+  display: none;
+}
+
+.mobile-footer-name {
+  display: none;
+}
+
+/* Show the 280px prophet name only if that leaves at least 770px for footer actions. */
+.mobile-main-menu > footer,
+.mobile-battle-dock {
+  container: mobile-footer / inline-size;
+}
+
+@media (orientation: landscape) {
+  @container mobile-footer (min-width: 1050px) {
+    .mobile-main-menu:is([data-route="menu"], [data-route="training"], [data-route="duel"], [data-route="matching"]) .mobile-footer-name,
+    .mobile-private-toolbar > .mobile-footer-name,
+    .mobile-battle-dock > .mobile-footer-name {
+      position: absolute;
+      inset: 0 auto auto 10px;
+      display: block;
+      width: 280px;
+      color: var(--mobile-mint);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: var(--mobile-bar-height);
+      text-align: center;
+      white-space: nowrap;
+    }
+  }
+}
+
+.mobile-main-menu button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mobile-main-menu [data-fit-text] {
+  display: block;
+  white-space: nowrap;
+}
+
+.mobile-main-menu > :is(header, footer) > button:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+}
+
+.mobile-main-menu > :is(header, footer) svg {
+  width: 32px;
+  height: 32px;
+}
+
+.mobile-menu-reference,
+.mobile-menu-settings {
+  margin-inline-start: auto;
+}
+
+.mobile-route-title {
+  margin-inline: 10px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 35px;
+  font-weight: 700;
+}
+
+@media (orientation: portrait) {
+  .mobile-main-menu[data-view="reference"] > footer {
+    display: none;
+  }
+}
+
+.mobile-main-menu-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.mobile-main-menu-backdrop {
+  position: absolute;
+  inset: calc(var(--mobile-bar-height) + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin-inline: auto;
+  background-position: center;
+  background-size: cover;
+}
+
+.mobile-main-menu-stage {
+  display: grid;
+  flex: none;
+  margin: auto;
+}
+
+.mobile-home-tree {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0 20px 100px;
+}
+
+.mobile-home-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mobile-home-form {
+  width: 600px;
+  margin: 0;
+}
+
+.mobile-home-form > div {
+  gap: 80px;
+}
+
+.mobile-home-name {
+  display: block;
+  position: relative;
+  width: 600px;
+}
+
+.mobile-home-name input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 17px 16px 15px;
+  border: 0;
+  border-radius: 20px;
+  background: #eeffaa;
+  box-shadow: inset 0 0 0 4px #889955;
+  color: var(--mobile-brand);
+  font: 50px/1.5 Roboto, system-ui, sans-serif;
+  letter-spacing: .5px;
+  /* Keep the inset border visible without adding a second outline on focus. */
+  outline: none;
+}
+
+.mobile-home-name span {
+  --label-size: 40px;
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  color: #889955;
+  font-size: var(--label-size);
+  letter-spacing: .5px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-home-name span {
+    transition: top 167ms cubic-bezier(.4, 0, .2, 1), font-size 167ms cubic-bezier(.4, 0, .2, 1);
+  }
+}
+
+.mobile-home-name input:is(:focus, :not(:placeholder-shown)) + span {
+  top: 3px;
+  left: 12px;
+  padding: 0 4px;
+  /* Notch the outline behind the floating label. */
+  background: linear-gradient(transparent calc(50% - 3px), #eeffaa 0);
+  font-size: calc(var(--label-size) * .75);
+}
+
+.mobile-home-submit {
+  position: relative;
+  box-sizing: border-box;
+  width: 500px;
+  height: 150px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--mobile-brand);
+  color: var(--mobile-mint);
+  font-size: 90px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mobile-home-submit::after {
+  position: absolute;
+  inset: 7px;
+  border: 4px solid currentColor;
+  border-radius: 13px;
+  content: "";
+  pointer-events: none;
+}
+
+.mobile-mode-tree {
+  padding: 10px 0;
+  gap: 50px;
+}
+
+.mobile-mode-card {
+  --card-background: #eeeeff;
+  --card-foreground: #006f8f;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 600px;
+  height: 200px;
+  padding: 5px 10px 0;
+  border: 0;
+  border-radius: 30px;
+  background: var(--card-background);
+  color: var(--card-foreground);
+  box-shadow: inset 0 0 0 5px var(--card-foreground);
+  font-size: 30px;
+  line-height: 40px;
+}
+
+.mobile-mode-card[data-mode="private"] {
+  --card-background: var(--mobile-brand);
+  --card-foreground: var(--mobile-mint);
+  box-shadow: inset 0 0 0 3px var(--card-background), inset 0 0 0 6px var(--card-foreground);
+}
+
+.mobile-mode-card[data-mode="duel"] {
+  --card-background: #ffeeee;
+  --card-foreground: #dd6699;
+}
+
+.mobile-mode-card strong {
+  font-size: 70px;
+  line-height: 90px;
+}
+
+.mobile-mode-count {
+  padding-inline-end: 20px;
+  background: var(--card-foreground);
+  color: var(--card-background);
+  font-size: 35px;
+  line-height: 45px;
+  text-align: end;
+}
+
+@media (orientation: landscape) {
+  .mobile-main-menu > :is(header, footer) > button:not([hidden]) {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-shrink: 0;
+    width: 230px;
+    height: 40px;
+    margin-inline: 10px;
+    border-radius: 5px;
+    background: var(--mobile-mint);
+    color: var(--mobile-brand);
+    font-size: 32px;
+    font-weight: 700;
+  }
+
+  .mobile-main-menu > header > .mobile-menu-back:not([hidden]) {
+    width: 130px;
+  }
+
+  .mobile-main-menu .mobile-menu-back .mobile-navigation-label {
+    display: none;
+  }
+
+  .mobile-main-menu > header > .mobile-menu-back svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mobile-main-menu :is(.mobile-menu-reference, .mobile-menu-settings) svg {
+    position: absolute;
+    inset-inline-start: 14px;
+  }
+
+  .mobile-main-menu :is(.mobile-menu-reference, .mobile-menu-settings) .mobile-navigation-label {
+    margin-inline: 50px 20px;
+    width: 160px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .mobile-main-menu > header > .mobile-menu-reference:not([hidden]),
+  .mobile-main-menu > footer > .mobile-menu-settings:not([hidden]) {
+    margin-inline-start: auto;
+  }
+
+  .mobile-main-menu .mobile-navigation-label {
+    display: block;
+  }
+
+  .mobile-home-tree {
+    padding: 0;
+  }
+
+  .mobile-home-gap {
+    display: none;
+  }
+
+  .mobile-home-logo {
+    position: absolute;
+    top: 60px;
+    left: 190px;
+    width: 700px;
+  }
+
+  .mobile-home-form-box {
+    position: absolute;
+    top: 320px;
+    left: 260px;
+    display: grid;
+    place-items: center;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    width: 560px;
+    height: 300px;
+  }
+
+  .mobile-home-form {
+    width: 700px;
+    padding-bottom: 20px;
+    transform: scale(var(--form-fit-height, 1));
+  }
+
+  .mobile-home-form > div {
+    gap: 60px;
+  }
+
+  .mobile-home-submit {
+    width: 700px;
+  }
+
+  .mobile-mode-tree {
+    gap: 15px;
+  }
+
+  .mobile-mode-card {
+    width: 500px;
+  }
+}
+
+.mobile-navigation-label {
+  display: none;
+}
+
+/* Keep the ink inside its control, including when a tap opens a dialog. */
+:where(.mobile-main-menu, .mobile-battle-dock) :where(button, a.mobile-settings-action) {
+  position: relative;
+  touch-action: manipulation;
+}
+
+.mobile-ink {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  --ink-color: 0 0 0;
+}
+
+[inert] .mobile-ink {
+  visibility: hidden;
+}
+
+.mobile-ink > i,
+.mobile-ink-wave::after {
+  position: absolute;
+  inset: 0;
+}
+
+.mobile-ink > i:first-child {
+  opacity: 0;
+  background: rgb(var(--ink-color) / 10%);
+}
+
+@property --ink-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The ripple reaches the center of the button halfway through its expansion. */
+.mobile-ink-wave {
+  --travel: min(1, calc(2 * var(--ink-progress)));
+  --center-x: calc(var(--ink-x) + (50% - var(--ink-x)) * var(--travel));
+  --center-y: calc(var(--ink-y) + (50% - var(--ink-y)) * var(--travel));
+  --radius: calc(var(--ink-radius) * var(--ink-progress));
+  background: radial-gradient(circle at var(--center-x) var(--center-y),
+    rgb(var(--ink-color) / 8%) calc(var(--radius) * .85), transparent var(--radius));
+  --wave-duration: 617ms;
+  animation: mobile-ink-expand var(--wave-duration) cubic-bezier(.4, 0, .2, 1) both, mobile-ink-alpha var(--wave-duration) linear both;
+}
+
+/* Small highlights confined to the moving edge of the wave. */
+.mobile-ink-wave::after {
+  content: "";
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 28%) 1px, transparent 1.5px) 0 0 / 13px 17px,
+    radial-gradient(circle, rgb(255 255 255 / 20%) 1px, transparent 1.5px) 3px 7px / 17px 11px;
+  mask-image: radial-gradient(circle at var(--center-x) var(--center-y),
+    transparent calc(var(--radius) * .85), black var(--radius), transparent calc(var(--radius) * 1.1));
+}
+
+@keyframes mobile-ink-expand {
+  0% { --ink-progress: 0; }
+  75%, 100% { --ink-progress: 1; }
+}
+
+@keyframes mobile-ink-alpha {
+  0%, 100% { opacity: 0; }
+  13%, 40% { opacity: 1; }
+}
+
+@media (orientation: portrait) {
+  .mobile-main-menu > :is(header, footer) > button > .mobile-ink,
+  .mobile-room-navigation > button > .mobile-ink {
+    --ink-color: 73 69 79;
+    border-radius: 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-ink-wave { animation: none; opacity: 0; }
+}
+
+:is(.mobile-main-menu, .mobile-battle-dock, .mobile-room-navigation) button:focus-visible:active {
+  filter: brightness(0.9);
+}

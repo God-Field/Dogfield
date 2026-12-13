@@ -1,5 +1,5 @@
 import { opacity, duration } from '../ui/theme';
-import { AnimatedElement, runScheduledCallback } from '../ui/elements';
+import { AnimatedElement } from '../ui/elements';
 import { EasingEaseIn, GameModeDuel, CurseFog, CurseFlash, TeamSolo, Side, SideLeft, SideRight } from '../domain/enums';
 import { GameState, ItemSlot } from '../domain/models';
 import { assertPresent, indexError, invalidState, UNSET, uninitialized } from '../shared/values';
@@ -11,14 +11,16 @@ import { createCombatCounterDetails } from './item-details';
 import { createItemCommand, ItemActionPanel, ItemCommandOverlay } from './item-commands';
 import { PlayerRoster } from './player-roster';
 import type { PlayerStatusPanel } from './player-panels';
-import { createAbandonGameDialog, resetGame } from './action-panels';
+import { AbandonGameDialog, resetGame } from './action-panels';
 import { createRatingBadge } from './status-widgets';
 import type { TiebreakBadge } from '../ui/stat-widgets';
 import type { BattleBoard } from './board';
 import type { BattleEffects } from './effects';
 import { createMessageBar } from '../ui/panels';
+import {mobileBattleLayout, portraitBattle, mobileResultActionPosition, useMobileLayout} from '../ui/mobile-layout';
 
 export class GamePageController extends AnimatedElement<HTMLDivElement> {
+  readonly mobileViewport = useMobileLayout();
   turnController: TurnController | typeof UNSET = UNSET;
   commandRules: CommandRules | typeof UNSET = UNSET;
   turnOverlay: AnimatedElement | null = null;
@@ -36,6 +38,7 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
     public commandOverlay: ItemCommandOverlay,
     public playerRoster: PlayerRoster,
     public itemPanel: ItemActionPanel,
+    private readonly scrollContent: HTMLDivElement | null,
     element: HTMLDivElement,
   ) {
     super(element);
@@ -75,8 +78,7 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
       stats.requirePlayer(player.id).updatePlayerStatus(player);
       if (players.length !== count) invalidState(players);
     }
-    this.domElement.append(stats.domElement);
-    this.domElement.append(this.itemPanel.domElement);
+    this.mountHandAndRoster();
     const self = stats.findPlayerStatById(getApplication().userId);
     if (self !== null) {
       if (self.curseIcons.has(CurseFog) && !self.dead && !isOver) {
@@ -92,6 +94,7 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
       this.itemPanel.replaceItemSlots(player.items);
       this.itemPanel.repositionItemSlots();
     }
+    this.refreshPlayerRosterLayout();
     if (isOver) {
       this.showGameEnding();
       return;
@@ -109,16 +112,28 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
           board.addPlayerSideItemWithoutAnimation(side, null);
           const index = boughtId - 1;
           if (!(index < state.itemModels.length)) return indexError(state.itemModels, index);
-          board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(state.itemModels[index], 0, false, 0, null, false, 0, 0));
+          board.addPlayerSideItemWithoutAnimation(side, createCombatCounterDetails(state.itemModels[index]));
           board.animatePlayerSideItemsDefault(side);
         }
       }
     }
     this.renderCurrentCommand();
   }
+  mountHandAndRoster(): void {
+    const container = this.scrollContent ?? this.domElement;
+    container.append(this.playerRoster.domElement, this.itemPanel.domElement);
+  }
+  refreshPlayerRosterLayout(): void {
+    if (!this.scrollContent) return;
+    this.playerRoster.setTop(this.itemPanel.getTop() + this.itemPanel.getHeight() + portraitBattle.itemPanelGap);
+    this.playerRoster.arrangePlayerRows();
+    const height = this.playerRoster.getTop() + this.playerRoster.getHeight() + portraitBattle.rosterBottomGap;
+    this.scrollContent.style.height = `${height}px`;
+  }
   async showTurnMessage(isOpening: boolean): Promise<null> {
     this.turnMessage.domElement.style.visibility = '';
-    await this.turnMessage.animateCircleClip(EasingEaseIn, isOpening ? duration.normal : duration.message, 640);
+    const radius = this.mobileViewport ? Math.hypot(this.turnMessage.getWidth(), this.turnMessage.getHeight()) / 2 : 640;
+    await this.turnMessage.animateCircleClip(EasingEaseIn, isOpening ? duration.normal : duration.message, radius);
     return null;
   }
   hideTurnMessage(): Promise<null> { return this.showTurnMessage(false); }
@@ -160,6 +175,7 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
     } else turnPlayer = board.findPlayer(active);
     assertPresent(turnPlayer);
     const application = getApplication();
+    this.itemPanel.clearItemActionControl();
     if (turnPlayer !== this.playerRoster.findPlayerStatById(application.userId)) {
       this.commandOverlay.showItemCommandOverlayForSlot(turnPlayer);
       return;
@@ -174,10 +190,22 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
       const room = application.dialog instanceof RoomController ? application.dialog : null;
       assertPresent(room);
       assertPresent(room.gamePage);
-      const item = createItemCommand(new ItemSlot(0, room.gamePage.tiebreakBadge.isTiebreakComplete() ? 2 : 1, 0, false));
-      item.domElement.style.left = '656px';
+      const item = createItemCommand(
+        new ItemSlot(0, room.gamePage.tiebreakBadge.isTiebreakComplete() ? 2 : 1, 0, false),
+        this.itemPanel.mobileLayout,
+        this.mobileViewport,
+      );
       this.itemPanel.selectedItemCommand = item;
-      this.itemPanel.domElement.append(item.domElement);
+      item.domElement.classList.remove('battle-hand-slot', 'battle-hand-item');
+      item.domElement.classList.add('battle-trade-control');
+      if (this.mobileViewport) {
+        const {left, top} = mobileBattleLayout(board.mobileLayout).tradeControl;
+        item.setPosition(left, top);
+        this.domElement.append(item.domElement);
+      } else {
+        item.setPosition(656, 0);
+        this.itemPanel.domElement.append(item.domElement);
+      }
       this.itemPanel.renderSelectedCommand();
       const players = this.playerRoster.getAlivePlayerStats(), length = players.length;
       for (const player of players) {
@@ -202,18 +230,32 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
     if (command === UNSET) uninitialized('command');
     return command;
   }
-  showTurnOverlay(overlay: AnimatedElement): void {
+  showTurnOverlay(overlay: AnimatedElement): () => void {
     this.turnOverlay?.dispose(0);
     this.turnOverlay = overlay;
-    overlay.domElement.style.left = '770px';
-    overlay.domElement.style.top = '420px';
+    overlay.domElement.classList.add('battle-item-details');
+    if (this.board.mobileLayout) {
+      overlay.setPosition(105, 275);
+      const scale = Math.min(450 / overlay.getWidth(), 135 / overlay.getHeight());
+      overlay.domElement.style.transformOrigin = 'top left';
+      overlay.domElement.style.transform = `translate(${(450 - overlay.getWidth() * scale) / 2}px, ${(135 - overlay.getHeight() * scale) / 2}px) scale(${scale})`;
+    } else {
+      overlay.setPosition(770, this.mobileViewport ? 445 : 420);
+    }
     this.domElement.append(overlay.domElement);
+    return () => {
+      if (this.turnOverlay !== overlay) return;
+      overlay.dispose(0);
+      this.turnOverlay = null;
+    };
   }
   showReconnectPromptIfNeeded(): boolean {
     if (!this.isOver) {
       const application = getApplication(), self = this.playerRoster.findPlayerStatById(application.userId);
       if (self !== null && !self.dead) {
-        application.createHomeDimmer(createAbandonGameDialog());
+        const dialog = new AbandonGameDialog(document.createElement('div'));
+        dialog.setLayout(this.mobileViewport);
+        application.createHomeDimmer(dialog);
         return true;
       }
     }
@@ -221,25 +263,42 @@ export class GamePageController extends AnimatedElement<HTMLDivElement> {
   }
   showGameEnding(): void {
     this.isOver = true;
+    if (this.mobileViewport) {
+      this.turnOverlay?.dispose(0);
+      this.turnOverlay = null;
+      const rules = this.requiredCommandRules;
+      rules.setItemActionControl(null);
+      rules.setCommandTargetControl(null);
+      rules.setPlayerTargetControl(null);
+      this.itemPanel.clearItemActionControl();
+      rules.selectedItems.length = 0;
+      for (const item of this.itemPanel.items) {
+        item.isSelectable = false;
+        item.setItemCommandHighlight(false);
+      }
+      for (const player of this.playerRoster.players) player.setPlayerSelectionHighlight(false);
+    }
     this.board.renderGameEnding();
     this.showResetGameConfirmation();
   }
   showResetGameConfirmation(): void {
     const application = getApplication(), room = application.dialog instanceof RoomController ? application.dialog : null;
     assertPresent(room);
+    const mobile = this.mobileViewport;
+    const position = mobile ? mobileResultActionPosition(this.board.mobileLayout) : {left: 100, top: 340};
     if (application.mode === GameModeDuel) {
       if (this.ratingBadge !== null) return;
-      const rating = createRatingBadge();
-      rating.setPosition(100, 340);
+      const rating = createRatingBadge(mobile);
+      rating.setPosition(position.left, position.top);
       this.ratingBadge = rating;
       this.domElement.append(rating.domElement);
     } else {
       if (application.userId !== (room.users.length === 0 ? null : room.users[0].userId)) return;
       if (this.resetButton === null) {
-        const reset = createMessageBar(state.translations.getGameText('resetGame'), false);
-        reset.setPosition(100, 340);
-        reset.setActionHandler(resetGame(room));
+        const reset = createMessageBar(state.translations.getGameText('resetGame'), false, mobile);
+        reset.setPosition(position.left, position.top);
         this.resetButton = reset;
+        reset.setActionHandler(resetGame(room));
         this.domElement.append(reset.domElement);
       }
     }

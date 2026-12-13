@@ -1,0 +1,394 @@
+.mobile-main-menu[data-view="settings"] .mobile-main-menu-body {
+  background: #ffffee;
+}
+
+.mobile-settings-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 70px 12px;
+  color: #77bb33;
+  text-align: center;
+}
+
+.mobile-settings-control,
+.mobile-settings-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 60px;
+  font: 700 40px/1 Roboto, system-ui, sans-serif;
+}
+
+.mobile-settings-control {
+  width: min(280px, 100%);
+  gap: 10px;
+  border: 2px solid var(--mobile-brand);
+  border-radius: 10px;
+  background: var(--mobile-mint);
+  color: var(--mobile-brand);
+}
+
+.mobile-settings-control + .mobile-settings-control {
+  margin-top: 60px;
+}
+
+.mobile-settings-volume {
+  gap: 0;
+}
+
+.mobile-settings-volume > span,
+.mobile-settings-volume > span svg {
+  display: block;
+  width: 50px;
+  height: 50px;
+}
+
+.mobile-settings-language {
+  gap: 0;
+  padding: 0 18px 0 8px;
+}
+
+.mobile-settings-control svg {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+
+.mobile-settings-language > svg {
+  width: 50px;
+  height: 50px;
+}
+
+.mobile-settings-language > [data-fit-text] {
+  flex: 1;
+}
+
+/* Leave 24px at each end of the 144px track for the thumb highlight.
+   The rounded caps inset the painted ticks and thumb by another 2px. */
+@property --volume-fraction {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.mobile-volume-slider {
+  position: relative;
+  --cap: 2px;
+  --travel: calc(var(--track-width) - 2 * var(--cap));
+  --tick-gap: calc(var(--travel) / var(--volume-steps));
+  --fill: calc(var(--cap) + var(--volume-fraction) * var(--travel));
+  width: calc(var(--track-width) + 2 * var(--track-inset));
+  height: calc(2 * var(--track-inset));
+  transition: --volume-fraction 75ms ease-in-out;
+  touch-action: pan-y;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-volume-slider input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mobile-volume-slider::before,
+.mobile-volume-slider::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: var(--track-inset);
+  top: calc(var(--track-inset) - var(--cap));
+  width: var(--track-width);
+  height: 4px;
+  border-radius: 3px;
+  --tick-color: var(--mobile-brand);
+  background-color: #aabbaa;
+  background-image: radial-gradient(circle, var(--tick-color) 1px, transparent 1px);
+  background-position: calc(var(--cap) - var(--tick-gap) / 2) center;
+  background-size: var(--tick-gap) 100%;
+}
+
+.mobile-volume-slider::after {
+  top: calc(var(--track-inset) - 3px);
+  height: 6px;
+  width: var(--fill);
+  --tick-color: #aabbaa;
+  background-color: var(--mobile-brand);
+}
+
+.mobile-volume-thumb {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  --thumb-radius: 10px;
+  top: calc(var(--track-inset) - var(--thumb-radius));
+  left: calc(var(--track-inset) + var(--fill) - var(--thumb-radius));
+  width: calc(2 * var(--thumb-radius));
+  height: calc(2 * var(--thumb-radius));
+  border-radius: 50%;
+  background: var(--mobile-brand);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  transition: box-shadow 100ms cubic-bezier(.4, 0, .2, 1);
+}
+
+.mobile-volume-slider:is(.adjusting, :has(input:focus-visible)) .mobile-volume-thumb {
+  box-shadow: 0 0 0 14px rgb(0 143 111 / 12%), 0 4px 6px rgb(0 0 0 / 30%);
+}
+
+.mobile-volume-thumb > span {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  min-width: 28px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 14px;
+  color: white;
+  background: var(--mobile-brand);
+  font: 400 25px/28px Roboto, sans-serif;
+  transform-origin: center calc(100% + 6px);
+  transform: translateX(-50%) scale(0);
+  transition: transform 100ms cubic-bezier(.4, 0, .2, 1);
+}
+
+.mobile-volume-thumb > span::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  left: calc(50% - 10px);
+  border: 10px solid transparent;
+  border-top-color: var(--mobile-brand);
+}
+
+.mobile-volume-slider.show-value .mobile-volume-thumb > span {
+  transform: translateX(-50%) scale(1);
+}
+
+.mobile-settings-version {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: min(300px, 100%);
+  height: 76px;
+  margin-top: 100px;
+  border: 2px solid #77bb33;
+  border-radius: 10px;
+}
+
+.mobile-settings-version > :first-child {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.mobile-settings-action {
+  position: relative;
+  width: min(300px, 100%);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #77bb33;
+  color: #ffffee;
+  text-decoration: none;
+}
+
+.mobile-settings-screen [data-fit-text],
+.mobile-route-dialog [data-fit-text] {
+  min-width: 0;
+}
+
+.mobile-settings-action::after {
+  position: absolute;
+  inset: 4px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  pointer-events: none;
+  content: "";
+}
+
+.mobile-settings-store {
+  margin-top: 10px;
+}
+
+.mobile-settings-credit {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 65px;
+  margin-top: 20px;
+  font-size: 20px;
+  letter-spacing: .25px;
+}
+
+.mobile-settings-credit span + span {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.mobile-settings-credit.major {
+  min-height: 95px;
+  font-size: 30px;
+}
+
+.mobile-settings-credit.major span + span {
+  font-size: 40px;
+}
+
+/* The Art credit has 30px of space on both sides. */
+.mobile-settings-author + .mobile-settings-credit,
+.mobile-settings-author + .mobile-settings-credit + .mobile-settings-credit {
+  margin-top: 30px;
+}
+
+.mobile-settings-credit.mobile-settings-design {
+  margin-top: 60px;
+}
+
+.mobile-settings-author {
+  width: min(200px, 100%);
+  height: 50px;
+  margin-top: 10px;
+  font-size: 30px;
+}
+
+.mobile-settings-privacy,
+.mobile-settings-delete {
+  margin-top: 60px;
+}
+
+.mobile-route-dialog:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--mobile-bar-height) + env(safe-area-inset-top)) env(safe-area-inset-right)
+    calc(var(--mobile-bar-height) + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  touch-action: manipulation;
+  background: rgb(0 0 0 / 70%);
+}
+
+.mobile-settings-language-panel,
+.mobile-settings-delete-panel,
+.mobile-password-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 560px;
+  max-width: 100%;
+  border-radius: 30px;
+  background: var(--mobile-mint);
+  zoom: var(--mobile-game-scale);
+}
+
+.mobile-password-form {
+  min-height: 400px;
+  padding: 50px 30px;
+  color: var(--mobile-brand);
+}
+
+.mobile-password-form .mobile-home-name {
+  width: 100%;
+}
+
+.mobile-password-form input {
+  box-shadow: inset 0 0 0 3px var(--mobile-brand);
+  font-size: 40px;
+}
+
+.mobile-password-form .mobile-home-name span {
+  --label-size: 30px;
+}
+
+.mobile-password-form small {
+  align-self: flex-end;
+  margin-top: 8px;
+  padding-inline-end: 15px;
+  font-size: 40px;
+}
+
+.mobile-password-form .mobile-home-submit {
+  width: 100%;
+  height: 120px;
+  margin-top: auto;
+  font-size: 80px;
+}
+
+.mobile-settings-language-panel {
+  display: grid;
+  grid-template-columns: 400px;
+  grid-auto-rows: 80px;
+  place-content: center;
+  max-width: none;
+  height: 920px;
+  gap: 10px;
+}
+
+.mobile-settings-language-panel .mobile-settings-action {
+  width: 400px;
+  height: 80px;
+  border-radius: 15px;
+  background: var(--mobile-brand);
+  color: var(--mobile-mint);
+  font-size: 50px;
+}
+
+.mobile-settings-language-panel .mobile-settings-action::after {
+  inset: 5px;
+  border-width: 3px;
+  border-radius: 10px;
+}
+
+@media (orientation: landscape) {
+  .mobile-settings-language-panel {
+    grid-template-columns: repeat(2, 400px);
+    grid-template-rows: repeat(5, 80px);
+    grid-auto-flow: column;
+    width: 920px;
+    height: 590px;
+    gap: 20px 40px;
+  }
+}
+
+.mobile-settings-delete-panel {
+  min-height: 400px;
+  background: #ffeeee;
+  color: #dd4444;
+  font-size: 80px;
+  text-align: center;
+}
+
+.mobile-settings-delete-panel strong {
+  width: 500px;
+  height: 90px;
+  margin-top: 70px;
+  line-height: 90px;
+}
+
+.mobile-settings-delete-panel .mobile-settings-action {
+  width: 500px;
+  height: 120px;
+  margin-top: 34px;
+  padding: 0 20px;
+  border-radius: 20px;
+  background: #dd4444;
+  color: #ffeeee;
+  font-size: 80px;
+}
+
+.mobile-settings-delete-panel .mobile-settings-action::after {
+  inset: 5px;
+  border-width: 3px;
+  border-radius: 15px;
+}

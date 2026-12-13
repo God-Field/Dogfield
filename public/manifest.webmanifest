@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "God Field",
+  "short_name": "God Field",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#008f6f",
+  "theme_color": "#008f6f",
+  "icons": [
+    { "src": "/images/icon-192.webp", "sizes": "192x192", "type": "image/webp" },
+    { "src": "/images/icon.webp", "sizes": "512x512", "type": "image/webp" }
+  ]
+}

@@ -4,7 +4,7 @@ import {REFERENCE_ICON} from '../ui/icons';
 import { AnimatedElement, createAnimatedContainer, createImageContainer } from '../ui/elements';
 import { ActionCard, Card, applySurface, appendLabel } from '../ui/components';
 import { getApplication, state } from '../app/runtime';
-import {sounds, preloadSound, playSound} from '../services/audio';
+import {sounds, playSound} from '../services/audio';
 import { Category, CategoryTrade, CategoryWeapons, CategoryArmor, CategorySundries, CategoryMiracles, CategoryDevils, CategoryPhenomena } from '../domain/enums';
 import { ReferenceContent, ElementReference, StatusEffectsReference, createItemReference, createGuardianReference } from './pages';
 
@@ -31,13 +31,7 @@ export class ReferenceButton extends ActionCard {
       size: 20, color: colors.brand, fit: true
     });
     this.domElement.append(background.domElement);
-    this.applyAction(async () => {
-      preloadSound(sounds.reference);
-      playSound(sounds.click);
-      const application = getApplication();
-      application.setReferenceMenuVisible(!application.referenceMenu.domElement.isConnected);
-      return null;
-    });
+    this.applyAction(() => getApplication().toggleReferenceMenu());
   }
 }
 export function createReferenceButton(): ReferenceButton {
@@ -49,6 +43,9 @@ export function createReferenceButton(): ReferenceButton {
 }
 export class ReferencePageKey {
   constructor(public key: string, public index: number) {}
+  get itemCategory(): Category | undefined {
+    return referenceCategories.get(this.index);
+  }
   createReferencePage(): ReferenceContent {
     if (this.index === 0 || this.index === 1) {
       const element = document.createElement('div'),
@@ -62,7 +59,7 @@ export class ReferencePageKey {
       return page;
     }
     if (this.index === 8) return createGuardianReference();
-    const category = referenceCategories.get(this.index);
+    const category = this.itemCategory;
     if (category === undefined) throw new Error('Unknown reference page');
     return createItemReference(category);
   }
@@ -105,6 +102,16 @@ export class ItemReferenceMenu extends Card {
       button.applyAction(() => {
         playSound(sounds.reference);
         this.selectItemReferenceCategory(button);
+      });
+      element.classList.add('reference-category-action');
+      element.setAttribute('role', 'button');
+      element.setAttribute('aria-label', state.translations.getReferenceText(page.key));
+      element.tabIndex = 0;
+      element.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          element.click();
+        }
       });
       if (page.index === 0) this.selectItemReferenceCategory(button);
       this.domElement.append(element);

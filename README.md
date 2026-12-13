@@ -16,6 +16,15 @@ Open <http://127.0.0.1:8787>. To build the browser client without starting the s
 
 The server listens on `0.0.0.0:8787` by default and stores data in `.local-server/state.json`. Set `HOST`, `PORT`, or `DATA_DIR` to change those defaults.
 
+### Install on a phone
+
+Open the Dogfield home page on your phone. Use HTTPS when connecting over the network. For local testing, Chrome also supports installation from `http://localhost` when that address reaches Dogfield from the device running Chrome.
+
+- In **Chrome on Android**, tap **⋮ → Add to Home screen → Install**.
+- In **Safari on iPhone**, tap **Share → Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**.
+
+Launch Dogfield from the new home-screen icon. If an old browser shortcut opens a tab with an address bar, remove the shortcut and install the app from the current home page. The installed app connects to the same server to play.
+
 ## Configuration
 
 | Variable | Purpose | Default |

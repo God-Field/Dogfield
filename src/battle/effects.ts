@@ -16,7 +16,7 @@ import { calculateItemSlotOffset, calculateItemSlotPosition } from '../battle/bo
 import { ItemDefinition } from '../domain/models';
 const parsePixelValue = (value: string): number => value.length === 0 ? 0 : parseInteger(replaceAll(value, 'px', ''));
 export class BattleEffects extends AnimatedElement<HTMLDivElement> {
-  constructor(element: HTMLDivElement) {
+  constructor(element: HTMLDivElement, private readonly nativeLayout = false) {
     super(element);
   }
   async createHitEffect(): Promise<null> {
@@ -109,6 +109,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     let effectElement = effectPanel.domElement;
     effectElement.style.left = "" + leftPosition + "px";
     effectPanel.setBorderRadius(radius.panel);
+    const borderWidth = this.nativeLayout ? 8 : 5;
     let fontColor: string | null;
     switch (effectName) {
       case "pray":
@@ -117,12 +118,12 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
         break;
       case "safe":
         effectPanel.setBackgroundColor(colors.mintLight);
-        effectPanel.addBorderOverlay(5, colors.green);
+        effectPanel.addBorderOverlay(borderWidth, colors.green);
         fontColor = colors.green;
         break;
       case "poor":
         effectPanel.setBackgroundColor(colors.cream);
-        effectPanel.addBorderOverlay(5, colors.rose);
+        effectPanel.addBorderOverlay(borderWidth, colors.rose);
         fontColor = colors.rose;
         break;
       default:
@@ -131,14 +132,15 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     }
     let label = createTextElement(state.translations.getEffectsText(effectName), 150, 10, null, 260);
     label.applyTextStyle(80, fontColor!, true);
-    label.fitFontSize();
+    label.fitFontSize(this.nativeLayout && 'contain');
     effectElement.append(label.domElement);
     this.domElement.append(effectElement);
     let isPoor = effectName === "poor";
     let topOffset = isPoor ? 150 : 180;
     effectElement.style.top = "" + topOffset + "px";
     await effectPanel.animateToPosition({top: isPoor ? 200 : 130}, duration.fast, EasingEaseOut);
-    await this.animateAsync(duration.slow);
+    // The mobile tween spends its first 20% moving and holds for the rest.
+    await this.animateAsync(this.nativeLayout ? duration.long : duration.slow);
     effectPanel.dispose(0);
     return null;
   }
@@ -338,7 +340,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
   async animateItemTransferBetweenPlayers(definition: ItemDefinition, sourceSide: Side, hidden: boolean, destinationSide: Side): Promise<null> {
     var destinationLeft;
     var destinationTop;
-    let counter = createCombatCounterDetails(definition, 0, false, 0, null, false, 0, 0);
+    let counter = createCombatCounterDetails(definition);
     destinationLeft = calculateItemSlotPosition(destinationSide);
     let counterElement = counter.domElement;
     counterElement.style.left = "" + destinationLeft + "px";
@@ -371,14 +373,14 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     const counterDetailsList: ReturnType<typeof createCombatCounterDetails>[] = [];
     for (const [itemIndex, itemDefinition] of items.entries()) {
       if (itemDefinition == null) continue;
-      const counterDetails = createCombatCounterDetails(itemDefinition, 0, false, 0, null, false, 0, 0);
+      const counterDetails = createCombatCounterDetails(itemDefinition);
       const counterElement = counterDetails.domElement;
       counterElement.style.top = "0px";
       const itemWidth = parsePixelValue(counterElement.style.width);
       const itemHeight = parsePixelValue(counterElement.style.height);
       const counterContainer = globalThis.document.createElement("div");
       new AnimatedElement(counterContainer).applyElementStyles(counterContainer, itemHeight, null, null, itemWidth);
-      const topOffset = calculateItemSlotOffset(items.length, itemIndex);
+      const topOffset = calculateItemSlotOffset(items.length, itemIndex, this.nativeLayout);
       counterContainer.style.top = `${topOffset}px`;
       counterContainer.append(counterElement);
       effectElement.append(counterContainer);
