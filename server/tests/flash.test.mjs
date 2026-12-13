@@ -1086,6 +1086,18 @@ test('2013 Spirit bot Illusion leaves the next human attack usable and still dis
   assert.ok(human.harms.includes('ILLUSION'));
 });
 
+test('2013 Illusion does not disguise hit-rate weapons that also have defense', () => {
+  const { battle, first } = battleFixture([], []);
+  first.harms = ['ILLUSION'];
+  battle.gift = () => piece(113);
+  battle.random.pick = (label) => assert.fail(`Unexpected random selection: ${label}`);
+
+  battle.deal(first);
+
+  assert.equal(first.items[0].item, itemAt(113));
+  assert.equal(first.items[0].illusionItem, undefined);
+});
+
 test('2010 forget effects remove leading miracle slots and counter rings use 2010 IDs', () => {
   const oldPiece = (id) => ({ item: itemAt(id, '2010'), costMP: 0 });
   const first = newFlashPlayer('Alice');
