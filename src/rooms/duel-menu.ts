@@ -5,8 +5,8 @@ import {cloudFunction, firestoreDocument} from '../services/protocol';
 import {surfaceSize, radius, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {DUEL_PROGRESS_ICON, RANKING_ICON} from '../ui/icons';
-import { AnimatedElement, createAnimatedContainer, createImageContainer } from '../ui/elements';
-import { ActionCard, Card, applySurface, appendLabel } from '../ui/components';
+import { AnimatedElement, createAnimatedContainer } from '../ui/elements';
+import { Card, applySurface, appendLabel } from '../ui/components';
 import { DisposablePanel, DuelRecordRow } from '../ui/decorative';
 import { createScreenBackground } from '../ui/assets';
 import { getApplication, state } from '../app/runtime';
@@ -14,7 +14,7 @@ import { GameModeDuel } from '../domain/enums';
 import {sounds, playSound} from '../services/audio';
 import { callCloudFunction, loadFirestoreDocument } from '../services/firebase';
 import { isInteger, replaceFirst } from '../shared/values';
-import { createMessageBar } from '../ui/panels';
+import { BarButton, createMessageBar } from '../ui/panels';
 function startDuel() {
   return getApplication().createRoomWithLanguage(GameModeDuel, state.language);
 }
@@ -53,24 +53,13 @@ export class RankingPanel extends Card {
     super(element);
   }
 }
-export class RankingButton extends ActionCard {
+export class RankingButton extends BarButton {
   records: DuelRankingRecords | null = null;
   constructor(public panel: RankingPanel, element: HTMLDivElement) {
     super(element);
   }
   renderRankingButton(): void {
-    const background = createAnimatedContainer(24, 10, 3, 180);
-    applySurface(background, {...surfaceSize.headerButton, left: 10, top: 3, radius: radius.small, background: colors.mintLight});
-    const icon = createImageContainer(RANKING_ICON, 24, 10, null, 24);
-    icon.domElement.style.color = colors.brand;
-    background.domElement.append(icon.domElement);
-    appendLabel(background, {
-      text: state.translations.getDuelText('ranking'),
-      height: 24, left: 40, top: null, width: 100,
-      size: 20, color: colors.brand
-    });
-    this.domElement.append(background.domElement);
-    this.applyAction(() => this.toggleRanking());
+    this.renderButton(440, RANKING_ICON, state.translations.getDuelText('ranking'), () => this.toggleRanking(), false);
   }
   private async toggleRanking(): Promise<null> {
     playSound(sounds.click);
@@ -178,7 +167,6 @@ export function createRankingButton(): RankingButton {
   panelElement.append(content.domElement);
   const element = document.createElement('div'),
     button = new RankingButton(panel, element);
-  button.applyElementStyles(element, 30, 440, null, 200);
   button.renderRankingButton();
   return button;
 }

@@ -2,7 +2,8 @@ import {surfaceSize, radius} from './theme';
 import {colors} from './palette';
 import {BACK_ICON, SETTINGS_ICON} from './icons';
 import { AnimatedElement, InteractiveElement, createAnimatedContainer, createImageContainer } from './elements';
-import { ActionCard, applySurface, appendLabel } from './components';
+import {BarButton} from './panels';
+import { ActionCard, applySurface } from './components';
 import { DisposablePanel } from './decorative';
 import { getApplication, state } from '../app/runtime';
 import { GameModeDuel } from '../domain/enums';
@@ -54,31 +55,13 @@ export function createBackButton(): BackButton {
   button.renderBackButton();
   return button;
 }
-export class SettingsButton extends ActionCard {
-  renderSettingsButton(): void {
-    const background = createAnimatedContainer(24, 10, 3, 180);
-    applySurface(background, {...surfaceSize.headerButton, left: 10, top: 3, radius: radius.small, background: colors.mintLight});
-    const icon = createImageContainer(SETTINGS_ICON, 24, 10, null, 24);
-    icon.domElement.style.color = colors.brand;
-    background.domElement.append(icon.domElement);
-    appendLabel(background, {
-      text: state.translations.getSettingsText('settings'),
-      height: 24, left: 40, top: null, width: 100,
-      size: 20, color: colors.brand, fit: true
-    });
-    this.domElement.append(background.domElement);
-    this.applyAction(() => getApplication().toggleSettings());
-  }
-}
-export function createSettingsButton(): SettingsButton {
-  const element = document.createElement('div'),
-    button = new SettingsButton(element);
-  button.applyElementStyles(element, 30, 440, null, 200);
-  button.renderSettingsButton();
+export function createSettingsButton(): BarButton {
+  const button = new BarButton(document.createElement('div'));
+  button.renderButton(440, SETTINGS_ICON, state.translations.getSettingsText('settings'), () => getApplication().toggleSettings());
   return button;
 }
 export class HomePageLayer extends DisposablePanel {
-  constructor(public contentWidget: SettingsButton, element: HTMLDivElement) {
+  constructor(public contentWidget: BarButton, element: HTMLDivElement) {
     super(element);
   }
   override dispose(_unused?: unknown): void {

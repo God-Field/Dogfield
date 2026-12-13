@@ -1,8 +1,9 @@
-import {surfaceSize, radius, screen, referenceLayout} from '../ui/theme';
+import {radius, screen, referenceLayout} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {REFERENCE_ICON} from '../ui/icons';
-import { AnimatedElement, createAnimatedContainer, createImageContainer } from '../ui/elements';
-import { ActionCard, Card, applySurface, appendLabel } from '../ui/components';
+import {BarButton} from '../ui/panels';
+import { createAnimatedContainer } from '../ui/elements';
+import { ActionCard, Card, applySurface } from '../ui/components';
 import { getApplication, state } from '../app/runtime';
 import {sounds, playSound} from '../services/audio';
 import {allCategories, CategoryGuardians, type Category} from '../domain/enums';
@@ -10,27 +11,9 @@ import {createFittedLabel, fitLabels, mobileButton, mobileElement} from '../ui/m
 import {createMobileReferencePage} from './mobile-pages';
 import { ReferenceContent, ElementReference, StatusEffectsReference, createItemReference, createGuardianReference } from './pages';
 
-export class ReferenceButton extends ActionCard {
-  renderReferenceButton(): void {
-    const background = createAnimatedContainer(24, 10, 3, 180);
-    applySurface(background, {...surfaceSize.headerButton, left: 10, top: 3, radius: radius.small, background: colors.mintLight});
-    const icon = createImageContainer(REFERENCE_ICON, 24, 10, null, 24);
-    icon.domElement.style.color = colors.brand;
-    background.domElement.append(icon.domElement);
-    appendLabel(background, {
-      text: state.translations.getReferenceText('reference'),
-      height: 24, left: 40, top: null, width: 100,
-      size: 20, color: colors.brand, fit: true
-    });
-    this.domElement.append(background.domElement);
-    this.applyAction(() => getApplication().toggleReferenceMenu());
-  }
-}
-export function createReferenceButton(): ReferenceButton {
-  const element = document.createElement('div'),
-    button = new ReferenceButton(element);
-  button.applyElementStyles(element, 30, 880, null, 200);
-  button.renderReferenceButton();
+export function createReferenceButton(): BarButton {
+  const button = new BarButton(document.createElement('div'));
+  button.renderButton(880, REFERENCE_ICON, state.translations.getReferenceText('reference'), () => getApplication().toggleReferenceMenu());
   return button;
 }
 export class ReferencePageKey {
