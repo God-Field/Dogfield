@@ -20,7 +20,7 @@ import type { BackButton } from '../ui/home-controls';
 import { ModeSelectionMenu } from '../ui/mode-selection';
 import { BattleViewport } from '../battle/mobile-viewport';
 import { MobileMainMenu, type MobileMenuPage } from '../ui/mobile-main-menu';
-import { createDesktopSettings, createMobileSettings } from '../ui/settings';
+import { createSettings } from '../ui/settings';
 import { prepareTrainingLobby, refreshBattleOrientation } from '../rooms/room-views';
 import { useMobileLayout } from '../ui/mobile-layout';
 
@@ -226,8 +226,8 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
       this.openHomePage(null);
       return;
     }
-    const panel = createDesktopSettings(this.footer.domElement);
-    this.setHomeDialog(panel, 'settings', createMobileSettings(this.mobileMenu, this.volumeControl.mobile.row, () => this.deleteFirebaseUser()));
+    const {desktop, mobile} = createSettings(this);
+    this.setHomeDialog(desktop, 'settings', mobile);
   }
   refreshHomeTitle(): void {
     const text = state.translations;

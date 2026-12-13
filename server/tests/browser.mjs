@@ -1113,12 +1113,31 @@ test('local client signs in and plays through HTTP snapshots', async () => {
     await resizeDesktop(980, 600);
     await page.evaluate(() => window.localServerTest.getApplication().showCreditsPage(true));
     await page.locator('select:visible').waitFor();
+    const settingsRows = await page.evaluate(() => {
+      const credits = window.localServerTest.getApplication().dialog.domElement.lastElementChild;
+      return Array.from(credits.children, row => [row.textContent, row.offsetTop, row.offsetHeight]);
+    });
+    for (let i = 1; i < settingsRows.length; i++) {
+      const [, top, height] = settingsRows[i - 1];
+      assert.ok(settingsRows[i][1] >= top + height, `Settings row ${i} overlaps its predecessor`);
+    }
+    await page.locator('.web-client-canvas a[href="/privacy"]').waitFor();
+    await page.getByText('Delete Account', {exact: true})
+      .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').click();
+    const confirmation = page.locator('.home-dialog-layer').getByText('DELETE', {exact: true});
+    await confirmation.waitFor();
+    await page.evaluate(() => window.localServerTest.getApplication().backButton.navigateBack());
+    await confirmation.waitFor({state: 'hidden'});
     const setDesktopVolume = index => page.evaluate(i => {
       window.localServerTest.getApplication().volumeControl.volumeBars[i].domElement.click();
     }, index);
     await setDesktopVolume(6);
     await page.setViewportSize({width: 412, height: 732});
     const slider = page.getByRole('slider', {name: 'Volume'});
+    await slider.waitFor();
+    const mobileRows = page.locator('.mobile-settings-screen > :is(.mobile-settings-version, .mobile-settings-credit, .mobile-settings-author, .mobile-settings-privacy, .mobile-settings-delete)');
+    assert.deepEqual(await mobileRows.allTextContents(), settingsRows.map(([text]) => text));
+    assert.equal(await page.locator('.mobile-settings-privacy').getAttribute('href'), 'https://godfield.net/privacy');
     assert.equal(await slider.inputValue(), '70');
     await slider.press('ArrowLeft');
     assert.equal(await slider.inputValue(), '60');
