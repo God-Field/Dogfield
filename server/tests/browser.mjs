@@ -330,6 +330,10 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await passwordInput.press('Home');
     await page.keyboard.insertText('x');
     assert.equal(await passwordInput.inputValue(), fullPassword);
+    await passwordInput.fill('   ');
+    await passwordInput.press('Enter');
+    await passwordDialog.getByText('0/20', {exact: true}).waitFor();
+    assert.equal(await passwordInput.inputValue(), '');
     await passwordInput.fill('test room');
     await passwordDialog.getByText('9/20', { exact: true }).waitFor();
     await passwordDialog.getByRole('button', { name: 'Chant' }).tap();
@@ -1145,8 +1149,16 @@ test('local client signs in and plays through HTTP snapshots', async () => {
     assert.equal(await page.evaluate(() => window.localServerTest.getApplication().volumeControl.volumeBars
       .filter(bar => getComputedStyle(bar.barWidget.domElement).opacity === '1').length), 6);
     await page.evaluate(() => window.localServerTest.getApplication().backButton.navigateBack());
-    await page.locator('input').fill('Local player');
-    await page.locator('input').press('Enter');
+    const desktopName = page.locator('.web-client-canvas input');
+    assert.equal(await desktopName.evaluate(input => input.offsetWidth), 360);
+    await desktopName.fill('Local');
+    await page.setViewportSize({width: 412, height: 732});
+    const mobileName = page.getByRole('textbox', {name: 'Prophet Name'});
+    assert.equal(await mobileName.inputValue(), 'Local');
+    await mobileName.fill('Local player');
+    await resizeDesktop(740, 850);
+    assert.equal(await desktopName.inputValue(), 'Local player');
+    await desktopName.press('Enter');
     await page.getByText('Training', {exact: true}).waitFor();
     const desktopButton = text => page.getByText(text, {exact: true})
       .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]');

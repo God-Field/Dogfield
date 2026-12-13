@@ -40,44 +40,6 @@ export function mobileDialog(className: string, label: string): HTMLElement {
   return panel;
 }
 
-// Update only the other field so editing never resets the active selection.
-export function shareInputValue(desktop: HTMLInputElement, mobile: HTMLInputElement) {
-  function mirror(source: HTMLInputElement, target: HTMLInputElement) {
-    source.addEventListener('input', () => {
-      if (target.value !== source.value) target.value = source.value;
-    });
-  }
-  mobile.value = desktop.value;
-  mirror(desktop, mobile);
-  mirror(mobile, desktop);
-}
-
-export function mobileTextField(caption: string, value: string) {
-  const label = mobileElement('label', 'mobile-home-name');
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = ' ';
-  input.autocapitalize = 'off';
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  input.value = value;
-  const text = document.createElement('span');
-  text.textContent = caption;
-  label.append(input, text);
-  return {label, input};
-}
-
-export function mobileSubmit(form: HTMLFormElement, label: string, action: () => Promise<unknown>) {
-  const submit = mobileElement('button', 'mobile-home-submit');
-  submit.type = 'submit';
-  submit.append(createFittedLabel(label));
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    void whileDisabled(submit, action);
-  });
-  return submit;
-}
-
 export function createMobileIconButton(className: string, label: string, icon: string, action: () => void): HTMLButtonElement {
   const button = mobileButton(className, action);
   button.setAttribute('aria-label', label);

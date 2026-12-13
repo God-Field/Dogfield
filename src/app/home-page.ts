@@ -2,19 +2,19 @@ import {cloudFunction} from '../services/protocol';
 import {layer, opacity, screen} from '../ui/theme';
 import {createVolumeControl} from '../ui/audio-controls';
 import {colors} from '../ui/palette';
-import { createMobileHome, createUserNameEditor } from '../ui/name-editor';
-import { AnimatedElement, TextElement, createImageElement, createLinkElement, createInteractiveElement } from '../ui/elements';
-import { FullScreenPanel, StoreBadges, DisposablePanel } from '../ui/decorative';
+import { createHome } from '../ui/home';
+import { AnimatedElement, TextElement, createInteractiveElement } from '../ui/elements';
+import { FullScreenPanel, DisposablePanel } from '../ui/decorative';
 import { GameMode, GameModeDuel, GameModeTraining, Language } from '../domain/enums';
 import { state } from './state';
 import { getSettings } from './runtime';
 import { getFirebaseUserId, signInAnonymously, deleteFirebaseUser, callCloudFunction } from '../services/firebase';
-import { preloadGameArtwork, createScreenBackground, createStoreBadge } from '../ui/assets';
+import { preloadGameArtwork } from '../ui/assets';
 import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/audio';
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
 import { createDuelMenu } from '../rooms/duel-menu';
-import { createBackButton, createSettingsButton, HomePageLayer, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
+import { createBackButton, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
 import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
 import { ModeSelectionMenu } from '../ui/mode-selection';
@@ -181,28 +181,8 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
     this.mode = null;
     this.roomId = null;
     if (this.userName == null) {
-      const settings = createSettingsButton(),
-        element = document.createElement('div'),
-        panel = new HomePageLayer(settings, element);
-      panel.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
-      element.append(createScreenBackground('home').domElement);
-      const logo = createImageElement('logo', 190, 590).domElement;
-      logo.style.left = '240px';
-      logo.style.top = '90px';
-      element.append(logo);
-      const nameEditor = createUserNameEditor();
-      element.append(nameEditor.domElement);
-      const badges = document.createElement('div');
-      new StoreBadges(badges).applyElementStyles(badges, 100, 320, 530, 440);
-      const apple = createLinkElement(`https://apps.apple.com/${state.language.getLanguageCode()}/app/id1536427424?l=${state.language.key}`, 70, null, 10, 180).domElement;
-      apple.append(createStoreBadge('app-store', state.language.key, 180).domElement);
-      badges.append(apple);
-      const google = createLinkElement(`https://play.google.com/store/apps/details?id=net.godfield&hl=${state.language.key}`, 70, 240, 10, 200).domElement;
-      google.append(createStoreBadge('google-play', state.language.key, 200).domElement);
-      badges.append(google);
-      element.append(badges);
-      this.footer.domElement.append(settings.domElement);
-      this.setHomeDialog(panel, 'home', createMobileHome(nameEditor));
+      const {desktop, mobile} = createHome(this);
+      this.setHomeDialog(desktop, 'home', mobile);
     } else {
       const element = document.createElement('div'),
         panel = new ModeSelectionMenu([], element);

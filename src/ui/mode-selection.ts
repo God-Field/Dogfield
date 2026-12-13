@@ -1,13 +1,14 @@
+import {desktopTextForm, mobileTextForm, type TextForm} from './text-form';
 import { firestoreDocument } from '../services/protocol';
 import { subscribeToFirestoreDocument } from '../services/firebase';
 import { createScreenBackground } from './assets';
 import { DisposablePanel } from './decorative';
 import { createColumn } from './widget-layout';
-import { createFittedLabel, mobileButton, mobileSubmit, mobileTextField, mobileElement } from './mobile-controls';
+import { createFittedLabel, mobileButton, mobileElement } from './mobile-controls';
 import {surfaceSize, radius} from './theme';
 import {colors} from './palette';
-import { KeydownHandler, TextElement, createAnimatedContainer, createInteractiveElement, createTextElement, createTextInput } from './elements';
-import { ActionCard, Card, applySurface, appendLabel } from './components';
+import { TextElement, createAnimatedContainer, createTextElement } from './elements';
+import { ActionCard, applySurface } from './components';
 import { allGameModes, GameMode, GameModePrivate } from '../domain/enums';
 import { getApplication, getSettings, state } from '../app/runtime';
 import {sounds, playSound} from '../services/audio';
@@ -120,16 +121,9 @@ export async function selectGameMode(mode: GameMode): Promise<null> {
     case 0:
       await application.createRoomWithDefaults(mode);
       break;
-    case 1: {
-      if (application.mobileMenu.domElement.hidden) {
-        const editor = createRoomPasswordEditor();
-        application.createHomeDimmer(editor);
-        editor.input.domElement.focus();
-      } else {
-        application.mobileMenu.showDialog(createMobileRoomPasswordEditor());
-      }
+    case 1:
+      openRoomPasswordEditor();
       break;
-    }
     default:
       application.openHomePage(mode);
   }
@@ -143,70 +137,41 @@ export function createModeCard(mode: GameMode): ModeCard {
   card.renderModeCard();
   return card;
 }
-export class RoomPasswordEditor extends Card {
-  constructor(public input: KeydownHandler, element: HTMLDivElement) {
-    super(element);
-  }
-  renderRoomPasswordEditor(): void {
-    this.applySurface({height: this.getHeight(), width: this.getWidth(), radius: radius.large, background: colors.mintLight});
-    const texts = state.translations;
-    this.appendLabel({
-      text: texts.getMenuText('roomPassword'),
-      height: 30, left: 30, top: 40, width: 420,
-      size: 25, color: colors.brand, bold: true, align: 'left'
-    });
-    this.input.setBorderRadius(radius.small);
-    this.input.setBackgroundColor(colors.inputYellow);
-    this.input.setBorder(2, colors.brand);
-    this.input.applyNormalTextStyle(25, colors.brand);
-    this.input.domElement.maxLength = passwordLimit;
-    this.input.domElement.value = getSettings().roomPassword ?? '';
-    this.input.setKeydownHandler(async key => {
-      if (key === 'Enter') await this.submitRoomPasswordChange();
-      return null;
-    });
-    this.domElement.append(this.input.domElement);
-    const button = createInteractiveElement(100, 20, 150, 440);
-    applySurface(button, {
-      ...surfaceSize.action, left: 20, top: 150, radius: radius.large,
-      background: colors.brand,
-      insetBorder: {width: 2, color: colors.mintLight, inset: 4}
-    });
-    appendLabel(button, {
-      text: texts.getMenuText('setRoomPassword'),
-      height: 100, left: null, top: null, width: 440,
-      size: 60, color: colors.mintLight, bold: true, fit: true
-    });
-    button.initializeClickable();
-    button.setActionHandler(async () => {
-      await this.submitRoomPasswordChange();
-      return null;
-    });
-    this.domElement.append(button.domElement);
-  }
-  async submitRoomPasswordChange(): Promise<null> {
-    const password = trimText(this.input.domElement.value);
-    this.input.domElement.value = password;
-    return submitRoomPassword(password);
-  }
-}
-
-async function submitRoomPassword(password: string): Promise<null> {
-  playSound(sounds.click);
-  const settings = getSettings();
-  settings.roomPassword = password;
-  settings.saveSettings();
-  return password.length === 0 ? null : await getApplication().createRoomWithPassword(GameModePrivate, password);
-}
-
-function createMobileRoomPasswordEditor(): HTMLFormElement {
-  const form = mobileElement('form', 'mobile-password-form');
-  form.setAttribute('role', 'dialog');
+function openRoomPasswordEditor() {
+  const application = getApplication();
   const texts = state.translations;
-  const caption = texts.getMenuText('roomPassword');
-  form.setAttribute('aria-label', caption);
-  const {label, input} = mobileTextField(caption, getSettings().roomPassword ?? '');
+  const settings = getSettings();
+  let refreshCounter: (() => void) | undefined;
+  const fields: TextForm = {
+    caption: texts.getMenuText('roomPassword'),
+    action: texts.getMenuText('setRoomPassword'),
+    value: settings.roomPassword ?? '',
+    desktopLimit: passwordLimit,
+    async submit(input) {
+      input.value = trimText(input.value);
+      refreshCounter?.();
+      playSound(sounds.click);
+      settings.roomPassword = input.value;
+      settings.saveSettings();
+      if (input.value) await application.createRoomWithPassword(GameModePrivate, input.value);
+    },
+  };
+  if (application.mobileMenu.domElement.hidden) {
+    const {panel, input} = desktopTextForm(fields, 'dialog');
+    application.createHomeDimmer(panel);
+    input.focus();
+    return;
+  }
+  const {form, label, input, submit} = mobileTextForm(fields, 'mobile-password-form');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-label', fields.caption);
+  const {counter, updateCounter} = passwordCounter(input);
+  refreshCounter = updateCounter;
+  form.append(label, counter, submit);
+  application.mobileMenu.showDialog(form);
+}
 
+function passwordCounter(input: HTMLInputElement) {
   const counter = document.createElement('small');
   // The native field counts extended grapheme clusters. HTML maxlength
   // would truncate UTF-16 code units before the input handler could run.
@@ -236,20 +201,5 @@ function createMobileRoomPasswordEditor(): HTMLFormElement {
   };
   input.addEventListener('input', updateCounter);
   updateCounter();
-
-  const submit = mobileSubmit(form, texts.getMenuText('setRoomPassword'), () => {
-    input.value = trimText(input.value);
-    updateCounter();
-    return submitRoomPassword(input.value);
-  });
-  form.append(label, counter, submit);
-  return form;
-}
-export function createRoomPasswordEditor(): RoomPasswordEditor {
-  const input = createTextInput(35, 30, 80, 420),
-    element = document.createElement('div'),
-    editor = new RoomPasswordEditor(input, element);
-  editor.applySurface({...surfaceSize.dialog});
-  editor.renderRoomPasswordEditor();
-  return editor;
+  return {counter, updateCounter};
 }

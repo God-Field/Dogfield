@@ -1,4 +1,5 @@
-import {mobileButton, mobileElement, shareInputValue} from '../ui/mobile-controls';
+import {shareInputValue} from '../ui/text-form';
+import {mobileButton, mobileElement} from '../ui/mobile-controls';
 import {roomAction, firestoreDocument} from '../services/protocol';
 import {opacity, surfaceSize, radius, timestampWindow, layer, screen, duration} from '../ui/theme';
 import {colors} from '../ui/palette';
