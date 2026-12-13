@@ -1148,6 +1148,26 @@ test('local client signs in and plays through HTTP snapshots', async () => {
     await page.locator('input').fill('Local player');
     await page.locator('input').press('Enter');
     await page.getByText('Training', {exact: true}).waitFor();
+    const desktopButton = text => page.getByText(text, {exact: true})
+      .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]');
+    store.set('rankings/duel', {records: [{userName: 'Ranking probe', rating: 56}]});
+    let rankingRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).searchParams.get('path') === 'rankings/duel') rankingRequests++;
+    });
+    await desktopButton('Royal Duel').click();
+    await page.getByText('1500', {exact: true}).waitFor();
+    assert.equal(rankingRequests, 0);
+    await desktopButton('Ranking').click();
+    await page.getByText('Ranking probe', {exact: true}).waitFor();
+    await desktopButton('Ranking').click();
+    await page.setViewportSize({width: 412, height: 732});
+    await page.getByRole('button', {name: 'Ranking'}).click();
+    await page.locator('.mobile-duel-ranking').getByText('Ranking probe').waitFor();
+    assert.equal(rankingRequests, 1);
+    await page.getByRole('button', {name: 'Ranking'}).click();
+    await page.getByRole('button', {name: 'Back'}).click();
+    await resizeDesktop(740, 850);
     await page.evaluate(() => window.localServerTest.getApplication().setReferenceMenuVisible(true));
     await page.getByText('Phenomena', {exact: true}).locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').click();
     await resizeDesktop(1250, 540);
@@ -1159,8 +1179,6 @@ test('local client signs in and plays through HTTP snapshots', async () => {
       .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]')
       .click();
     await resizeDesktop(960, 580);
-    const desktopButton = text => page.getByText(text, {exact: true})
-      .locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]');
     await desktopButton('2 trainees').click();
     await desktopButton('3').click();
     await page.setViewportSize({width: 412, height: 732});

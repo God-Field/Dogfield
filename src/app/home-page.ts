@@ -13,7 +13,7 @@ import { preloadGameArtwork, createScreenBackground, createStoreBadge } from '..
 import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/audio';
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
-import { createDuelMenu, createMobileDuelMenu } from '../rooms/duel-menu';
+import { createDuelMenu } from '../rooms/duel-menu';
 import { createBackButton, createSettingsButton, HomePageLayer, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
 import { createMobileReferenceMenu, type ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
@@ -163,10 +163,9 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
     if (mode != null) {
       if (roomId == null) {
         if (mode === GameModeDuel) {
-          const duelMenu = createDuelMenu();
-          this.setHomeDialog(duelMenu);
-          const mobile = createMobileDuelMenu(duelMenu.summary);
-          this.mobileMenu.setPage('duel', mobile.element, mobile.footer, mobile.dismissRanking);
+          const {desktop, mobile, footer, dismissRanking} = createDuelMenu(this);
+          this.setHomeDialog(desktop);
+          this.mobileMenu.setPage('duel', mobile, footer, dismissRanking);
           return;
         }
       } else {

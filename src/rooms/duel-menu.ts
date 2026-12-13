@@ -1,85 +1,22 @@
 import { mobileSoundButton, createFittedLabel, fitLabels, mobileElement, whileDisabled } from '../ui/mobile-controls';
-
 import {BASE_RATING} from '../domain/constants';
 import {cloudFunction, firestoreDocument} from '../services/protocol';
 import {surfaceSize, radius, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {DUEL_PROGRESS_ICON, RANKING_ICON} from '../ui/icons';
-import { AnimatedElement, createAnimatedContainer } from '../ui/elements';
-import { Card, applySurface, appendLabel } from '../ui/components';
-import { DisposablePanel, DuelRecordRow } from '../ui/decorative';
+import type {HomePage} from '../app/home-page';
+import { HomePageLayer } from '../ui/home-controls';
+import { createAnimatedContainer } from '../ui/elements';
+import { Card } from '../ui/components';
+import { DuelRecordRow } from '../ui/decorative';
 import { createScreenBackground } from '../ui/assets';
-import { getApplication, state } from '../app/runtime';
+import { state } from '../app/runtime';
 import { GameModeDuel } from '../domain/enums';
 import {sounds, playSound} from '../services/audio';
 import { callCloudFunction, loadFirestoreDocument } from '../services/firebase';
 import { isInteger, replaceFirst } from '../shared/values';
 import { BarButton, createMessageBar } from '../ui/panels';
-function startDuel() {
-  return getApplication().createRoomWithLanguage(GameModeDuel, state.language);
-}
 
-export class DuelMenu extends DisposablePanel {
-  readonly summary = loadDuelSummary();
-  constructor(public rankingButton: RankingButton, element: HTMLDivElement) {
-    super(element);
-  }
-  renderMenuPanel(): void {
-    this.domElement.append(createScreenBackground('menu').domElement);
-    const start = createMessageBar(state.translations.getDuelText('start'), false);
-    start.setPosition(300, 280);
-    start.setActionHandler(async () => {
-      playSound(sounds.click);
-      start.dispose(0);
-      await startDuel();
-      return null;
-    });
-    this.domElement.append(start.domElement);
-    const element = document.createElement('div'),
-      records = new DuelRecordSummary(element);
-    records.applyElementStyles(element, 160, null, null, 300);
-    void records.loadRecords(this.summary);
-    records.setPosition(390, 460);
-    this.domElement.append(element);
-    getApplication().footer.domElement.append(this.rankingButton.domElement);
-  }
-  override dispose(_unused?: unknown): void {
-    this.rankingButton.dispose(0);
-    this.disposeElement(0);
-  }
-}
-export class RankingPanel extends Card {
-  constructor(public content: AnimatedElement, element: HTMLDivElement) {
-    super(element);
-  }
-}
-export class RankingButton extends BarButton {
-  records: DuelRankingRecords | null = null;
-  constructor(public panel: RankingPanel, element: HTMLDivElement) {
-    super(element);
-  }
-  renderRankingButton(): void {
-    this.renderButton(440, RANKING_ICON, state.translations.getDuelText('ranking'), () => this.toggleRanking(), false);
-  }
-  private async toggleRanking(): Promise<null> {
-    playSound(sounds.click);
-    const application = getApplication();
-    if (this.panel.domElement.isConnected) {
-      application.setHomeBanner(null);
-    } else {
-      application.setHomeBanner(this.panel);
-      if (this.records === null) {
-        const element = document.createElement('div');
-        this.records = new DuelRankingRecords(element);
-        this.records.applyElementStyles(element, null, null, null, 560);
-        await this.records.loadRecords();
-        this.panel.domElement.style.visibility = '';
-      }
-      this.panel.content.domElement.append(this.records.domElement);
-    }
-    return null;
-  }
-}
 export function duelRankingRows(records: unknown) {
   if (!Array.isArray(records)) return [];
   let previousRating: number | undefined;
@@ -99,42 +36,84 @@ async function loadRankings() {
   return duelRankingRows(data.get('records'));
 }
 
-export class DuelRankingRecords extends AnimatedElement<HTMLDivElement> {
-  async loadRecords(): Promise<null> {
-    const records = await loadRankings();
-    for (const [index, {rank, userName, score}] of records.entries()) {
-      const element = document.createElement('div'),
-        row = new DuelRecordRow(element);
-      row.applySurface({...surfaceSize.rankingRow, radius: radius.small, background: colors.roseWhisper});
-      row.appendLabel({text: rank, height: 30, left: null, top: null, width: 80, size: 25, color: colors.pink, bold: true, fit: true});
-      row.appendLabel({text: userName, height: 30, left: 80, top: null, width: 350, size: 25, color: colors.brand, bold: true, align: 'left', fit: true});
-      row.appendLabel({text: score, height: 30, left: 430, top: null, width: 100, size: 25, color: colors.blue, bold: true, fit: true});
-      element.style.contentVisibility = 'auto';
-      element.style.left = '5px';
-      element.style.top = `${3 + 33 * index}px`;
-      this.domElement.append(element);
-    }
-    this.domElement.style.height = `${3 + 33 * records.length}px`;
-    return null;
+type Rankings = ReturnType<typeof duelRankingRows>;
+
+function desktopRankings(records: Rankings) {
+  const scroll = createAnimatedContainer(screen.height, 10, null, 560);
+  scroll.domElement.style.overflowY = 'scroll';
+  const content = createAnimatedContainer(3 + 33 * records.length, null, null, 560);
+  for (const [index, {rank, userName, score}] of records.entries()) {
+    const element = document.createElement('div'),
+      row = new DuelRecordRow(element);
+    row.applySurface({...surfaceSize.rankingRow, radius: radius.small, background: colors.roseWhisper});
+    row.appendLabel({text: rank, height: 30, left: null, top: null, width: 80, size: 25, color: colors.pink, bold: true, fit: true});
+    row.appendLabel({text: userName, height: 30, left: 80, top: null, width: 350, size: 25, color: colors.brand, bold: true, align: 'left', fit: true});
+    row.appendLabel({text: score, height: 30, left: 430, top: null, width: 100, size: 25, color: colors.blue, bold: true, fit: true});
+    element.style.contentVisibility = 'auto';
+    element.style.left = '5px';
+    element.style.top = `${3 + 33 * index}px`;
+    content.domElement.append(element);
   }
+  scroll.domElement.append(content.domElement);
+  return scroll.domElement;
 }
-export class DuelRecordSummary extends Card {
-  async loadRecords(summary = loadDuelSummary()): Promise<null> {
-    const {score, matches} = await summary;
-    this.applySurface({height: this.getHeight(), width: this.getWidth(), radius: radius.large, background: colors.pink});
-    const texts = state.translations;
-    const heading = createAnimatedContainer(40, null, null, 300);
-    appendLabel(heading, {text: texts.getDuelText('rating'), height: 40, left: 20, top: null, width: 260, size: 25, color: colors.roseWhisper, bold: true, fit: true});
-    this.domElement.append(heading.domElement);
-    const background = createAnimatedContainer(80, 5, 40, 290);
-    applySurface(background, {...surfaceSize.summaryValue, left: 5, top: 40, background: colors.roseWhisper});
-    appendLabel(background, {text: score, height: 80, left: 10, top: null, width: 280, size: 50, color: colors.blue, bold: true, fit: true});
-    this.domElement.append(background.domElement);
-    const footer = createAnimatedContainer(40, null, 120, 300);
-    appendLabel(footer, {text: matches, height: 40, left: 20, top: null, width: 260, size: 25, color: colors.roseWhisper, align: 'right', fit: true});
-    this.domElement.append(footer.domElement);
-    return null;
+
+function createRankings(app: HomePage, mobile: HTMLElement) {
+  const title = state.translations.getDuelText('ranking');
+  // Share one request per menu visit, but only build rows for the layout that opens them.
+  let cached: Promise<Rankings | null> | undefined;
+  async function populate(container: HTMLElement, render: (records: Rankings) => void) {
+    if (container.hasChildNodes()) return true;
+    const records = await (cached ??= loadRankings().catch(() => {
+      cached = undefined;
+      return null;
+    }));
+    if (!records) return false;
+    if (!container.hasChildNodes()) render(records);
+    return true;
   }
+
+  const desktopButton = new BarButton(document.createElement('div'));
+  const panel = new Card(document.createElement('div'));
+  panel.applySurface({height: screen.height, left: 250, width: 580, background: colors.pink});
+  panel.domElement.hidden = true;
+  desktopButton.renderButton(440, RANKING_ICON, title, async () => {
+    playSound(sounds.click);
+    if (app.banner === panel) return app.setHomeBanner(null);
+    app.setHomeBanner(panel);
+    const loaded = await populate(panel.domElement, records => panel.domElement.append(desktopRankings(records)));
+    if (loaded) panel.domElement.hidden = false;
+    else if (app.banner === panel) app.setHomeBanner(null);
+  }, false);
+
+  const ranking = mobileElement('div', 'mobile-duel-ranking');
+  ranking.hidden = true;
+  mobile.append(ranking);
+  const footer = mobileSoundButton('mobile-duel-ranking-toggle', async () => {
+    if (dismissRanking()) return;
+    setRankingVisible(true);
+    await populate(ranking, records => {
+      for (const {rank, userName, score} of records) {
+        const row = document.createElement('div');
+        row.append(createFittedLabel(rank), createFittedLabel(userName), createFittedLabel(score));
+        ranking.append(row);
+      }
+    });
+    fitLabels(ranking);
+  }, createFittedLabel(title));
+  footer.insertAdjacentHTML('afterbegin', RANKING_ICON);
+  footer.setAttribute('aria-pressed', 'false');
+  function setRankingVisible(visible: boolean) {
+    ranking.hidden = !visible;
+    footer.setAttribute('aria-pressed', String(visible));
+    mobile.dispatchEvent(new Event('mobilelayoutchange', {bubbles: true}));
+  }
+  function dismissRanking() {
+    if (ranking.hidden) return false;
+    setRankingVisible(false);
+    return true;
+  }
+  return {desktopButton, footer, dismissRanking};
 }
 
 async function loadDuelSummary() {
@@ -146,88 +125,58 @@ async function loadDuelSummary() {
     matches: replaceFirst(state.translations.getDuelText('gameCount'), '{{count}}', String(isInteger(count) ? count : 0)),
   };
 }
-export function createDuelMenu(): DuelMenu {
-  const ranking = createRankingButton(),
-    element = document.createElement('div'),
-    menu = new DuelMenu(ranking, element);
-  menu.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
-  menu.renderMenuPanel();
-  return menu;
-}
-export function createRankingButton(): RankingButton {
-  const content = createAnimatedContainer(screen.height, 10, null, 560);
-  content.domElement.style.overflowY = 'scroll';
-  const panelElement = document.createElement('div'),
-    panel = new RankingPanel(content, panelElement);
-  panel.applySurface({height: screen.height, left: 250, width: 580});
-  panelElement.style.visibility = 'hidden';
-  const background = createAnimatedContainer(screen.height, null, null, 580);
-  applySurface(background, {height: screen.height, width: 580, background: colors.pink});
-  panelElement.append(background.domElement);
-  panelElement.append(content.domElement);
-  const element = document.createElement('div'),
-    button = new RankingButton(panel, element);
-  button.renderRankingButton();
-  return button;
-}
 
-export function createMobileDuelMenu(summary: DuelMenu['summary']) {
-  const texts = state.translations;
-  const element = mobileElement('section', 'mobile-duel-screen');
-  const layout = mobileElement('div', 'mobile-duel-layout');
-  const button = mobileSoundButton('mobile-room-start', () =>
-    whileDisabled(button, startDuel), createFittedLabel(texts.getDuelText('start')));
-  const card = mobileElement('div', 'mobile-duel-summary');
+function createSummary() {
+  const title = state.translations.getDuelText('rating');
+  const desktop = new Card(document.createElement('div'));
+  desktop.applySurface({height: 160, left: 390, top: 460, width: 300, radius: radius.large, background: colors.pink});
+  desktop.domElement.hidden = true;
+  const mobile = mobileElement('div', 'mobile-duel-summary');
   const heading = document.createElement('strong');
-  heading.textContent = texts.getDuelText('rating');
+  heading.textContent = title;
   const score = document.createElement('strong');
   const matches = document.createElement('span');
-  card.append(heading, score, matches);
-  void summary.then(record => {
+  mobile.append(heading, score, matches);
+  void loadDuelSummary().then(record => {
     score.textContent = record.score;
     matches.textContent = record.matches;
-  }).catch(() => card.hidden = true);
-  layout.append(button, card);
-  element.append(layout);
+    desktop.domElement.hidden = false;
+    const label = {height: 40, left: 20, width: 260, size: 25, color: colors.roseWhisper, fit: true};
+    desktop.appendLabel({...label, text: title, top: 0, bold: true});
+    const background = new Card(document.createElement('div'));
+    background.renderCard({
+      ...surfaceSize.summaryValue, left: 5, top: 40, background: colors.roseWhisper,
+      label: {text: record.score, height: 80, left: 10, top: null, width: 280, size: 50, color: colors.blue, bold: true, fit: true}
+    });
+    desktop.domElement.append(background.domElement);
+    desktop.appendLabel({...label, text: record.matches, top: 120, align: 'right'});
+  }, () => mobile.hidden = true);
+  return {desktop, mobile};
+}
 
-  const ranking = mobileElement('div', 'mobile-duel-ranking');
-  ranking.hidden = true;
-  element.append(ranking);
-  const footer = document.createElement('button');
-  footer.type = 'button';
-  footer.className = 'mobile-duel-ranking-toggle';
-  footer.innerHTML = RANKING_ICON;
-  footer.append(createFittedLabel(texts.getDuelText('ranking')));
-  let loaded = false;
-  const setRankingVisible = (visible: boolean) => {
-    ranking.hidden = !visible;
-    footer.setAttribute('aria-pressed', String(visible));
-    element.dispatchEvent(new Event('mobilelayoutchange', {bubbles: true}));
-  };
-  const dismissRanking = () => {
-    if (ranking.hidden) return false;
-    setRankingVisible(false);
-    return true;
-  };
-  footer.setAttribute('aria-pressed', 'false');
-  footer.addEventListener('click', async () => {
+export function createDuelMenu(app: HomePage) {
+  const mobile = mobileElement('section', 'mobile-duel-screen');
+  const layout = mobileElement('div', 'mobile-duel-layout');
+  mobile.append(layout);
+  const {desktopButton, footer, dismissRanking} = createRankings(app, mobile);
+  const desktop = new HomePageLayer(desktopButton, document.createElement('div'));
+  desktop.applySurface({height: screen.height, top: screen.desktopBarHeight, width: screen.width});
+  app.footer.domElement.append(desktopButton.domElement);
+
+  const title = state.translations.getDuelText('start');
+  const fight = () => app.createRoomWithLanguage(GameModeDuel, state.language);
+  const start = createMessageBar(title, false);
+  start.setPosition(300, 280);
+  start.setActionHandler(() => {
     playSound(sounds.click);
-    if (dismissRanking()) return;
-    setRankingVisible(true);
-    if (loaded) return;
-    loaded = true;
-    try {
-      for (const {rank, userName, score} of await loadRankings()) {
-        const row = document.createElement('div');
-        row.append(createFittedLabel(rank), createFittedLabel(userName), createFittedLabel(score));
-        ranking.append(row);
-      }
-      fitLabels(ranking);
-    } catch {
-      loaded = false;
-    }
+    start.dispose(0);
+    return fight();
   });
-  return { element, footer, dismissRanking };
+  const button = mobileSoundButton('mobile-room-start', () => whileDisabled(button, fight), createFittedLabel(title));
+  const summary = createSummary();
+  desktop.domElement.append(createScreenBackground('menu').domElement, start.domElement, summary.desktop.domElement);
+  layout.append(button, summary.mobile);
+  return {desktop, mobile, footer, dismissRanking};
 }
 
 /** The native waiting panel is 660 × 300 device pixels with a 120-unit spinner. */
