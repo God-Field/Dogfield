@@ -1,5 +1,5 @@
 import {categoryNotes, groupBreak, guardianRows, highlightElements, itemRate} from './catalog';
-import {radius, screen, referenceLayout} from '../ui/theme';
+import {radius, referenceLayout} from '../ui/theme';
 import { AnimatedElement, createAnimatedContainer, createTextElement } from '../ui/elements';
 import { NoteBox, ItemRatesContent } from '../ui/decorative';
 import { state } from '../app/state';
@@ -64,13 +64,6 @@ export class ItemReference extends ReferenceContent {
     notes?.keys.forEach((key, index) => appendNote(grid.domElement, key, notes.desktopTop + index * 40));
   }
 }
-export function createItemReference(category: Category): ItemReference {
-  const element = document.createElement('div'),
-    page = new ItemReference(element);
-  page.applyElementStyles(element, screen.height, referenceLayout.pageLeft, null, referenceLayout.pageWidth);
-  page.renderItemReference(category);
-  return page;
-}
 export class GuardianReference extends ReferenceContent {
   private preview: ItemRatesContent | null = null;
   renderGuardianReference(): void {
@@ -100,13 +93,6 @@ export class GuardianReference extends ReferenceContent {
     this.preview = preview;
     this.domElement.append(element);
   }
-}
-export function createGuardianReference(): GuardianReference {
-  const element = document.createElement('div'),
-    page = new GuardianReference(element);
-  page.applyElementStyles(element, screen.height, referenceLayout.pageLeft, null, referenceLayout.pageWidth);
-  page.renderGuardianReference();
-  return page;
 }
 export class ItemRatesPanel extends AnimatedElement<HTMLDivElement> {
   renderItemRates(item: ItemDefinition): void {

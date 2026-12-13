@@ -1169,8 +1169,15 @@ test('local client signs in and plays through HTTP snapshots', async () => {
     await page.getByRole('button', {name: 'Back'}).click();
     await resizeDesktop(740, 850);
     await page.evaluate(() => window.localServerTest.getApplication().setReferenceMenuVisible(true));
-    await page.getByText('Phenomena', {exact: true}).locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').click();
+    await desktopButton('Phenomena').click();
+    await page.setViewportSize({width: 412, height: 732});
+    const bibleHeading = page.locator('.mobile-reference-heading');
+    await bibleHeading.getByText('Phenomena', {exact: true}).waitFor();
+    await bibleHeading.click();
+    await page.getByRole('button', {name: 'Curses', exact: true}).click();
     await resizeDesktop(1250, 540);
+    await page.locator('.reference-category-action[aria-current="true"]').getByText('Curses').waitFor();
+    await page.getByText('When using artifacts to an enemy from Fog', {exact: false}).waitFor();
     await page.evaluate(() => window.localServerTest.getApplication().backButton.navigateBack());
     await page
       .getByText('Training', {

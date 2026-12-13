@@ -41,7 +41,6 @@ for (const scenario of ['removed member', 'restoring removed member', 'manual jo
       openHomePage(mode) {
         menuCalls.push(mode);
       },
-      referenceMenu: { refreshItemsIfNeeded() {} },
     };
     registerApplication(application);
 

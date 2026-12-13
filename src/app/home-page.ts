@@ -15,7 +15,7 @@ import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
 import { createDuelMenu } from '../rooms/duel-menu';
 import { createBackButton, createSettingsButton, HomePageLayer, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
-import { createMobileReferenceMenu, type ItemReferenceMenu } from '../reference/menu';
+import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
 import { ModeSelectionMenu } from '../ui/mode-selection';
 import { BattleViewport } from '../battle/mobile-viewport';
@@ -270,12 +270,12 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
   }
   setReferenceMenuVisible(show: boolean): void {
     if (show) {
-      this.referenceMenu.refreshItemsIfNeeded();
+      this.referenceMenu.open();
       this.referenceMenu.domElement.style.top = '30px';
       this.referenceMenu.domElement.style.zIndex = layer.overlay;
       this.domElement.append(this.referenceMenu.domElement);
     } else this.referenceMenu.dispose(0);
-    this.mobileMenu.setReferenceContent(show ? createMobileReferenceMenu() : null);
+    this.mobileMenu.setReferenceContent(show ? this.referenceMenu.mobile : null);
     this.refreshHomeBackButton();
     this.refreshHomeTitle();
     this.refreshMobileMenuOverlay();

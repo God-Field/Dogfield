@@ -9,7 +9,6 @@ import {
 import type {ItemDefinition} from '../domain/models';
 import {createElementArtwork, createGuardianArtwork, createItemArtwork} from '../ui/assets';
 import {createFittedLabel, fitLabels, mobileButton, mobileElement} from '../ui/mobile-controls';
-import type {ReferencePageKey} from './menu';
 
 const section = (className: string) => mobileElement('div', className);
 
@@ -30,7 +29,7 @@ function notes(...keys: string[]): HTMLDivElement {
   return element;
 }
 
-function elements(): HTMLElement {
+export function elements(): HTMLElement {
   const scroll = section('mobile-reference-scroll mobile-reference-explanations');
   const table = section('mobile-reference-elements');
   for (const element of [null, ...allItemElements]) {
@@ -54,7 +53,7 @@ function speechBubble(bubble: HTMLElement): HTMLDivElement {
   return container;
 }
 
-function curses(): HTMLElement {
+export function curses(): HTMLElement {
   const scroll = section('mobile-reference-scroll mobile-reference-explanations mobile-reference-curses');
   const symptoms = [allCurses.slice(0, 4), allCurses.slice(4)];
   const cards = symptoms.map(group => {
@@ -118,7 +117,7 @@ function guardianGrid(body: HTMLElement, select: (item: ItemDefinition | null, g
   body.append(notes('guardianAttackNote', 'guardiansNote'));
 }
 
-function catalog(category: Category): HTMLElement {
+export function catalog(category: Category): HTMLElement {
   const page = section('mobile-reference-catalog');
   const preview = section('mobile-reference-preview');
   const scroll = section('mobile-reference-scroll mobile-reference-grid');
@@ -142,9 +141,4 @@ function catalog(category: Category): HTMLElement {
     page.append(guardianPreview, preview, scroll);
   }
   return page;
-}
-
-export function createMobileReferencePage(page: ReferencePageKey): HTMLElement {
-  if (page.itemCategory) return catalog(page.itemCategory);
-  return page.key === 'elements' ? elements() : curses();
 }

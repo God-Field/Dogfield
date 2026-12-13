@@ -12,7 +12,6 @@ class ApplicationState {
   get itemModels(): ItemDefinition[] { return defaultItemCatalog.models; }
   get totalGiftRate(): number { return defaultItemCatalog.totalGiftRate; }
   audioElements = new Set<string>();
-  referenceItemsVersion = 0;
   isMuted = false;
   volume = 0;
   lastChatMessage = '';

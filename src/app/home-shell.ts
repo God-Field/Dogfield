@@ -1,7 +1,7 @@
 import {radius, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {createTextElement} from '../ui/elements';
-import {createItemReferenceMenu, createReferenceButton} from '../reference/menu';
+import {ItemReferenceMenu, createReferenceButton} from '../reference/menu';
 import {TextAlignmentLeft} from '../domain/enums';
 import {createFullScreenPanel} from '../ui/panels';
 import {HomePage} from './home-page';
@@ -15,7 +15,7 @@ export function createHomePage(): HomePage {
   const footer = createFullScreenPanel();
   const title = createTextElement('', 24, 130, 4, 330);
   const subtitle = createTextElement('', screen.desktopBarHeight, 10, null, 200);
-  const reference = createItemReferenceMenu();
+  const reference = new ItemReferenceMenu();
   const element = document.createElement('div');
   const homePage = new HomePage(header, footer, title, subtitle, reference, element);
   homePage.applyElementStyles(element, screen.homeHeight, null, null, screen.width);
