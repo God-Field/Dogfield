@@ -1,3 +1,5 @@
+import { createColumn, createSizedBox } from './widget-layout';
+import { mobileElement, mobileSubmit, mobileTextField } from './mobile-controls';
 import {surfaceSize, radius, timestampWindow} from './theme';
 import {colors} from './palette';
 import { KeydownHandler, createTextInput, createInteractiveElement } from './elements';
@@ -101,4 +103,34 @@ export function createUserNameEditor(): UserNameEditor {
   editor.applySurface({...surfaceSize.nameEditor, left: 300, top: 300});
   editor.renderUserNameEditor();
   return editor;
+}
+
+export function createMobileHome(editor: UserNameEditor): HTMLDivElement {
+  const texts = state.translations;
+  const logo = mobileElement('img', 'mobile-home-logo');
+  logo.src = '/images/logo.webp';
+  logo.alt = texts.getAppText('title');
+  logo.width = 590;
+  logo.height = 190;
+  logo.draggable = false;
+
+  const desktopInput = editor.input.domElement;
+  const {label, input} = mobileTextField(texts.getHomeText('userName'), desktopInput.value);
+  input.enterKeyHint = 'go';
+  input.addEventListener('input', () => {
+    if (desktopInput.value !== input.value) desktopInput.value = input.value;
+  });
+  desktopInput.addEventListener('input', () => {
+    if (input.value !== desktopInput.value) input.value = desktopInput.value;
+  });
+  const form = mobileElement('form', 'mobile-home-form');
+  const submit = mobileSubmit(form, texts.getHomeText('setUserName'), () => editor.submitUserNameChange(input.value));
+  form.append(createColumn([label, submit], 'end'));
+  const formBox = mobileElement('div', 'mobile-home-form-box');
+  formBox.append(form);
+  const gap = createSizedBox({height: 100});
+  gap.className = 'mobile-home-gap';
+  const home = createColumn([logo, gap, formBox], 'center');
+  home.className = 'mobile-home-tree';
+  return home;
 }

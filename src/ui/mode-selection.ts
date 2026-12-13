@@ -1,20 +1,81 @@
-import { mobileSubmit, mobileTextField, mobileElement } from './mobile-controls';
+import { firestoreDocument } from '../services/protocol';
+import { subscribeToFirestoreDocument } from '../services/firebase';
+import { createScreenBackground } from './assets';
+import { DisposablePanel } from './decorative';
+import { createColumn } from './widget-layout';
+import { createFittedLabel, mobileButton, mobileSubmit, mobileTextField, mobileElement } from './mobile-controls';
 import {surfaceSize, radius} from './theme';
 import {colors} from './palette';
 import { KeydownHandler, TextElement, createAnimatedContainer, createInteractiveElement, createTextElement, createTextInput } from './elements';
 import { ActionCard, Card, applySurface, appendLabel } from './components';
-import { GameMode, GameModePrivate } from '../domain/enums';
+import { allGameModes, GameMode, GameModePrivate } from '../domain/enums';
 import { getApplication, getSettings, state } from '../app/runtime';
 import {sounds, playSound} from '../services/audio';
-import { trimText } from '../shared/values';
+import { replaceFirst, trimText } from '../shared/values';
 
 const passwordLimit = 20;
 
-export class ModeCard extends ActionCard {
-  constructor(public mode: GameMode, public descriptionWidget: TextElement, element: HTMLDivElement) {
+export class ModeSelectionMenu extends DisposablePanel {
+  mobileMenu!: HTMLDivElement;
+  private unsubscribeUserCount?: () => void;
+
+  constructor(private readonly modeCards: ModeCard[], element: HTMLDivElement) {
     super(element);
   }
-  renderModeCard(_mode: GameMode): void {
+
+  renderMenu(): void {
+    this.domElement.append(createScreenBackground('menu').domElement);
+    for (const mode of allGameModes) {
+      const card = createModeCard(mode);
+      card.domElement.style.left = '290px';
+      card.domElement.style.top = `${20 + 210 * mode.index}px`;
+      this.domElement.append(card.domElement);
+      this.modeCards.push(card);
+    }
+    this.mobileMenu = createColumn(this.modeCards.map(card => card.mobileButton), 'center');
+    this.mobileMenu.className = 'mobile-mode-tree';
+    this.updateUserCounts(new Map());
+    this.renderUserCount();
+  }
+
+  renderUserCount(): void {
+    this.unsubscribeUserCount?.();
+    this.unsubscribeUserCount = subscribeToFirestoreDocument(firestoreDocument.userCount, counts => this.updateUserCounts(counts));
+  }
+
+  private updateUserCounts(counts: Map<string, unknown>): void {
+    for (const card of this.modeCards) {
+      const value = counts.get(card.mode.key);
+      const count = typeof value === 'number' && Number.isInteger(value) ? value : 0;
+      const label = replaceFirst(state.translations.getMenuText('userCount'), '{{count}}', String(count));
+      card.countLabel.domElement.textContent = card.mobileCount.textContent = label;
+    }
+  }
+
+  override dispose(): void {
+    this.unsubscribeUserCount?.();
+    this.unsubscribeUserCount = undefined;
+    this.disposeElement(0);
+  }
+}
+
+export class ModeCard extends ActionCard {
+  readonly mobileCount = mobileElement('span', 'mobile-mode-count');
+  readonly mobileButton = mobileButton('mobile-mode-card', async () => {
+    const menu = this.mobileButton.parentElement;
+    if (!menu || menu.inert) return;
+    menu.inert = true;
+    try {
+      await selectGameMode(this.mode);
+    } finally {
+      menu.inert = false;
+    }
+  });
+
+  constructor(public mode: GameMode, public countLabel: TextElement, element: HTMLDivElement) {
+    super(element);
+  }
+  renderModeCard(): void {
     const modeColors = [[colors.lavender, colors.brandBlue], [colors.brand, colors.mintLight], [colors.roseWhisper, colors.pink]][this.mode.index];
     if (!modeColors) throw new Error('Unknown game mode');
     const [background, foreground] = modeColors;
@@ -25,20 +86,27 @@ export class ModeCard extends ActionCard {
       insetBorder: this.mode.index === 1 ? {width: 2, color: foreground, inset: 4} : undefined
     });
     const texts = state.translations;
+    const name = texts.getModeNamesText(this.mode.key);
+    const description = texts.modeDescriptions.get(this.mode.key) ?? '';
+    const title = document.createElement('strong');
+    title.dataset.fitText = '';
+    title.textContent = name;
+    this.mobileButton.dataset.mode = this.mode.key;
+    this.mobileButton.append(title, this.mobileCount, createFittedLabel(description));
     this.appendLabel({
-      text: texts.getModeNamesText(this.mode.key),
+      text: name,
       height: 80, left: 15, top: 15, width: 470,
       size: 70, color: foreground, bold: true, fit: true
     });
     const countBackground = createAnimatedContainer(50, 10, 100, 480);
     applySurface(countBackground, {...surfaceSize.modeCount, left: 10, top: 100, background: foreground});
-    this.descriptionWidget.setBounds(50, 20, 0, 440);
-    this.descriptionWidget.domElement.style.textAlign = 'right';
-    this.descriptionWidget.applyNormalTextStyle(30, background);
-    countBackground.domElement.append(this.descriptionWidget.domElement);
+    this.countLabel.setBounds(50, 20, 0, 440);
+    this.countLabel.domElement.style.textAlign = 'right';
+    this.countLabel.applyNormalTextStyle(30, background);
+    countBackground.domElement.append(this.countLabel.domElement);
     this.domElement.append(countBackground.domElement);
     this.appendLabel({
-      text: texts.modeDescriptions.get(this.mode.key) ?? '',
+      text: description,
       height: 30, left: 15, top: 158, width: 470,
       size: 22, color: foreground
     });
@@ -72,7 +140,7 @@ export function createModeCard(mode: GameMode): ModeCard {
     element = document.createElement('div'),
     card = new ModeCard(mode, description, element);
   card.applySurface({...surfaceSize.modeCard});
-  card.renderModeCard(mode);
+  card.renderModeCard();
   return card;
 }
 export class RoomPasswordEditor extends Card {

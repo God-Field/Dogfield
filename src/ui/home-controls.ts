@@ -1,4 +1,3 @@
-import {firestoreDocument} from '../services/protocol';
 import {surfaceSize, radius, screen} from './theme';
 import {colors} from './palette';
 import {BACK_ICON, SETTINGS_ICON} from './icons';
@@ -6,16 +5,10 @@ import { AnimatedElement, InteractiveElement, ChangeHandler, GameElement, create
 import { ActionCard, Card, applySurface, appendLabel } from './components';
 import { DisposablePanel, SettingsRow, SettingsDialog, LanguageOption, SettingsContent } from './decorative';
 import { getApplication, state } from '../app/runtime';
-import { GameModeDuel, allLanguages, allGameModes } from '../domain/enums';
+import { GameModeDuel, allLanguages } from '../domain/enums';
 import { useMobileLayout } from './mobile-layout';
 import {sounds, playSound} from '../services/audio';
-import { subscribeToFirestoreDocument } from '../services/firebase';
-import { replaceFirst } from '../shared/values';
 import { RoomController } from '../rooms/room-controller';
-import { createScreenBackground } from './assets';
-import { createModeCard } from './mode-selection';
-import type { ModeCard } from './mode-selection';
-import { createMobileModeMenu } from './mobile-home';
 export class BackButton extends ActionCard {
   renderBackButton(): void {
     const background = createAnimatedContainer(24, 10, 3, 100);
@@ -256,45 +249,6 @@ export class HomeDialogLayer extends AnimatedElement<HTMLDivElement> {
       height: `${contentHeight}px`,
       transform: `scale(${scale})`,
     });
-  }
-}
-export class LanguageSelectionMenu extends DisposablePanel {
-  readonly mobileMenu = createMobileModeMenu();
-  unsubscribeUserCount: (() => void) | null = null;
-  constructor(public modeCards: ModeCard[], element: HTMLDivElement) {
-    super(element);
-  }
-  renderLanguageMenu(): void {
-    this.domElement.append(createScreenBackground('menu').domElement);
-    for (const mode of allGameModes) {
-      const card = createModeCard(mode);
-      card.domElement.style.left = '290px';
-      card.domElement.style.top = `${[20, 230, 440][mode.index]}px`;
-      this.domElement.append(card.domElement);
-      this.modeCards.push(card);
-    }
-    this.updateUserCounts(new Map());
-    this.renderUserCount();
-  }
-  renderUserCount(): void {
-    this.unsubscribeUserCount?.();
-    this.unsubscribeUserCount = subscribeToFirestoreDocument(
-      firestoreDocument.userCount,
-      counts => this.updateUserCounts(counts),
-    );
-  }
-  updateUserCounts(counts: Map<string, unknown>): void {
-    for (const card of this.modeCards) {
-      const value = counts.get(card.mode.key),
-        count = typeof value === 'number' && Number.isInteger(value) ? value : 0;
-      card.descriptionWidget.domElement.textContent = replaceFirst(state.translations.getMenuText('userCount'), '{{count}}', String(count));
-      this.mobileMenu.counts[card.mode.index].textContent = card.descriptionWidget.domElement.textContent;
-    }
-  }
-  override dispose(_unused?: unknown): void {
-    this.unsubscribeUserCount?.();
-    this.unsubscribeUserCount = null;
-    this.disposeElement(0);
   }
 }
 export class CreditsPage extends AnimatedElement<HTMLDivElement> {

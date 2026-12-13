@@ -2,7 +2,7 @@ import {cloudFunction} from '../services/protocol';
 import {layer, opacity, screen} from '../ui/theme';
 import {colors} from '../ui/palette';
 import {LANGUAGE_ICON} from '../ui/icons';
-import { createUserNameEditor } from '../ui/name-editor';
+import { createMobileHome, createUserNameEditor } from '../ui/name-editor';
 import { AnimatedElement, TextElement, createImageElement, createLinkElement, createImageContainer, createInteractiveElement } from '../ui/elements';
 import { FullScreenPanel, StoreBadges, DisposablePanel } from '../ui/decorative';
 import { GameMode, GameModeDuel, GameModeTraining, Language } from '../domain/enums';
@@ -14,10 +14,10 @@ import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/aud
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
 import { createDuelMenu } from '../rooms/duel-menu';
-import { createBackButton, createSettingsButton, createLanguageDropdown, HomePageLayer, LanguageSelectionMenu, ScrollablePage, CreditsPage, HomeDialogLayer } from '../ui/home-controls';
+import { createBackButton, createSettingsButton, createLanguageDropdown, HomePageLayer, ScrollablePage, CreditsPage, HomeDialogLayer } from '../ui/home-controls';
 import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
-import { createMobileHome } from '../ui/mobile-home';
+import { ModeSelectionMenu } from '../ui/mode-selection';
 import { BattleViewport } from '../battle/mobile-viewport';
 import { MobileMainMenu, type MobileMenuPage } from '../ui/mobile-main-menu';
 import { createMobileReferenceMenu } from '../reference/mobile-menu';
@@ -212,10 +212,10 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
       this.setHomeDialog(panel, 'home', createMobileHome(nameEditor));
     } else {
       const element = document.createElement('div'),
-        panel = new LanguageSelectionMenu([], element);
+        panel = new ModeSelectionMenu([], element);
       panel.applyElementStyles(element, screen.height, null, screen.desktopBarHeight, screen.width);
-      panel.renderLanguageMenu();
-      this.setHomeDialog(panel, 'menu', panel.mobileMenu.element);
+      panel.renderMenu();
+      this.setHomeDialog(panel, 'menu', panel.mobileMenu);
     }
   }
   openHomePage(mode: GameMode | null | undefined): void {
