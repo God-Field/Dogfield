@@ -351,11 +351,11 @@ The Oracle composer uses the recovered close and send icons. Team chat uses
 the suffix control and the audience toggle. The browser shares the existing
 team subscription and room-message payload. Three-player coverage checks
 delivery of public messages to the other team and keeps team messages within
-the sender's team. Floating messages are mounted inside the active mobile
-lobby or Battle view, sharing the existing message animation and visibility
-control. The composer follows the browser's visual viewport so it stays above
-the soft keyboard without switching layout orientation. The browser test
-simulates the viewport resize while the composer has focus.
+the sender's team. In the lobby and Battle, floating messages start at the top
+edge of the bottom bar and travel to 100 units above the play area over
+12 seconds. Portrait uses a 660-unit width. Landscape uses the available
+width directly. Only the composer moves up with the keyboard. The browser
+test checks the path of a message received while typing and after rotation.
 
 ## Battle results and status rows
 

@@ -8,7 +8,7 @@ import { ALL_CHAT_ICON, CLOSE_ICON, SEND_ICON, HIDDEN_CHAT_ICON, HISTORY_ICON, L
 import { teamBackgroundColor, teamBorderColor } from '../ui/palette';
 import { createSmallTeamIcon } from '../battle/status-widgets';
 import { mobileSoundButton, createFittedLabel, fitLabels, mobileButton, mobileDialog, mobileElement } from '../ui/mobile-controls';
-import { useMobileLayout } from '../ui/mobile-layout';
+import { useMobileLayout, usePortraitBattle } from '../ui/mobile-layout';
 import { screen } from '../ui/theme';
 import { lobbyChoices, shuffleLobbyTeams, startLobbyGame, toggleLobbyEntry } from './matchmaking-page';
 import { createMobileGfBadge, openMobileTiebreakPicker } from './tiebreak-controls';
@@ -17,6 +17,7 @@ import type { RoomController } from './room-controller';
 export class MobilePrivateLobby {
   readonly element = mobileElement('section', 'mobile-private-screen');
   readonly footer = mobileElement('div', 'mobile-private-footer');
+  private readonly messageArea = mobileElement('div', 'mobile-private-message-area');
   private readonly toolbar = mobileElement('div', 'mobile-private-toolbar');
   private readonly overlay = mobileElement('section', 'mobile-private-footer-overlay');
   private readonly layout = mobileElement('div', 'mobile-private-lobby');
@@ -59,7 +60,11 @@ export class MobilePrivateLobby {
     name.textContent = application.userName;
     this.toolbar.append(name, chat, log, this.count);
     new ResizeObserver(() => fitLabels(this.toolbar)).observe(this.toolbar);
-    this.footer.append(this.toolbar, this.overlay);
+    this.footer.append(this.messageArea, this.toolbar, this.overlay);
+    new ResizeObserver(([{contentRect}]) => {
+      const scale = usePortraitBattle() ? contentRect.width / screen.contentWidth : 1;
+      this.messageArea.style.setProperty('--message-scale', String(scale || 1));
+    }).observe(this.messageArea);
   }
 
   private createTeamButton(team: (typeof allTeams)[number]): HTMLButtonElement {
@@ -125,13 +130,9 @@ export class MobilePrivateLobby {
   mountFloatingMessages(): void {
     const floating = this.room.chatPanel?.floatingMessages.domElement;
     if (!floating) return;
-    const battle = this.room.gamePage;
     const mobile = useMobileLayout();
     floating.classList.toggle('mobile-private-floating', mobile);
-    floating.style.left = mobile && battle?.board.mobileLayout ? `${screen.contentLeft}px` : '';
-    floating.style.top = mobile ? '0px' : '';
-    floating.style.width = mobile && (!battle || battle.board.mobileLayout) ? `${screen.contentWidth}px` : `${screen.width}px`;
-    const target = !mobile || battle ? this.room.domElement : this.element;
+    const target = mobile ? this.messageArea : this.room.domElement;
     if (floating.parentElement !== target) target.append(floating);
     floating.hidden = mobile && (!this.decorateMessages || this.view === 'log');
   }

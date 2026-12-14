@@ -1,9 +1,3 @@
-/* Keep floating messages above room content but below the footer and its sheets. */
-.mobile-private-screen,
-.web-client-canvas:has(> .mobile-battle-canvas) {
-  isolation: isolate;
-}
-
 .mobile-private-screen {
   position: relative;
   display: grid;
@@ -344,11 +338,33 @@ button.mobile-private-team {
   background: #ffeeee;
 }
 
+.mobile-private-message-area,
 .mobile-private-footer > .mobile-private-log {
   position: absolute;
   inset: auto 0 var(--mobile-bar-height);
   width: 100%;
   height: calc(100dvh - 2 * var(--mobile-bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Keep messages between the bars even when the composer rises above the keyboard. */
+.mobile-private-message-area {
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+#main:has(> .mobile-main-menu[data-view="reference"]:not([hidden])) .mobile-private-message-area {
+  display: none;
+}
+
+.mobile-private-floating {
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  zoom: var(--message-scale, 1);
+}
+
+.mobile-private-footer > .mobile-private-log {
   overflow: auto;
   padding: 0 6px;
   border-inline-width: 6px;

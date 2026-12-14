@@ -79,7 +79,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await page.keyboard.insertText('予言者');
     assert.equal(await name.inputValue(), 'Keyboard 予言者');
     await name.fill('Keyboard draft');
-    async function checkKeyboardLayout(stationary, composer) {
+    async function checkKeyboardLayout(stationary, composer, whileOpen) {
       const bounds = () => Promise.all(stationary.map(element => element.boundingBox()));
       const before = await bounds();
       const inputBounds = await composer?.boundingBox();
@@ -94,6 +94,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
         const input = await composer.boundingBox();
         assert.ok(Math.abs(input.y + input.height - (420 + 16 - 4)) < 1);
       }
+      await whileOpen?.();
       await page.evaluate(() => {
         Reflect.deleteProperty(visualViewport, 'height');
         Reflect.deleteProperty(visualViewport, 'offsetTop');
@@ -530,7 +531,14 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const outsider = await joinMelee('Other Team', 'team2');
     await menu.getByRole('button', { name: 'Oracle', exact: true }).tap();
     const lobbyMessage = menu.getByRole('textbox', { name: 'Oracle to All', exact: true });
-    await checkKeyboardLayout([menu, melee, settingsBar], lobbyMessage);
+    const floatingMessages = page.locator('.mobile-private-floating');
+    await checkKeyboardLayout([menu, melee, settingsBar, floatingMessages], lobbyMessage, async () => {
+      await guest.getByRole('button', {name: 'Oracle', exact: true}).tap();
+      const input = guest.getByRole('textbox', {name: 'Oracle to All', exact: true});
+      await input.fill('Incoming while typing');
+      await sendByKeyboard(input);
+      await checkMessagePath('Incoming while typing');
+    });
     assert.deepEqual(await lobbyMessage.evaluate(input => [input.maxLength, input.enterKeyHint]), [50, 'send']);
     await lobbyMessage.fill('   ');
     await lobbyMessage.press('Enter');
@@ -538,7 +546,30 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await lobbyMessage.fill('Lobby message');
     await menu.getByRole('button', {name: 'Send', exact: true}).tap();
     await lobbyMessage.waitFor({state: 'detached'});
-    await menu.locator('.mobile-private-floating').getByText('Lobby message', { exact: true }).waitFor();
+    async function checkMessagePath(text) {
+      const row = floatingMessages.locator(':scope > div').filter({hasText: text});
+      await row.waitFor({state: 'attached'});
+      const path = await row.evaluate(element => {
+        const animation = element.getAnimations()[0];
+        const duration = animation.effect.getTiming().duration;
+        animation.pause();
+        animation.currentTime = 0;
+        const start = element.getBoundingClientRect().top;
+        animation.currentTime = duration / 2;
+        const middle = element.getBoundingClientRect().top;
+        animation.currentTime = 0;
+        animation.play();
+        return {start, middle, duration, height: innerHeight, scale: innerWidth > innerHeight ? 1 : innerWidth / 660};
+      });
+      assert.equal(path.duration, 12000);
+      assert.ok(Math.abs(path.start - (path.height - 56)) < 1, JSON.stringify(path));
+      assert.ok(Math.abs(path.middle - (path.height - 100 * path.scale) / 2) < 1, JSON.stringify(path));
+    }
+    await checkMessagePath('Lobby message');
+    await page.setViewportSize({width: 732, height: 412});
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.mobile-private-floating')).zoom === '1');
+    await checkMessagePath('Lobby message');
+    await page.setViewportSize({width: 412, height: 732});
 
     await melee.getByRole('button', { name: 'Start Battle' }).tap();
     const dock = page.locator('.mobile-battle-dock');
@@ -551,7 +582,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await audience.tap();
     const teamMessage = dock.getByRole('textbox', { name: 'Oracle to Team', exact: true });
     await teamMessage.fill('Team-only message');
-    await checkKeyboardLayout([dock, page.locator('.mobile-room-navigation'), page.locator('.mobile-battle-canvas')], teamMessage);
+    await checkKeyboardLayout([dock, page.locator('.mobile-room-navigation'), page.locator('.mobile-battle-canvas'), floatingMessages], teamMessage);
     // The initial history window can temporarily reject a send. Only an
     // accepted message should unmount the composer.
     async function sendByKeyboard(input) {
@@ -562,17 +593,18 @@ test('mobile client exercises native portrait and landscape flows', async () => 
       assert.equal(await input.count(), 0);
     }
     await sendByKeyboard(teamMessage);
+    await checkMessagePath('Team-only message');
     await dock.getByRole('button', {name: 'Oracle', exact: true}).tap();
     await audience.tap();
     const message = dock.getByRole('textbox', { name: 'Oracle to All' });
     await message.fill('Hello from Battle');
     await sendByKeyboard(message);
     await dock.getByRole('button', { name: 'Oracle Log' }).tap();
-    await dock.getByText('Hello from Battle', { exact: false }).waitFor();
-    await dock.getByText('Team-only message', { exact: false }).waitFor();
+    await dock.locator('.mobile-private-log').getByText('Hello from Battle', { exact: false }).waitFor();
+    await dock.locator('.mobile-private-log').getByText('Team-only message', { exact: false }).waitFor();
     await outsider.locator('.mobile-battle-dock').getByRole('button', { name: 'Oracle Log' }).tap();
-    await outsider.locator('.mobile-battle-dock').getByText('Hello from Battle', { exact: false }).waitFor();
-    assert.equal(await outsider.locator('.mobile-battle-dock').getByText('Team-only message', { exact: false }).count(), 0);
+    await outsider.locator('.mobile-battle-dock .mobile-private-log').getByText('Hello from Battle', { exact: false }).waitFor();
+    assert.equal(await outsider.locator('.mobile-battle-dock .mobile-private-log').getByText('Team-only message', { exact: false }).count(), 0);
     await dock.getByRole('button', { name: 'Oracle Log' }).tap();
     await page.locator('.mobile-room-navigation').getByRole('button', { name: 'Back' }).tap();
     await page.locator('.battle-abandon-action').click();

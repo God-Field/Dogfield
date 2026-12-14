@@ -234,9 +234,14 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     element.style.left = '10px';
     element.style.pointerEvents = 'none';
     appendMessageText(element, message, 40);
-    element.style.top = '660px';
-    this.floatingMessages.domElement.append(element);
-    await container.animateToPosition({top: -120}, duration.chatScroll, null);
+    const layer = this.floatingMessages.domElement;
+    layer.append(element);
+    if (layer.classList.contains('mobile-private-floating')) {
+      await container.animateWithDefaults([{top: '100%'}, {top: '-100px'}], duration.chatScroll);
+    } else {
+      element.style.top = '660px';
+      await container.animateToPosition({top: -120}, duration.chatScroll, null);
+    }
     container.dispose(0);
     const index = this.visibleMessages.indexOf(message);
     if (index >= 0) this.visibleMessages.splice(index, 1);
