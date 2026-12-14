@@ -48,13 +48,6 @@ html, body {
   }
 }
 
-/* Keep compact portrait viewports full width before adding tablet margins. */
-@media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) and (min-height: 600px) {
-  #main {
-    width: min(100%, max(620px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2)));
-  }
-}
-
 .mobile-main-menu:not([hidden]) {
   position: absolute;
   inset: 0;
@@ -156,6 +149,12 @@ html, body {
 }
 
 @media (orientation: portrait) {
+  /* Keep the natural height measurable when fitting short portrait screens. */
+  .mobile-home-tree,
+  .mobile-mode-tree {
+    align-self: center;
+  }
+
   .mobile-main-menu[data-view="reference"] > footer {
     display: none;
   }

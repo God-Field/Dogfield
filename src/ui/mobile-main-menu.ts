@@ -152,13 +152,18 @@ export class MobileMainMenu {
     // The landscape name-entry screen shrinks to fit but never grows past its natural size.
     const {view} = this.domElement.dataset;
     const maximum = view === 'home' ? 1 : Infinity;
-    const scale = mobileStageScale(width, height, landscape, maximum);
     const settings = view === 'settings';
     const ranking = this.stage.querySelector('.mobile-duel-ranking:not([hidden])') !== null;
     // Give the ranking grid a definite height so long lists scroll inside
     // the panel without pushing the landscape Duel layout off screen.
     this.stage.style.height = ranking ? `${height}px` : '';
     const devicePixels = settings || view === 'matching' || ranking;
+    this.stage.style.width = devicePixels ? `${width}px` : landscape ? `${screen.width}px` : `${screen.contentWidth}px`;
+    let scale = mobileStageScale(width, height, landscape, maximum);
+    if (!landscape && (view === 'home' || view === 'menu') && this.content) {
+      // Fit the controls between the bars without narrowing the backdrop.
+      scale = Math.min(scale, height / this.content.offsetHeight);
+    }
     // The ranking is drawn in device pixels, so the page left visible around it keeps its own scale.
     const duel = this.stage.querySelector<HTMLElement>('.mobile-duel-layout');
     if (duel) Object.assign(duel.style, ranking && landscape
@@ -170,7 +175,6 @@ export class MobileMainMenu {
       : scale;
     this.dialogHost.style.setProperty('--mobile-game-scale', String(dialogScale));
     this.stage.style.zoom = devicePixels ? '1' : String(scale);
-    this.stage.style.width = devicePixels ? `${width}px` : landscape ? `${screen.width}px` : `${screen.contentWidth}px`;
     this.stage.style.minHeight = devicePixels ? `${height}px` : landscape ? `${screen.height}px` : `${height / scale}px`;
     if (this.referenceContent !== null) this.stage.style.setProperty('--reference-stage-height', `${height / scale}px`);
     fitLabels(this.domElement);

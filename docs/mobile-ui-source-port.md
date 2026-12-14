@@ -52,11 +52,10 @@ Intl.Segmenter. The name's submission width rule is separate.
 - The Android app switches its Battle layout when the shortest side reaches
   600 logical pixels. At 648 pixels tall it snaps from filling a 599-pixel
   viewport to a centered 324-pixel column at 600 pixels wide. Dogfield
-  intentionally keeps the portrait shell full width through 620 CSS pixels
-  with touch or mouse input. On wider touch screens, the centered shell can
-  narrow to half the safe-area height, with a 620-pixel minimum. The browser
-  test covers resizing an active Battle and returning to the full-width
-  layout.
+  intentionally fills the portrait viewport on phones and tablets. Home
+  and mode selection also fit their controls between the bars on short
+  screens. The browser test covers resizing an active Battle across tablet
+  and phone sizes.
 - Back, Bible, and Settings use the recovered icons and the existing web
   navigation. Training, Hidden Melee, and Royal Duel share the desktop
   actions and user-count subscription. Destination screens and dialogs open

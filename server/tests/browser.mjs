@@ -52,6 +52,16 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const genesis = menu.getByRole('button', { name: 'Genesis' });
     await name.waitFor();
 
+    for (const [width, height] of [[745, 761], [820, 1180], [1024, 1024], [412, 732]]) {
+      await page.setViewportSize({width, height});
+      await page.waitForFunction(() => {
+        const button = document.querySelector('.mobile-home-submit').getBoundingClientRect();
+        return button.bottom <= document.querySelector('.mobile-main-menu footer').getBoundingClientRect().top;
+      });
+      assert.deepEqual(await menu.boundingBox(), {x: 0, y: 0, width, height});
+      assert.deepEqual(await menu.locator('.mobile-main-menu-backdrop').boundingBox(),
+        {x: 0, y: 56, width, height: height - 56});
+    }
     const portraitName = await name.boundingBox();
     const portraitGenesis = await genesis.boundingBox();
     const scale = 412 / 660;
@@ -310,10 +320,11 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     assert.equal((await menu.boundingBox()).width, 603);
     await page.setViewportSize({width: 760, height: 800});
     const tabletMenu = await menu.boundingBox();
-    assert.equal(tabletMenu.width, 620);
-    assert.equal(tabletMenu.x, 70);
+    assert.deepEqual(tabletMenu, {x: 0, y: 0, width: 760, height: 800});
+    await page.waitForFunction(() => document.querySelector('.mobile-mode-card:last-child')
+      .getBoundingClientRect().bottom <= document.querySelector('.mobile-main-menu footer').getBoundingClientRect().top);
     await page.setViewportSize({ width: 412, height: 732 });
-    await page.waitForFunction(() => document.querySelector('.mobile-main-menu-stage').style.width === '660px');
+    await page.waitForFunction(() => Math.abs(document.querySelector('.mobile-main-menu-stage').getBoundingClientRect().width - 412) < 1);
     const portraitGap = await cards.evaluateAll(elements =>
       elements[1].getBoundingClientRect().top - elements[0].getBoundingClientRect().bottom);
     assert.ok(Math.abs(portraitGap - 50 * scale) < 1);
@@ -842,14 +853,14 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await menu.locator('.mobile-reference-index').waitFor({state: 'hidden'});
     const battleNavigation = battle.locator('.mobile-room-navigation');
     assert.equal(await battleNavigation.isVisible(), true);
-    for (const [width, expectedWidth] of [[599, 599], [600, 600], [610, 610], [620, 620], [622, 620], [599, 599]]) {
-      await page.setViewportSize({width, height: 648});
+    for (const width of [599, 600, 610, 620, 622, 745, 820, 599]) {
+      await page.setViewportSize({width, height: Math.max(648, width + 16)});
       await page.waitForFunction(expected => {
         const navigation = document.querySelector('.mobile-battle-canvas .mobile-room-navigation');
         return navigation && Math.abs(navigation.getBoundingClientRect().width - expected) < 1;
-      }, expectedWidth);
+      }, width);
       const bounds = await battleNavigation.boundingBox();
-      assert.ok(Math.abs(bounds.x - (width - expectedWidth) / 2) < 1);
+      assert.ok(Math.abs(bounds.x) < 1);
     }
     await page.setViewportSize({ width: 732, height: 412 });
     await page.locator('.mobile-landscape-battle').waitFor();
