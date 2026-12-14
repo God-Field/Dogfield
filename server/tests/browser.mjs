@@ -73,27 +73,36 @@ test('mobile client exercises native portrait and landscape flows', async () => 
 
     const homeArtwork = menu.locator('.mobile-main-menu-backdrop');
     const settingsBar = menu.locator('footer');
-    const artworkBounds = await homeArtwork.boundingBox();
     const settingsBounds = await settingsBar.boundingBox();
     await name.fill('Keyboard draft');
     await name.evaluate(input => input.setSelectionRange(9, 14));
     await page.keyboard.insertText('予言者');
     assert.equal(await name.inputValue(), 'Keyboard 予言者');
     await name.fill('Keyboard draft');
-    await page.evaluate(() => {
-      Object.defineProperty(visualViewport, 'height', {configurable: true, value: 420});
-      Object.defineProperty(visualViewport, 'offsetTop', {configurable: true, value: 16});
-      visualViewport.dispatchEvent(new Event('resize'));
-      visualViewport.dispatchEvent(new Event('scroll'));
-    });
-    assert.deepEqual(await homeArtwork.boundingBox(), artworkBounds);
-    assert.deepEqual(await settingsBar.boundingBox(), settingsBounds);
-    assert.deepEqual(await name.boundingBox(), portraitName);
-    await page.evaluate(() => {
-      Reflect.deleteProperty(visualViewport, 'height');
-      Reflect.deleteProperty(visualViewport, 'offsetTop');
-      visualViewport.dispatchEvent(new Event('resize'));
-    });
+    async function checkKeyboardLayout(stationary, composer) {
+      const bounds = () => Promise.all(stationary.map(element => element.boundingBox()));
+      const before = await bounds();
+      const inputBounds = await composer?.boundingBox();
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport, 'height', {configurable: true, value: 420});
+        visualViewport.dispatchEvent(new Event('resize'));
+        Object.defineProperty(visualViewport, 'offsetTop', {configurable: true, value: 16});
+        visualViewport.dispatchEvent(new Event('scroll'));
+      });
+      assert.deepEqual(await bounds(), before);
+      if (composer) {
+        const input = await composer.boundingBox();
+        assert.ok(Math.abs(input.y + input.height - (420 + 16 - 4)) < 1);
+      }
+      await page.evaluate(() => {
+        Reflect.deleteProperty(visualViewport, 'height');
+        Reflect.deleteProperty(visualViewport, 'offsetTop');
+        visualViewport.dispatchEvent(new Event('resize'));
+      });
+      assert.deepEqual(await bounds(), before);
+      if (composer) assert.deepEqual(await composer.boundingBox(), inputBounds);
+    }
+    await checkKeyboardLayout([homeArtwork, settingsBar, name]);
     await name.blur();
     assert.deepEqual(await settingsBar.boundingBox(), settingsBounds);
     assert.equal(await name.inputValue(), 'Keyboard draft');
@@ -355,6 +364,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const passwordDialog = menu.getByRole('dialog', { name: 'Room Password' });
     const passwordInput = passwordDialog.getByRole('textbox');
     await passwordInput.focus();
+    await checkKeyboardLayout([menu, cards.first(), cards.last(), passwordDialog, passwordInput, settingsBar]);
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.mobile-password-form input + span')).fontSize === '22.5px');
     const fullPassword = '123456789012345678' + 'e\u0301' + '🧑‍🚀';
     await passwordInput.fill(fullPassword + 'x');
@@ -458,17 +468,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const outsider = await joinMelee('Other Team', 'team2');
     await menu.getByRole('button', { name: 'Oracle', exact: true }).tap();
     const lobbyMessage = menu.getByRole('textbox', { name: 'Oracle to All', exact: true });
-    await page.evaluate(() => {
-      Object.defineProperty(visualViewport, 'height', {configurable: true, value: 420});
-      visualViewport.dispatchEvent(new Event('resize'));
-    });
-    const keyboardInput = await lobbyMessage.boundingBox();
-    assert.ok(Math.abs(keyboardInput.y + keyboardInput.height - 416) < 1);
-    assert.equal(await menu.locator('.mobile-main-menu-stage').evaluate(stage => stage.style.width), '660px');
-    await page.evaluate(() => {
-      Reflect.deleteProperty(visualViewport, 'height');
-      visualViewport.dispatchEvent(new Event('resize'));
-    });
+    await checkKeyboardLayout([menu, melee, settingsBar], lobbyMessage);
     assert.deepEqual(await lobbyMessage.evaluate(input => [input.maxLength, input.enterKeyHint]), [50, 'send']);
     await lobbyMessage.fill('Lobby message');
     await lobbyMessage.press('Enter');
@@ -486,6 +486,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await audience.tap();
     const teamMessage = dock.getByRole('textbox', { name: 'Oracle to Team', exact: true });
     await teamMessage.fill('Team-only message');
+    await checkKeyboardLayout([dock, page.locator('.mobile-room-navigation'), page.locator('.mobile-battle-canvas')], teamMessage);
     for (let attempt = 0; attempt < 5 && await teamMessage.inputValue(); attempt++) {
       await teamMessage.press('Enter');
       if (await teamMessage.inputValue()) await new Promise(resolve => setTimeout(resolve, 500));

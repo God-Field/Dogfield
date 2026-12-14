@@ -23,14 +23,9 @@ html, body {
   #container {
     position: fixed !important;
     inset-inline: 0;
-    top: var(--mobile-viewport-top, 0px);
-    width: 100%;
-    height: var(--mobile-viewport-height, 100dvh);
-  }
-
-  /* The keyboard covers the home screen without resizing its artwork or footer. */
-  #container:has(.mobile-main-menu[data-view="home"]:not([hidden])) {
+    /* The keyboard overlays the layout on every screen. */
     top: 0;
+    width: 100%;
     height: 100dvh;
   }
 

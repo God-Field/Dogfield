@@ -149,6 +149,9 @@ button.mobile-private-team {
 }
 
 .mobile-private-footer form {
+  position: relative;
+  bottom: max(0px, 100dvh - env(safe-area-inset-bottom) - var(--visible-bottom, 100dvh));
+  background: var(--mobile-brand);
   display: flex;
   align-items: center;
   height: var(--mobile-bar-height);
@@ -339,7 +342,7 @@ button.mobile-private-team {
   position: absolute;
   inset: auto 0 var(--mobile-bar-height);
   width: 100%;
-  height: calc(var(--mobile-viewport-height, 100dvh) - 2 * var(--mobile-bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(100dvh - 2 * var(--mobile-bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: auto;
   padding: 0 6px;
   border-inline-width: 6px;

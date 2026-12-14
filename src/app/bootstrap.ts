@@ -35,19 +35,21 @@ export async function initializeGodfield(): Promise<null> {
   root.domElement.append(canvas, application.battleViewport.dock, application.mobileMenu.domElement);
   preventPullToRefreshOnIOS();
   const viewport = window.visualViewport;
+  // Only the chat composer follows the keyboard. Panning the visual
+  // viewport must not resize the menu, dialogs or battle behind it.
+  const updateVisibleBottom = () => {
+    const bottom = viewport?.scale === 1 ? `${viewport.offsetTop + viewport.height}px` : '';
+    root.domElement.style.setProperty('--visible-bottom', bottom);
+  };
   const resize = () => {
-    // The soft keyboard can shrink the visible area without changing the layout orientation.
-    const height = viewport?.scale === 1 ? `${viewport.height}px` : '';
-    const top = viewport?.scale === 1 ? `${viewport.offsetTop}px` : '';
-    document.documentElement.style.setProperty('--mobile-viewport-height', height);
-    document.documentElement.style.setProperty('--mobile-viewport-top', top);
+    updateVisibleBottom();
     application.refreshBattleViewport();
     application.refreshMobileBackWatcher();
   };
   window.addEventListener('resize', resize);
   root.domElement.addEventListener('pointerdown', handleMobileButtonPress, {capture: true});
-  viewport?.addEventListener('resize', resize);
-  viewport?.addEventListener('scroll', resize);
+  viewport?.addEventListener('resize', updateVisibleBottom);
+  viewport?.addEventListener('scroll', updateVisibleBottom);
   matchMedia(mobileViewportQuery).addEventListener('change', resize);
   matchMedia('(orientation: portrait)').addEventListener('change', resize);
   new ResizeObserver(() => application.refreshBattleViewport()).observe(canvas);
