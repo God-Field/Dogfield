@@ -88,12 +88,6 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
     preloadAllSounds();
   }
   navigateMobileBack(): void {
-    // Bible takes priority over an underlying Battle or Oracle view.
-    if (!this.referenceMenu.domElement.isConnected) {
-      if (this.mobileMenu.navigateBack()) return;
-      if (this.dialog instanceof RoomController && this.dialog.gamePage &&
-          this.dialog.mobilePrivateLobby?.dismissFooterView()) return;
-    }
     void this.backButton?.navigateBack();
   }
 

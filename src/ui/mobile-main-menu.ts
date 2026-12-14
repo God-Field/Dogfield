@@ -1,7 +1,6 @@
 import { createMobileIconButton, fitLabels, mobileElement } from './mobile-controls';
 import { state } from '../app/state';
 import { BACK_ICON, REFERENCE_ICON, SETTINGS_ICON } from './icons';
-import { playSound, sounds } from '../services/audio';
 import { whilePressed } from './mobile-press';
 import { screen } from './theme';
 import { mobileStageScale, mobileViewportQuery } from './mobile-layout';
@@ -55,13 +54,12 @@ export class MobileMainMenu {
     this.dialogHost.addEventListener('click', event => {
       if (event.target !== this.dialogHost || !backdropTap) return;
       backdropTap = false;
-      playSound(sounds.click);
-      this.closeDialog();
+      actions.back();
     });
     this.dialogHost.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.isComposing) {
         event.preventDefault();
-        this.closeDialog();
+        actions.back();
       }
     });
     this.body.append(this.stage);

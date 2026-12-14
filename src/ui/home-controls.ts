@@ -27,6 +27,11 @@ export class BackButton extends ActionCard {
       application.setReferenceMenuVisible(false);
       return;
     }
+    if (useMobileLayout()) {
+      if (application.mobileMenu.navigateBack()) return;
+      const room = application.dialog;
+      if (room instanceof RoomController && room.gamePage && room.mobilePrivateLobby?.dismissFooterView()) return;
+    }
     if (application.banner !== null) {
       application.setHomeBanner(null);
       return;

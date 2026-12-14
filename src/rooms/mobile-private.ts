@@ -155,7 +155,7 @@ export class MobilePrivateLobby {
     this.dismissFooterView();
     this.view = 'chat';
     const form = document.createElement('form');
-    const close = mobileButton('mobile-private-chat-icon', () => this.dismissFooterView());
+    const close = mobileSoundButton('mobile-private-chat-icon', () => this.dismissFooterView());
     close.innerHTML = CLOSE_ICON;
     close.setAttribute('aria-label', 'Close');
     const send = document.createElement('button');
@@ -197,7 +197,7 @@ export class MobilePrivateLobby {
   private renderUsers(): void {
     this.overlay.replaceChildren();
     for (const user of this.room.users) {
-      const kick = mobileButton('mobile-private-user', () => this.openKickDialog(user.userId, user.displayName));
+      const kick = mobileSoundButton('mobile-private-user', () => this.openKickDialog(user.userId, user.displayName));
       kick.disabled = !this.room.canKick(user);
       kick.append(createFittedLabel(user.displayName));
       this.overlay.append(kick);

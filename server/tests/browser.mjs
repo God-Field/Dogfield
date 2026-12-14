@@ -318,6 +318,28 @@ test('mobile client exercises native portrait and landscape flows', async () => 
       elements[1].getBoundingClientRect().top - elements[0].getBoundingClientRect().bottom);
     assert.ok(Math.abs(portraitGap - 50 * scale) < 1);
     await cards.first().locator('.mobile-mode-count').filter({ hasText: '0 prophets' }).waitFor();
+    await page.evaluate(() => {
+      const play = HTMLMediaElement.prototype.play;
+      window.clickSounds = 0;
+      HTMLMediaElement.prototype.play = function () {
+        if (this.src.endsWith('/audio/click.mp3')) window.clickSounds++;
+        return play.call(this);
+      };
+    });
+    async function expectClick(action) {
+      const before = await page.evaluate(() => window.clickSounds);
+      await action();
+      assert.equal(await page.evaluate(() => window.clickSounds), before + 1);
+    }
+    const back = () => menu.getByRole('button', {name: 'Back'}).tap();
+    const escape = () => page.keyboard.press('Escape');
+    const hiddenMelee = menu.getByRole('button', {name: /Hidden Melee/});
+    for (const dismiss of [back, escape]) {
+      await hiddenMelee.tap();
+      await menu.getByRole('dialog', {name: 'Room Password'}).waitFor();
+      await expectClick(dismiss);
+      await hiddenMelee.waitFor();
+    }
     await menu.getByRole('button', { name: 'Hidden Melee', exact: false }).tap();
     const passwordDialog = menu.getByRole('dialog', { name: 'Room Password' });
     const passwordInput = passwordDialog.getByRole('textbox');
@@ -394,10 +416,10 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await lockSwitch.and(page.locator('[aria-pressed="true"]')).waitFor();
     await page.touchscreen.tap(206, 120);
     await lock.and(page.locator('[aria-pressed="true"]')).waitFor();
-    await users.tap();
+    await expectClick(back);
     await menu.getByRole('button', { name: 'Oracle', exact: true }).tap();
     await menu.getByRole('textbox', { name: 'Oracle to All' }).waitFor();
-    await menu.getByRole('button', { name: 'Close' }).tap();
+    await expectClick(() => menu.getByRole('button', { name: 'Close' }).tap());
     await users.tap();
     await lock.tap();
     await lockSwitch.tap();
@@ -514,7 +536,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
         return panel.scrollTop > 0 && panel.closest('.mobile-main-menu-body').scrollTop === 0;
       }), true);
     }
-    await page.keyboard.press('Escape');
+    await expectClick(escape);
     await rankingPanel.waitFor({state: 'hidden'});
     await menu.getByRole('button', { name: 'Fight' }).waitFor();
     await menu.getByRole('button', { name: 'Fight' }).tap();
@@ -689,7 +711,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await page.touchscreen.tap(10, 170);
     await menu.locator('.mobile-training-picker').waitFor({state: 'hidden'});
     await trainees.tap();
-    await page.keyboard.press('Escape');
+    await expectClick(escape);
     await menu.locator('.mobile-training-picker').waitFor({state: 'hidden'});
     await trainees.tap();
     await menu.getByRole('dialog', { name: 'Trainees' }).getByRole('button', { name: '3' }).tap();
