@@ -443,7 +443,14 @@ labels stay at their natural size. Safe
 and Poor also reserve 8 units on each side for the border, leaving 244
 units for text.
 
-Redraw opens from a horizontal line 150 units below the top of the board.
+The effects area starts 55 units below the top of the board. Hit, Miss and
+Dark Cloud slide into place over a quarter of a second and stay visible
+for another three quarters. Confusion bounces twice in one second, ending
+10 units higher than it started. Ascension ends when the panel leaves
+the field after 2.5 seconds.
+
+Redraw opens from a horizontal line 150 units below the top of the effects
+area, or 205 units below the top of the board.
 The panel stays in place as the reveal accelerates toward both edges over
 one second. It stays fully visible for another second. The 280 × 200 panel
 has a 10-unit orange border. The bold label starts at 80 units and shrinks

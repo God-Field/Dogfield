@@ -15,9 +15,15 @@ import { createCombatCounterDetails } from '../battle/item-details';
 import { calculateItemSlotOffset, calculateItemSlotPosition } from '../battle/board';
 import { ItemDefinition } from '../domain/models';
 const parsePixelValue = (value: string): number => value.length === 0 ? 0 : parseInteger(replaceAll(value, 'px', ''));
+// The mobile effects layer starts below the player names. Web positions panels from the board top.
+const fieldTop = 55;
+
 export class BattleEffects extends AnimatedElement<HTMLDivElement> {
   constructor(element: HTMLDivElement, private readonly nativeLayout = false) {
     super(element);
+  }
+  private outline(label: TextElement, color: string, fontSize: number): void {
+    label.setTextShadow(color, this.nativeLayout ? `${2 / fontSize}em` : '1px');
   }
   async createHitEffect(): Promise<null> {
     playSound(sounds.hit);
@@ -35,19 +41,20 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     return null;
   }
   async createCombatOutcomeEffect(effectName: string): Promise<null> {
-    let effectContainer = createAnimatedContainer(100, 370, 55, 280);
+    const border = this.nativeLayout ? 3 : 2;
+    const effectContainer = createAnimatedContainer(100, effectLayout.textRight, fieldTop + (this.nativeLayout ? 5 : 0), 280);
     let outcomePanel = createAnimatedContainer(100, null, null, 280);
     outcomePanel.setBorderRadius(radius.panel);
     let fontColor: string;
     switch (effectName) {
       case "hit":
         outcomePanel.setBackgroundColor(colors.roseLight);
-        outcomePanel.addBorderOverlay(2, colors.redDark);
+        outcomePanel.addBorderOverlay(border, colors.redDark);
         fontColor = colors.redDark;
         break;
       case "miss":
         outcomePanel.setBackgroundColor(colors.yellowWhisper);
-        outcomePanel.addBorderOverlay(2, colors.text);
+        outcomePanel.addBorderOverlay(border, colors.text);
         fontColor = colors.text;
         break;
       case "darkcloud":
@@ -57,9 +64,10 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
       default:
         throw new Error("Field 'fontColor' has not been initialized.");
     }
-    let label = createTextElement(state.translations.getEffectsText(effectName), 100, 10, null, 260);
+    const inset = 10 + (this.nativeLayout && effectName !== 'darkcloud' ? border : 0);
+    const label = createTextElement(state.translations.getEffectsText(effectName), 100, inset, null, outcomePanel.getWidth() - 2 * inset);
     label.applyTextStyle(70, fontColor, true);
-    label.fitFontSize();
+    label.fitFontSize(this.nativeLayout);
     let outcomeElement = outcomePanel.domElement;
     outcomeElement.append(label.domElement);
     let effectElement = effectContainer.domElement;
@@ -68,7 +76,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     let verticalOffset = effectName === "miss" ? 50 : -50;
     outcomeElement.style.top = "" + verticalOffset + "px";
     await outcomePanel.animateToPosition({top: 0}, duration.fast, EasingEaseOut);
-    await this.animateAsync(duration.normal);
+    await this.animateAsync(this.nativeLayout ? duration.slow : duration.normal);
     effectContainer.dispose(0);
     return null;
   }
@@ -182,7 +190,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
       label.applyTextStyle(fontSize, colors.redDark, true);
       label.fitFontSize(this.nativeLayout && 'contain');
       // Mobile fits the whole label, including its two-unit outline.
-      label.setTextShadow(colors.neutral, this.nativeLayout ? `${2 / fontSize}em` : '1px');
+      this.outline(label, colors.neutral, fontSize);
       damageElement.append(label.domElement);
     };
     const amount = String(damageAmount);
@@ -246,8 +254,8 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
           throw new Error("Field 'text' has not been initialized.");
       }
       const label = createTextElement(text, 150, 10, null, popup.getWidth() - 20);
-      label.applyTextStyle(80, color, true);
-      label.fitFontSize();
+      label.applyTextStyle(this.nativeLayout ? 90 : 80, color, true);
+      label.fitFontSize(this.nativeLayout);
       popup.domElement.append(label.domElement);
     }
     this.domElement.append(popup.domElement);
@@ -583,37 +591,36 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
   }
   async createConfusionEffect(): Promise<null> {
     playSound(sounds.confusion);
-    let outerRing = createAnimatedContainer(150, null, null, 280);
-    let outerElement = outerRing.domElement;
-    outerElement.style.left = "30px";
-    outerElement.style.top = "130px";
+    const outerRing = createAnimatedContainer(150, effectLayout.textLeft, 130, 280);
     outerRing.setBorderRadius(radius.panel);
     outerRing.setBackgroundColor(colors.orange);
-    outerRing.addInsetBorderOverlay(10, colors.peach, 10);
-    let middleRing = createAnimatedContainer(110, null, null, 240);
-    let middleElement = middleRing.domElement;
-    middleElement.style.left = "20px";
-    middleElement.style.top = "20px";
-    middleRing.setBorderRadius(radius.large);
-    middleRing.addInsetBorderOverlay(10, colors.peach, 10);
-    outerElement.append(middleElement);
-    let innerRing = createAnimatedContainer(70, null, null, 200);
-    let innerElement = innerRing.domElement;
-    innerElement.style.left = "40px";
-    innerElement.style.top = "40px";
-    innerRing.setBorderRadius(radius.badge);
-    innerRing.addInsetBorderOverlay(10, colors.peach, 10);
-    outerElement.append(innerElement);
-    let label = createTextElement(state.translations.getEffectsText("confusion"), 150, 10, null, 260);
+    const outerElement = outerRing.domElement;
+    for (const [index, inset] of [10, 30, 50].entries()) {
+      const ring = createAnimatedContainer(150 - 2 * inset, inset, inset, 280 - 2 * inset);
+      ring.setBorderRadius((this.nativeLayout ? 20 : 15) - index * 5);
+      ring.setBorder(10, colors.peach);
+      outerElement.append(ring.domElement);
+    }
+    const label = createTextElement(state.translations.getEffectsText("confusion"), 150, 10, null, 260);
     label.applyTextStyle(80, colors.text, true);
-    label.fitFontSize();
-    label.setTextShadow(colors.peach);
+    label.fitFontSize(this.nativeLayout);
+    this.outline(label, colors.peach, 80);
     outerElement.append(label.domElement);
     this.domElement.append(outerElement);
-    await outerRing.animateToPosition({top: 60}, duration.fast, EasingEaseOut);
-    await outerRing.animateToPosition({top: 130}, duration.fast, EasingEaseIn);
-    await outerRing.animateToPosition({top: 200}, duration.fast, EasingEaseOut);
-    await outerRing.animateToPosition({top: 130}, duration.fast, EasingEaseIn);
+    if (this.nativeLayout) {
+      await outerRing.animateWithDefaults([
+        {top: '130px', easing: EasingEaseOut.key},
+        {top: '60px', easing: EasingEaseIn.key},
+        {top: '130px', easing: EasingEaseOut.key},
+        {top: '200px', easing: EasingEaseIn.key},
+        {top: '120px'},
+      ], duration.long);
+    } else {
+      await outerRing.animateToPosition({top: 60}, duration.fast, EasingEaseOut);
+      await outerRing.animateToPosition({top: 130}, duration.fast, EasingEaseIn);
+      await outerRing.animateToPosition({top: 200}, duration.fast, EasingEaseOut);
+      await outerRing.animateToPosition({top: 130}, duration.fast, EasingEaseIn);
+    }
     outerRing.dispose(0);
     return null;
   }
@@ -622,7 +629,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     const mobile = this.nativeLayout;
     const left = sidePosition(effectSide, effectLayout.textLeft, effectLayout.textRight);
     const panelHeight = 200;
-    const centerY = mobile ? 150 : 205;
+    const centerY = fieldTop + 150;
     const effectPanel = createAnimatedContainer(panelHeight, left, centerY - panelHeight / 2, 280);
     effectPanel.setBorderRadius(radius.panel);
     effectPanel.setBackgroundColor(colors.peach);
@@ -634,7 +641,7 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
       effectPanel.getWidth() - 2 * inset);
     label.applyTextStyle(fontSize, colors.cream, true);
     label.fitFontSize(mobile);
-    label.setTextShadow(colors.orange, mobile ? `${2 / fontSize}em` : '1px');
+    this.outline(label, colors.orange, fontSize);
     effectPanel.domElement.append(label.domElement);
     this.domElement.append(effectPanel.domElement);
     if (mobile) {
@@ -663,15 +670,15 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     deathPanel.setBackgroundColor(colors.redBright);
     let deathLabel = createTextElement(state.translations.getEffectsText("die"), 200, 10, null, 280);
     deathLabel.applyTextStyle(100, colors.roseWhisper, true);
-    deathLabel.fitFontSize();
-    deathLabel.setTextShadow(colors.text);
+    deathLabel.fitFontSize(this.nativeLayout);
+    this.outline(deathLabel, colors.text, 100);
     let deathElement = deathPanel.domElement;
     deathElement.append(deathLabel.domElement);
     deathElement.style.top = "100px";
     effectElement.append(deathElement);
     this.domElement.append(effectElement);
     await deathPanel.animateToPosition({top: -200}, duration.death, EasingEaseIn);
-    await this.animateAsync(duration.normal);
+    if (!this.nativeLayout) await this.animateAsync(duration.normal);
     effectContainer.dispose(0);
     return null;
   }

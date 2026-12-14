@@ -1417,10 +1417,36 @@ test('local client signs in and plays through HTTP snapshots', async () => {
           return result;
         }, portrait);
         assert.equal(redraw.duration, 2000);
-        assert.deepEqual([redraw.top, redraw.left, redraw.width], [50, portrait ? 370 : 30, 240]);
+        assert.deepEqual([redraw.top, redraw.left, redraw.width], [105, portrait ? 370 : 30, 240]);
         assert.ok(redraw.size > 60 && redraw.size <= 80);
         assert.deepEqual(redraw.clips.map(Math.round), [50, 34, 0, 0]);
       }
+      const notices = await page.evaluate(async () => {
+        const {effects} = window.localServerTest.getApplication().dialog.gamePage;
+        const holds = [];
+        const hold = effects.animateAsync;
+        effects.animateAsync = async ms => holds.push(ms);
+        try {
+          const hit = effects.createCombatOutcomeEffect('hit');
+          const box = effects.domElement.lastElementChild;
+          const panel = box.firstElementChild;
+          const hitBounds = [box.offsetTop, panel.firstElementChild.style.borderTopWidth, panel.lastElementChild.offsetWidth];
+          await hit;
+          const confusion = effects.createConfusionEffect();
+          const rings = effects.domElement.lastElementChild;
+          const tops = rings.getAnimations()[0].effect.getKeyframes().map(frame => frame.top);
+          const radius = rings.firstElementChild.style.borderTopLeftRadius;
+          await confusion;
+          await effects.createDeathEffect({index: 0});
+          return {hitBounds, holds, tops, radius};
+        } finally {
+          effects.animateAsync = hold;
+        }
+      });
+      assert.deepEqual(notices.hitBounds, mobile ? [60, '3px', 254] : [55, '2px', 260]);
+      assert.deepEqual(notices.holds, mobile ? [750] : [500, 500]);
+      assert.equal(notices.radius, mobile ? '20px' : '15px');
+      if (mobile) assert.deepEqual(notices.tops, ['130px', '60px', '130px', '200px', '120px']);
       const damageLabels = await page.evaluate(async dark => {
         const {effects} = window.localServerTest.getApplication().dialog.gamePage;
         const animation = effects.createDamagePopup(42, dark, {index: 0});
