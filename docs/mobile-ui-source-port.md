@@ -68,8 +68,10 @@ Intl.Segmenter. The name's submission width rule is separate.
 - Native text fields keep one outline weight while focused, notch it behind
   the floating label, and use Material 3's 0.5-unit tracking. The password
   sheet anchors its action 50 units above the bottom.
-- The Royal Duel game count uses 48-unit text, and the portrait Ranking icon
-  is 50 pixels.
+- The Royal Duel game count uses 48-unit text. In portrait, Ranking fills
+  the footer width and is 56 pixels tall, with a centered icon and label.
+  The icon is 50 pixels. The landscape button stays centered at 230 × 40
+  pixels.
 - Ranking rows are 30 logical pixels tall, 3 apart, with 70-pixel rank and
   80-pixel score columns, 25-pixel rank and score text, and a 30-point name
   fitted to 26 pixels.
@@ -435,8 +437,11 @@ coordinate system, centered on the 660-unit portrait board.
 
 Successful prayer calls the shared combat message. The native callback waits
 1,250 ms before removal. The tween uses the first 20% for ease-out motion.
-Safe and Poor have 8-unit borders. The fitted message uses 10-unit horizontal
-padding and a 280 × 150 box.
+The 280 × 150 combat message centers an 80-unit bold label inside 10 units
+of horizontal padding. The centered child gets loose constraints, so short
+labels stay at their natural size. Safe
+and Poor also reserve 8 units on each side for the border, leaving 244
+units for text.
 
 ## Battle hand and opening
 

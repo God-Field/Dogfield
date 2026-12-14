@@ -591,7 +591,9 @@ test('mobile client exercises native portrait and landscape flows', async () => 
       {rating: 0},
       ...Array.from({length: 40}, (_, i) => ({userName: 'Prophet ' + i, rating: -i - 1})),
     ]});
-    await menu.getByRole('button', { name: 'Ranking' }).tap();
+    const rankingButton = menu.getByRole('button', {name: 'Ranking'});
+    assert.deepEqual(await rankingButton.boundingBox(), await settingsBar.boundingBox());
+    await rankingButton.tap({position: {x: 2, y: 28}});
     const rankingPanel = menu.locator('.mobile-duel-ranking');
     const ranked = rankingPanel.locator('div').nth(1);
     await ranked.getByText('1556', {exact: true}).waitFor();
@@ -608,6 +610,9 @@ test('mobile client exercises native portrait and landscape flows', async () => 
         const panel = document.querySelector('.mobile-duel-ranking');
         return panel.clientHeight === document.querySelector('.mobile-main-menu-body').clientHeight;
       });
+      const rankingBounds = await rankingButton.boundingBox();
+      assert.equal(rankingBounds.width, width > height ? 230 : width);
+      assert.equal(rankingBounds.x, (width - rankingBounds.width) / 2);
       assert.equal(await ranked.locator('span').nth(1).evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1), true);
       assert.equal(await rankingPanel.evaluate(panel => {
         panel.scrollTop = panel.scrollHeight;
@@ -1351,6 +1356,15 @@ test('local client signs in and plays through HTTP snapshots', async () => {
           && bounds.top >= -1 && bounds.bottom <= height + 1
           && (!portrait || Math.abs(bounds.width - width) < 1);
       }, {mobile, portrait, width, height});
+      const safe = await page.evaluate(async () => {
+        const {effects} = window.localServerTest.getApplication().dialog.gamePage;
+        const animation = effects.createCombatTextEffect('safe', {index: 0});
+        const label = effects.domElement.lastElementChild.lastElementChild;
+        const bounds = [label.textContent, label.style.fontSize, label.style.left, label.style.width];
+        await animation;
+        return bounds;
+      });
+      assert.deepEqual(safe, ['Safe', '80px', mobile ? '18px' : '10px', mobile ? '244px' : '260px']);
       const damageLabels = await page.evaluate(async dark => {
         const {effects} = window.localServerTest.getApplication().dialog.gamePage;
         const animation = effects.createDamagePopup(42, dark, {index: 0});

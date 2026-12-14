@@ -130,9 +130,13 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
         effectPanel.setBackgroundColor(responseTextColor(effectName));
         fontColor = responseBackgroundColor(effectName);
     }
-    let label = createTextElement(state.translations.getEffectsText(effectName), 150, 10, null, 260);
+    // The centered label can shrink to fit, but never grows past its natural size.
+    // On mobile the decoration border also consumes space inside the panel.
+    const inset = 10 + (this.nativeLayout && (effectName === 'safe' || effectName === 'poor') ? borderWidth : 0);
+    const label = createTextElement(state.translations.getEffectsText(effectName), 150, inset, null,
+      effectPanel.getWidth() - 2 * inset);
     label.applyTextStyle(80, fontColor!, true);
-    label.fitFontSize(this.nativeLayout && 'contain');
+    label.fitFontSize(this.nativeLayout);
     effectElement.append(label.domElement);
     this.domElement.append(effectElement);
     let isPoor = effectName === "poor";
