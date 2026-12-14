@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from '../http/server.ts';
@@ -258,6 +258,10 @@ test('cross-origin requests from the official client pass CORS preflight', async
 test('the static asset route serves files and HEAD requests without exposing server files', async () => {
   const assets = await mkdtemp(join(tmpdir(), 'godfield-assets-'));
   await writeFile(join(assets, 'fixture.json'), '{}');
+  await mkdir(join(assets, 'images'), { recursive: true });
+  await mkdir(join(assets, 'audio'), { recursive: true });
+  await writeFile(join(assets, 'images', 'fixture.webp'), 'image');
+  await writeFile(join(assets, 'audio', 'fixture.mp3'), 'audio');
   const { server } = await createServer({
     botInterval: 0,
     assets,
@@ -267,6 +271,12 @@ test('the static asset route serves files and HEAD requests without exposing ser
     assert.equal(get.statusCode, 200);
     assert.equal(get.body, '{}');
     assert.match(get.headers['content-type'], /application\/json/);
+    assert.equal(get.headers['cache-control'], 'max-age=3600');
+    for (const url of ['/images/fixture.webp', '/audio/fixture.mp3']) {
+      const media = await server.inject(url);
+      assert.equal(media.statusCode, 200, url);
+      assert.equal(media.headers['cache-control'], 'max-age=2592000', url);
+    }
     const head = await server.inject({
       method: 'HEAD',
       url: '/fixture.json',
@@ -291,6 +301,7 @@ test('the static asset route serves files and HEAD requests without exposing ser
       missing.headers.location,
       'https://godfield.net/images/missing.webp',
     );
+    assert.notEqual(missing.headers['cache-control'], 'max-age=2592000');
     assert.equal((await server.inject('/missing')).statusCode, 404);
   } finally {
     await server.close();

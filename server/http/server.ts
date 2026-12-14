@@ -28,6 +28,11 @@ const defaultAllowedOrigins = [
   'https://godfield.net',
   'https://www.godfield.net',
 ];
+// godfield.net serves media under these paths with a longer cache lifetime
+// than the rest of the site.
+const mediaAssetPath = /^\/(?:images|audio)\//;
+const mediaCacheControl = 'max-age=2592000';
+const otherCacheControl = 'max-age=3600';
 const corsAllowHeaders = 'authorization, content-type';
 const corsAllowMethods = 'GET, POST, DELETE, OPTIONS';
 const extensionOriginProtocols = new Set([
@@ -42,6 +47,17 @@ function isExtensionOrigin(origin: string) {
   } catch {
     return false;
   }
+}
+
+function addOfficialAssetHeaders(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const path = new URL(request.url, 'http://localhost').pathname;
+  reply.header(
+    'Cache-Control',
+    mediaAssetPath.test(path) ? mediaCacheControl : otherCacheControl,
+  );
 }
 
 function addCrossOriginHeaders(
@@ -162,6 +178,19 @@ export async function createServer({
   });
   await server.register(fastifySSE, {
     heartbeatInterval: 15000,
+  });
+  server.addHook('onSend', async (request, reply, payload) => {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    if (
+      reply.statusCode >= 200 &&
+      reply.statusCode < 300 &&
+      !path.startsWith('/api/') &&
+      !path.startsWith('/flash/') &&
+      path !== '/crossdomain.xml'
+    ) {
+      addOfficialAssetHeaders(request, reply);
+    }
+    return payload;
   });
   await server.register(fastifyStatic, {
     root: resolve(assets),

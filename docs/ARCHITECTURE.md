@@ -16,6 +16,8 @@ The browser client sends actions to `POST /api/functions/<action>` with a local 
 
 The server saves accounts, rooms, chat, bans, and Duel records to `.local-server/state.json`. This JSON store and local bearer accounts replace Firestore and Firebase Auth. They do not share production accounts or data.
 
+Static files under `/images/` and `/audio/` use `Cache-Control: max-age=2592000`; other static files use `max-age=3600`, matching godfield.net. API responses remain `no-store`.
+
 | Route | Purpose |
 | --- | --- |
 | `POST /api/auth` | Create a local account |
