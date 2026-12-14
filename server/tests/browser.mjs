@@ -379,7 +379,26 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     assert.equal(await passwordInput.inputValue(), '');
     await passwordInput.fill('test room');
     await passwordDialog.getByText('9/20', { exact: true }).waitFor();
-    await passwordDialog.getByRole('button', { name: 'Chant' }).tap();
+    // Hold the first snapshot so even a one-frame desktop flash is observable.
+    async function enterRoom(mode, button, check) {
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      const watch = url => url.pathname === '/api/watch' &&
+        url.searchParams.get('path')?.startsWith(`modes/${mode}/rooms/`);
+      await page.route(watch, async route => {
+        await pending;
+        await route.continue();
+      }, {times: 1});
+      try {
+        await Promise.all([page.waitForRequest(request => watch(new URL(request.url()))), button.tap()]);
+        assert.equal(await page.locator('.web-client-canvas').isVisible(), false);
+        assert.equal(await menu.getAttribute('data-view'), mode === 'duel' ? 'matching' : mode);
+        await check?.();
+      } finally {
+        release();
+      }
+    }
+    await enterRoom('private', passwordDialog.getByRole('button', { name: 'Chant' }));
     const melee = menu.locator('.mobile-private-lobby');
     await melee.getByRole('button', { name: 'Solo' }).tap();
     await melee.getByRole('button', { name: 'Solo' }).and(page.locator('[aria-pressed="true"]')).waitFor();
@@ -551,9 +570,8 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await expectClick(escape);
     await rankingPanel.waitFor({state: 'hidden'});
     await menu.getByRole('button', { name: 'Fight' }).waitFor();
-    await menu.getByRole('button', { name: 'Fight' }).tap();
     const matching = menu.getByRole('progressbar', { name: 'Royal Duel' });
-    await matching.waitFor();
+    await enterRoom('duel', menu.getByRole('button', {name: 'Fight'}), () => matching.waitFor());
     const [cancel] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/functions/leave-room')),
       menu.getByRole('button', {name: 'Back'}).tap(),
@@ -563,8 +581,11 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await matching.waitFor();
     const [timeout] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/functions/leave-room')),
-      page.locator('.room-route').evaluate(room => {
-        room.getAnimations().find(animation => animation.effect.getTiming().duration === 10000).finish();
+      page.waitForFunction(() => {
+        const timeout = document.querySelector('.room-route')?.getAnimations()
+          .find(animation => animation.effect.getTiming().duration === 10000);
+        timeout?.finish();
+        return !!timeout;
       }),
     ]);
     assert.equal(timeout.status(), 200);
@@ -638,24 +659,12 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await menu.getByRole('button', { name: 'Fight' }).waitFor();
 
     await menu.getByRole('button', { name: 'Back' }).tap();
-    // Hold the first room snapshot so even a one-frame desktop flash is observable.
-    let releaseTraining;
-    const pendingTraining = new Promise(resolve => { releaseTraining = resolve; });
-    await page.route(url => url.pathname === '/api/watch' &&
-      url.searchParams.get('path')?.startsWith('modes/training/rooms/'), async route => {
-      await pendingTraining;
-      await route.continue();
-    }, {times: 1});
-    await menu.getByRole('button', { name: /Training/ }).tap();
     const trainees = menu.locator('.mobile-training-count');
-    try {
+    await enterRoom('training', menu.getByRole('button', {name: /Training/}), async () => {
       await menu.locator('.mobile-training-screen[inert]').waitFor();
-      assert.equal(await page.locator('.web-client-canvas').isVisible(), false);
       assert.equal(await trainees.textContent(), '2 trainees');
       assert.equal(await trainees.evaluate(button => getComputedStyle(button).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
-    } finally {
-      releaseTraining();
-    }
+    });
     await menu.getByRole('button', {name: '2 trainees'}).waitFor();
     const countBounds = await trainees.boundingBox();
     const press = await page.context().newCDPSession(page);

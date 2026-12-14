@@ -130,7 +130,7 @@ export class MobileMainMenu {
   private refreshVisibility(): void {
     const reference = this.referenceContent !== null;
     const child = this.mobile.matches ? this.referenceContent ?? (this.overlayVisible ? null : this.content) : null;
-    this.domElement.hidden = child === null;
+    this.domElement.hidden = !this.mobile.matches || (!reference && (this.overlayVisible || this.page === null));
     this.domElement.dataset.view = reference ? 'reference' : this.page ?? '';
     const settings = this.page === 'settings';
     const {room, artwork} = this.page ? routes[this.page] : {room: null, artwork: null};

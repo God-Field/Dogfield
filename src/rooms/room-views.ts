@@ -27,7 +27,6 @@ import {RoomController} from './room-controller';
 import type {HomePage} from '../app/home-page';
 import {getApplication} from '../app/runtime';
 import {desktopBattle, mobileBattleLayout, portraitBattle, useMobileLayout, usePortraitBattle} from '../ui/mobile-layout';
-import {createMobileDuelWaiting} from './duel-menu';
 import {MobilePrivateLobby} from './mobile-private';
 
 // Training choices come from local settings. Keep the same view across the
@@ -74,7 +73,6 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
     case 2:
       if (room.loadingIndicator === null) {
         createRoomLoadingIndicator(room, application);
-        application.mobileMenu.setPage('matching', createMobileDuelWaiting());
       }
       return false;
     default:
@@ -83,11 +81,11 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
 }
 
 export function renderGameView(room: RoomController, game: GameState, resumeStartedAt: number | null = null): GamePageController {
-  room.latestGame = game;
-  if (room.trainingLobby !== null || room.matchmakingPage !== null || room.loadingIndicator !== null) {
+  if (room.latestGame === null) {
     getApplication().mobileMenu.setPage(null);
     room.mobilePrivateLobby?.dismissFooterView();
   }
+  room.latestGame = game;
   room.trainingLobby?.panel.dispose(0);
   room.trainingLobby = null;
   room.matchmakingPage?.dispose(0);
