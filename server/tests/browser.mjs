@@ -1160,6 +1160,7 @@ test('local client signs in and plays through HTTP snapshots', async () => {
         timeout(callback, Math.min(Number(delay) || 0, 20), ...args);
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (frames, options) {
+        if (frames[0]?.clipPath?.startsWith('inset(')) return animate.call(this, frames, options);
         return animate.call(
           this,
           frames,
@@ -1365,6 +1366,29 @@ test('local client signs in and plays through HTTP snapshots', async () => {
         return bounds;
       });
       assert.deepEqual(safe, ['Safe', '80px', mobile ? '18px' : '10px', mobile ? '244px' : '260px']);
+      if (mobile) {
+        const redraw = await page.evaluate(async right => {
+          const {effects} = window.localServerTest.getApplication().dialog.gamePage;
+          const done = effects.createRedrawEffect({index: right ? 1 : 0});
+          const panel = effects.domElement.lastElementChild;
+          const label = panel.lastElementChild;
+          const [animation] = panel.getAnimations();
+          animation.pause();
+          const clips = [0, 500, 1000, 1500].map(time => {
+            animation.currentTime = time;
+            return parseFloat(getComputedStyle(panel).clipPath.slice('inset('.length));
+          });
+          const result = {clips, duration: animation.effect.getTiming().duration, top: panel.offsetTop,
+            left: panel.offsetLeft, width: label.offsetWidth, size: parseFloat(label.style.fontSize)};
+          animation.finish();
+          await done;
+          return result;
+        }, portrait);
+        assert.equal(redraw.duration, 2000);
+        assert.deepEqual([redraw.top, redraw.left, redraw.width], [50, portrait ? 370 : 30, 240]);
+        assert.ok(redraw.size > 60 && redraw.size <= 80);
+        assert.deepEqual(redraw.clips.map(Math.round), [50, 34, 0, 0]);
+      }
       const damageLabels = await page.evaluate(async dark => {
         const {effects} = window.localServerTest.getApplication().dialog.gamePage;
         const animation = effects.createDamagePopup(42, dark, {index: 0});

@@ -443,6 +443,12 @@ labels stay at their natural size. Safe
 and Poor also reserve 8 units on each side for the border, leaving 244
 units for text.
 
+Redraw opens from a horizontal line 150 units below the top of the board.
+The panel stays in place as the reveal accelerates toward both edges over
+one second. It stays fully visible for another second. The 280 × 200 panel
+has a 10-unit orange border. The bold label starts at 80 units and shrinks
+to fit the 240 units available between the side margins.
+
 ## Battle hand and opening
 
 The native hand layout chooses a six-column portrait grid with 100 × 131.25

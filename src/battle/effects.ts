@@ -618,23 +618,36 @@ export class BattleEffects extends AnimatedElement<HTMLDivElement> {
     return null;
   }
   async createRedrawEffect(effectSide: Side): Promise<null> {
-    var leftPosition;
     playSound(sounds.redraw);
-    let effectPanel = createAnimatedContainer(200, null, 105, 280);
-    leftPosition = sidePosition(effectSide!, effectLayout.textLeft, effectLayout.textRight);
-    let effectElement = effectPanel.domElement;
-    effectElement.style.left = "" + leftPosition + "px";
+    const mobile = this.nativeLayout;
+    const left = sidePosition(effectSide, effectLayout.textLeft, effectLayout.textRight);
+    const panelHeight = 200;
+    const centerY = mobile ? 150 : 205;
+    const effectPanel = createAnimatedContainer(panelHeight, left, centerY - panelHeight / 2, 280);
     effectPanel.setBorderRadius(radius.panel);
     effectPanel.setBackgroundColor(colors.peach);
-    effectPanel.addBorderOverlay(10, colors.orange);
-    let label = createTextElement(state.translations.getEffectsText("redraw"), 200, 10, null, 260);
-    label.applyTextStyle(60, colors.cream, true);
-    label.fitFontSize();
-    label.setTextShadow(colors.orange);
-    effectElement.append(label.domElement);
-    this.domElement.append(effectElement);
-    await effectPanel.animateRectClip(EasingEaseIn, duration.long);
-    await this.animateAsync(duration.long);
+    const border = 10;
+    effectPanel.addBorderOverlay(border, colors.orange);
+    const inset = mobile ? border + 10 : 10;
+    const fontSize = mobile ? 80 : 60;
+    const label = createTextElement(state.translations.getEffectsText('redraw'), panelHeight, inset, null,
+      effectPanel.getWidth() - 2 * inset);
+    label.applyTextStyle(fontSize, colors.cream, true);
+    label.fitFontSize(mobile);
+    label.setTextShadow(colors.orange, mobile ? `${2 / fontSize}em` : '1px');
+    effectPanel.domElement.append(label.domElement);
+    this.domElement.append(effectPanel.domElement);
+    if (mobile) {
+      // Reveal the stationary panel from its center, then hold it fully open.
+      await effectPanel.animateWithDefaults([
+        {clipPath: 'inset(50% 0)', easing: EasingEaseIn.key},
+        {clipPath: 'inset(0% 0)', offset: 0.5},
+        {clipPath: 'inset(0% 0)'},
+      ], duration.message);
+    } else {
+      await effectPanel.animateRectClip(EasingEaseIn, duration.long);
+      await this.animateAsync(duration.long);
+    }
     effectPanel.dispose(0);
     return null;
   }
