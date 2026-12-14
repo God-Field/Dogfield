@@ -392,12 +392,12 @@ test('mobile client exercises native portrait and landscape flows', async () => 
       }, {times: 1});
       try {
         await Promise.all([page.waitForRequest(request => watch(new URL(request.url()))), button.tap()]);
-        assert.equal(await page.locator('.web-client-canvas').isVisible(), false);
-        assert.equal(await menu.getAttribute('data-view'), mode === 'duel' ? 'matching' : mode);
-        await check?.();
+        assert.equal(await page.locator('.web-client-canvas').isVisible(), true);
+        assert.notEqual(await menu.getAttribute('data-view'), mode === 'duel' ? 'matching' : mode);
       } finally {
         release();
       }
+      await check?.();
     }
     await enterRoom('private', passwordDialog.getByRole('button', { name: 'Chant' }));
     const melee = menu.locator('.mobile-private-lobby');
@@ -750,7 +750,8 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await menu.getByRole('button', { name: 'Back' }).tap();
     const trainees = menu.locator('.mobile-training-count');
     await enterRoom('training', menu.getByRole('button', {name: /Training/}), async () => {
-      await menu.locator('.mobile-training-screen[inert]').waitFor();
+      await menu.locator('.mobile-training-screen:not([inert])').waitFor();
+      assert.equal(await menu.getAttribute('data-view'), 'training');
       assert.equal(await trainees.textContent(), '2 trainees');
       assert.equal(await trainees.evaluate(button => getComputedStyle(button).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
     });

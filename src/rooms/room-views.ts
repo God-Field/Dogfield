@@ -19,6 +19,7 @@ import {createTiebreakBadge} from '../ui/stat-widgets';
 import {createChatPanel} from '../chat/chat';
 import {LobbyUserList, RoomLockDialog, RoomLockToggle} from './lobby-controls';
 import {createMatchmakingPage} from './matchmaking-page';
+import {createMobileDuelWaiting} from './duel-menu';
 import {createTrainingLobby} from './training-lobby';
 import type {GameState, RoomState} from '../domain/models';
 import {notNull, UNSET} from '../shared/values';
@@ -73,6 +74,7 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
     case 2:
       if (room.loadingIndicator === null) {
         createRoomLoadingIndicator(room, application);
+        application.mobileMenu.setPage('matching', createMobileDuelWaiting());
       }
       return false;
     default:
@@ -81,11 +83,11 @@ export function renderLobbyView(room: RoomController, lobby: RoomState, applicat
 }
 
 export function renderGameView(room: RoomController, game: GameState, resumeStartedAt: number | null = null): GamePageController {
-  if (room.latestGame === null) {
+  room.latestGame = game;
+  if (room.trainingLobby !== null || room.matchmakingPage !== null || room.loadingIndicator !== null) {
     getApplication().mobileMenu.setPage(null);
     room.mobilePrivateLobby?.dismissFooterView();
   }
-  room.latestGame = game;
   room.trainingLobby?.panel.dispose(0);
   room.trainingLobby = null;
   room.matchmakingPage?.dispose(0);

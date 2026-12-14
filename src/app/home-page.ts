@@ -13,7 +13,7 @@ import { preloadGameArtwork } from '../ui/assets';
 import {sounds, playSound, preloadAllSounds, preloadSound} from '../services/audio';
 import { RoomController } from '../rooms/room-controller';
 import { createRoomController } from './room-page';
-import { createDuelMenu, createMobileDuelWaiting } from '../rooms/duel-menu';
+import { createDuelMenu } from '../rooms/duel-menu';
 import { createBackButton, ScrollablePage, HomeDialogLayer } from '../ui/home-controls';
 import type { ItemReferenceMenu } from '../reference/menu';
 import type { BackButton } from '../ui/home-controls';
@@ -164,14 +164,7 @@ export class HomePage extends AnimatedElement<HTMLDivElement> {
         }
       } else {
         const room = createRoomController(mode, roomId);
-        // Mount the mobile room shell before the first membership snapshot.
-        if (mode === GameModeDuel) {
-          this.setHomeDialog(room, 'matching', createMobileDuelWaiting());
-        } else if (mode === GameModeTraining) {
-          this.setHomeDialog(room, 'training', this.isRestoringRoom ? undefined : prepareTrainingLobby(room, this).mobile);
-        } else {
-          this.setHomeDialog(room, 'private');
-        }
+        this.setHomeDialog(room);
         return;
       }
     }
