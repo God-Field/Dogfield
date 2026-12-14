@@ -8,7 +8,7 @@ import { createFittedBoxContain } from '../ui/widget-layout';
 import { handleMobileButtonPress } from '../ui/mobile-press';
 import { screen } from '../ui/theme';
 import { colors } from '../ui/palette';
-import { mobileBarHeight, mobileViewportQuery } from '../ui/mobile-layout';
+import { mobileBarHeight, mobileViewportQuery, preventPullToRefreshOnIOS } from '../ui/mobile-layout';
 import { closeNetworkRequests, initializeFirebase } from '../services/firebase';
 
 export async function initializeGodfield(): Promise<null> {
@@ -33,6 +33,7 @@ export async function initializeGodfield(): Promise<null> {
   const canvas = createFittedBoxContain(application.domElement);
   canvas.className = 'web-client-canvas';
   root.domElement.append(canvas, application.battleViewport.dock, application.mobileMenu.domElement);
+  preventPullToRefreshOnIOS();
   const viewport = window.visualViewport;
   const resize = () => {
     // The soft keyboard can shrink the visible area without changing the layout orientation.

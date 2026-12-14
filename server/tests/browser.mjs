@@ -1567,3 +1567,47 @@ test('a second browser subscribes to Hidden Melee before joining, like the offic
     await server.close();
   }
 });
+
+test('mobile viewport blocks pull-to-refresh and preserves panel scrolling and zoom', async () => {
+  const {server} = await createServer({botInterval: 0});
+  await server.listen({port: 0, host: '127.0.0.1'});
+  let browser;
+  try {
+    browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium',
+      args: ['--no-sandbox'],
+    });
+    const page = await browser.newPage({viewport: {width: 412, height: 732}, isMobile: true, hasTouch: true});
+    await page.addInitScript(() => {
+      // Exercise the iOS fallback in browsers that honor the CSS rule alone.
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...args) => args[0] === '-webkit-touch-callout' || supports(...args);
+    });
+    await page.goto(`http://localhost:${server.server.address().port}/?lang=en`);
+    await page.locator('.mobile-main-menu:not([hidden])').waitFor();
+    const result = await page.evaluate(() => {
+      const panel = document.createElement('div');
+      panel.style.cssText = 'height:100px; overflow-y:auto';
+      panel.innerHTML = '<div style="height:300px"></div>';
+      document.body.append(panel);
+      function dispatch(type, touches) {
+        const event = new Event(type, {bubbles: true, cancelable: true});
+        Object.defineProperty(event, 'touches', {value: touches});
+        return panel.firstChild.dispatchEvent(event);
+      }
+      function drag(x, y, pinch = false) {
+        const fingers = pinch ? [{clientX: 100, clientY: 100}] : [];
+        dispatch('touchstart', [{clientX: 0, clientY: 0}, ...fingers]);
+        return dispatch('touchmove', [{clientX: x, clientY: y}, ...fingers]);
+      }
+      const allowed = [drag(0, 40), drag(0, -40), drag(40, 5), drag(0, 40, true)];
+      panel.scrollTop = 50;
+      allowed.push(drag(0, 40));
+      return {allowed, root: getComputedStyle(document.documentElement).overscrollBehaviorY};
+    });
+    assert.deepEqual(result, {allowed: [false, true, true, true, true], root: 'none'});
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+});

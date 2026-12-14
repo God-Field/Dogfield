@@ -7,6 +7,26 @@ export function useMobileLayout(): boolean {
   return matchMedia(mobileViewportQuery).matches;
 }
 
+// iOS Safari can refresh even with overscroll-behavior-y: none on the root.
+// Cancel only downward pulls that no scrollable panel can consume.
+export function preventPullToRefreshOnIOS(): void {
+  if (!CSS.supports('-webkit-touch-callout', 'none')) return;
+  let start: Touch | undefined;
+  document.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.touches[0] : undefined;
+  }, {passive: true});
+  document.addEventListener('touchmove', event => {
+    if (!start || !event.cancelable || event.touches.length !== 1 || window.visualViewport?.scale !== 1) return;
+    const touch = event.touches[0];
+    if (touch.clientY - start.clientY <= Math.abs(touch.clientX - start.clientX)) return;
+    for (const element of event.composedPath()) {
+      if (element instanceof HTMLElement && element.scrollTop > 0 &&
+          ['auto', 'scroll'].includes(getComputedStyle(element).overflowY)) return;
+    }
+    event.preventDefault();
+  }, {passive: false});
+}
+
 export function usePortraitBattle(): boolean {
   return useMobileLayout() && matchMedia('(orientation: portrait)').matches;
 }
