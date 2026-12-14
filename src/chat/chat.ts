@@ -172,12 +172,15 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
       this.teamMessagesUnsubscribe = null;
       if (this.isTeamAudience) {
         // Never carry an unsent team message into the public channel after a battle.
-        this.input.domElement.value = this.mobileInput.value = '';
+        this.clearDraft();
         this.setChatAudience(false);
       }
     } else {
       this.teamMessagesUnsubscribe ??= this.subscribeToPrivateRoomMessages(team);
     }
+  }
+  clearDraft(): void {
+    this.input.domElement.value = this.mobileInput.value = '';
   }
   sendMessage(): boolean {
     const {dialog, userId} = getApplication();
@@ -186,7 +189,7 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
     const text = trimText(this.input.domElement.value);
     const team = this.isTeamAudience ? this.chatTeam : null;
     if (!text || (this.isTeamAudience && !team)) return false;
-    this.input.domElement.value = this.mobileInput.value = '';
+    this.clearDraft();
     void dialog.sendRoomActionWithPayload(roomAction.postMessage,
       new Map<string, unknown>([['text', text], ['team', team?.key ?? null]]));
     return true;

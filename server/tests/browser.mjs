@@ -491,6 +491,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await apocalypse.tap();
     await oracle.tap();
     assert.equal(await picker.isVisible(), false);
+    await menu.getByRole('textbox', {name: 'Oracle to All'}).fill('Discard lobby draft');
     await menu.getByRole('button', {name: 'Close'}).tap();
     await users.tap();
     const lock = menu.locator('.mobile-private-user-actions').getByRole('button', { name: 'Block new users' });
@@ -502,7 +503,7 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await lock.and(page.locator('[aria-pressed="true"]')).waitFor();
     await expectClick(back);
     await menu.getByRole('button', { name: 'Oracle', exact: true }).tap();
-    await menu.getByRole('textbox', { name: 'Oracle to All' }).waitFor();
+    assert.equal(await menu.getByRole('textbox', { name: 'Oracle to All' }).inputValue(), '');
     await expectClick(() => menu.getByRole('button', { name: 'Close' }).tap());
     await users.tap();
     await lock.tap();
@@ -581,6 +582,10 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const audience = dock.getByRole('button', { name: 'Oracle to Team', exact: true });
     await audience.tap();
     const teamMessage = dock.getByRole('textbox', { name: 'Oracle to Team', exact: true });
+    await teamMessage.fill('Discard team draft');
+    await dock.getByRole('button', {name: 'Close', exact: true}).tap();
+    await dock.getByRole('button', {name: 'Oracle', exact: true}).tap();
+    assert.equal(await teamMessage.inputValue(), '');
     await teamMessage.fill('Team-only message');
     await checkKeyboardLayout([dock, page.locator('.mobile-room-navigation'), page.locator('.mobile-battle-canvas'), floatingMessages], teamMessage);
     // The initial history window can temporarily reject a send. Only an

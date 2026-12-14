@@ -158,7 +158,10 @@ export class MobilePrivateLobby {
     this.dismissFooterView();
     this.view = 'chat';
     const form = document.createElement('form');
-    const close = mobileSoundButton('mobile-private-chat-icon', () => this.dismissFooterView());
+    const close = mobileSoundButton('mobile-private-chat-icon', () => {
+      chat.clearDraft();
+      this.dismissFooterView();
+    });
     close.innerHTML = CLOSE_ICON;
     close.setAttribute('aria-label', 'Close');
     const send = document.createElement('button');
