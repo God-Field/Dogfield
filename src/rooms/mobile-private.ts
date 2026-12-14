@@ -39,6 +39,7 @@ export class MobilePrivateLobby {
     layout.append(solo, this.entries, teams);
     this.shuffle = mobileButton('mobile-room-start mobile-private-shuffle', shuffleLobbyTeams(application));
     this.apocalypse = mobileSoundButton('mobile-training-apocalypse', () => {
+      this.dismissFooterView();
       openMobileTiebreakPicker(application.mobileMenu, value => {
         if (value !== this.lobby?.tiebreakGF) void room.setTiebreak(value);
       });
@@ -152,6 +153,7 @@ export class MobilePrivateLobby {
   private openChat(): void {
     const chat = this.room.chatPanel;
     if (!chat) return;
+    this.application.mobileMenu.closeDialog();
     this.dismissFooterView();
     this.view = 'chat';
     const form = document.createElement('form');
@@ -168,8 +170,8 @@ export class MobilePrivateLobby {
     chat.mountMobileInput(field);
     form.addEventListener('submit', event => {
       event.preventDefault();
-      void chat.sendMessage();
-      chat.mobileInput.focus();
+      if (chat.sendMessage()) this.dismissFooterView();
+      else chat.mobileInput.focus();
     });
     this.toolbar.hidden = true;
     this.footer.append(form);
@@ -177,6 +179,7 @@ export class MobilePrivateLobby {
   }
 
   private toggleOverlay(view: 'log' | 'users'): void {
+    this.application.mobileMenu.closeDialog();
     const alreadyOpen = this.view === view;
     this.dismissFooterView();
     if (alreadyOpen) return;

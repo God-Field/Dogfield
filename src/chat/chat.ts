@@ -179,16 +179,17 @@ export class ChatPanel extends AnimatedElement<HTMLDivElement> {
       this.teamMessagesUnsubscribe ??= this.subscribeToPrivateRoomMessages(team);
     }
   }
-  async sendMessage(): Promise<null> {
+  sendMessage(): boolean {
     const {dialog, userId} = getApplication();
     if (!(dialog instanceof RoomController)) throw new Error('Chat requires an active room');
-    if (this.isWithinChatHistoryWindow(this.isTeamAudience) || this.countMessagesFromUser(userId) >= MAX_CHAT_MESSAGES_PER_USER) return null;
+    if (this.isWithinChatHistoryWindow(this.isTeamAudience) || this.countMessagesFromUser(userId) >= MAX_CHAT_MESSAGES_PER_USER) return false;
     const text = trimText(this.input.domElement.value);
     const team = this.isTeamAudience ? this.chatTeam : null;
-    if (!text || (this.isTeamAudience && !team)) return null;
+    if (!text || (this.isTeamAudience && !team)) return false;
     this.input.domElement.value = this.mobileInput.value = '';
-    return dialog.sendRoomActionWithPayload(roomAction.postMessage,
+    void dialog.sendRoomActionWithPayload(roomAction.postMessage,
       new Map<string, unknown>([['text', text], ['team', team?.key ?? null]]));
+    return true;
   }
   isWithinChatHistoryWindow(teamOnly: boolean): boolean {
     return new Timestamp(Date.now(), 0, false).isBefore((teamOnly ? this.teamMessagesStartedAt : this.allMessagesStartedAt).addMicroseconds(timestampWindow.chatHistory));

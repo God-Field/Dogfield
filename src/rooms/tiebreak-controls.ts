@@ -147,5 +147,5 @@ export function openMobileTiebreakPicker(shell: MobileMainMenu, onSelect: (gf: n
     options.append(option);
   }
   panel.append(options);
-  shell.showDialog(panel);
+  shell.showDialog(panel, {keepUnderBible: true});
 }

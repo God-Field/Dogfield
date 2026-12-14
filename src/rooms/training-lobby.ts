@@ -84,7 +84,7 @@ export function createTrainingLobby(room: RoomController, application: HomePage)
       }, label));
     }
     picker.append(list);
-    shell.showDialog(picker);
+    shell.showDialog(picker, {keepUnderBible: true});
   }, mobileCount);
 
   const tiebreak = createDrawTiebreakPanel();

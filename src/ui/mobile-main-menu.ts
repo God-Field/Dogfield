@@ -34,6 +34,7 @@ export class MobileMainMenu {
   private page: MobileMenuPage | null = null;
   private dismissSubView: (() => boolean) | undefined;
   private overlayVisible = false;
+  private keepDialogUnderBible = false;
 
   constructor(actions: {back: () => void; reference: () => void; settings: () => void}) {
     const texts = state.translations;
@@ -99,26 +100,32 @@ export class MobileMainMenu {
   }
 
   setReferenceContent(content: HTMLElement | null): void {
-    this.closeDialog();
+    if (!this.keepDialogUnderBible) this.closeDialog();
     this.referenceContent = content;
+    this.updateDialogVisibility();
     this.refreshVisibility();
     this.body.scrollTop = 0;
   }
 
-  showDialog(content: HTMLElement): void {
+  private updateDialogVisibility(): void {
+    this.dialogHost.hidden = this.referenceContent !== null || !this.dialogHost.firstElementChild;
+    this.body.inert = !this.dialogHost.hidden;
+  }
+
+  showDialog(content: HTMLElement, {keepUnderBible = false} = {}): void {
+    this.keepDialogUnderBible = keepUnderBible;
     this.dialogHost.replaceChildren(content);
-    this.dialogHost.hidden = false;
+    this.updateDialogVisibility();
     this.resize();
-    this.body.inert = true;
     fitLabels(this.dialogHost);
     this.dialogHost.querySelector('button')?.focus();
   }
 
   closeDialog(): boolean {
-    if (this.dialogHost.hidden) return false;
-    this.dialogHost.hidden = true;
+    if (!this.dialogHost.firstElementChild) return false;
+    this.keepDialogUnderBible = false;
     this.dialogHost.replaceChildren();
-    this.body.inert = false;
+    this.updateDialogVisibility();
     return true;
   }
 

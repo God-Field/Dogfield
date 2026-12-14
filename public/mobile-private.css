@@ -1,3 +1,9 @@
+/* Keep floating messages above room content but below the footer and its sheets. */
+.mobile-private-screen,
+.web-client-canvas:has(> .mobile-battle-canvas) {
+  isolation: isolate;
+}
+
 .mobile-private-screen {
   position: relative;
   display: grid;

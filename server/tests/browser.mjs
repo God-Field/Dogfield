@@ -447,7 +447,50 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await menu.getByRole('button', { name: 'Back' }).tap();
     await page.setViewportSize({ width: 412, height: 732 });
 
-    const users = menu.getByRole('button', { name: '1 prophets' });
+    async function checkPickerUnderBible(name) {
+      const picker = menu.getByRole('dialog', {name});
+      await picker.waitFor();
+      await menu.getByRole('button', {name: 'Bible'}).tap();
+      await menu.locator('.mobile-reference-index').waitFor();
+      assert.equal(await picker.isVisible(), false);
+      await back();
+      await picker.waitFor();
+    }
+    const users = menu.getByRole('button', {name: '1 prophets'});
+    const apocalypse = melee.getByRole('button', {name: /Apocalypse/});
+    const picker = menu.getByRole('dialog', {name: 'Apocalypse'});
+    const oracle = menu.getByRole('button', {name: 'Oracle', exact: true});
+    const log = menu.getByRole('button', {name: 'Oracle Log'});
+    await oracle.tap();
+    await apocalypse.tap();
+    await checkPickerUnderBible('Apocalypse');
+    await users.tap();
+    assert.equal(await picker.isVisible(), false);
+    const userSheet = menu.locator('.mobile-private-footer-overlay');
+    await userSheet.waitFor();
+    // Force an overlap independent of message animation timing. Hit testing
+    // must find the footer sheet before the normally non-interactive messages.
+    assert.equal(await userSheet.evaluate(sheet => {
+      const floating = document.querySelector('.mobile-private-floating');
+      const original = floating.style.cssText;
+      floating.style.pointerEvents = 'auto';
+      floating.style.height = '1500px';
+      const box = sheet.getBoundingClientRect();
+      const stack = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      floating.style.cssText = original;
+      return stack.includes(sheet) && stack.indexOf(floating) > stack.indexOf(sheet);
+    }), true);
+    await apocalypse.tap();
+    await picker.waitFor();
+    assert.equal(await userSheet.isVisible(), false);
+    await log.tap();
+    await menu.locator('.mobile-private-log').waitFor();
+    assert.equal(await picker.isVisible(), false);
+    await log.tap();
+    await apocalypse.tap();
+    await oracle.tap();
+    assert.equal(await picker.isVisible(), false);
+    await menu.getByRole('button', {name: 'Close'}).tap();
     await users.tap();
     const lock = menu.locator('.mobile-private-user-actions').getByRole('button', { name: 'Block new users' });
     const lockSwitch = menu.getByRole('dialog', { name: 'Block new users' }).getByRole('button', { name: 'Block new users' });
@@ -489,9 +532,12 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const lobbyMessage = menu.getByRole('textbox', { name: 'Oracle to All', exact: true });
     await checkKeyboardLayout([menu, melee, settingsBar], lobbyMessage);
     assert.deepEqual(await lobbyMessage.evaluate(input => [input.maxLength, input.enterKeyHint]), [50, 'send']);
-    await lobbyMessage.fill('Lobby message');
+    await lobbyMessage.fill('   ');
     await lobbyMessage.press('Enter');
-    await menu.getByRole('button', { name: 'Close' }).tap();
+    assert.equal(await lobbyMessage.inputValue(), '   ');
+    await lobbyMessage.fill('Lobby message');
+    await menu.getByRole('button', {name: 'Send', exact: true}).tap();
+    await lobbyMessage.waitFor({state: 'detached'});
     await menu.locator('.mobile-private-floating').getByText('Lobby message', { exact: true }).waitFor();
 
     await melee.getByRole('button', { name: 'Start Battle' }).tap();
@@ -506,20 +552,21 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     const teamMessage = dock.getByRole('textbox', { name: 'Oracle to Team', exact: true });
     await teamMessage.fill('Team-only message');
     await checkKeyboardLayout([dock, page.locator('.mobile-room-navigation'), page.locator('.mobile-battle-canvas')], teamMessage);
-    for (let attempt = 0; attempt < 5 && await teamMessage.inputValue(); attempt++) {
-      await teamMessage.press('Enter');
-      if (await teamMessage.inputValue()) await new Promise(resolve => setTimeout(resolve, 500));
+    // The initial history window can temporarily reject a send. Only an
+    // accepted message should unmount the composer.
+    async function sendByKeyboard(input) {
+      for (let attempt = 0; attempt < 6 && await input.isVisible(); attempt++) {
+        await input.press('Enter');
+        if (await input.isVisible()) await page.waitForTimeout(500);
+      }
+      assert.equal(await input.count(), 0);
     }
-    assert.equal(await teamMessage.inputValue(), '');
+    await sendByKeyboard(teamMessage);
+    await dock.getByRole('button', {name: 'Oracle', exact: true}).tap();
     await audience.tap();
     const message = dock.getByRole('textbox', { name: 'Oracle to All' });
     await message.fill('Hello from Battle');
-    for (let attempt = 0; attempt < 5 && await message.inputValue(); attempt++) {
-      await message.press('Enter');
-      if (await message.inputValue()) await new Promise(resolve => setTimeout(resolve, 500));
-    }
-    assert.equal(await message.inputValue(), '');
-    await dock.getByRole('button', { name: 'Close' }).tap();
+    await sendByKeyboard(message);
     await dock.getByRole('button', { name: 'Oracle Log' }).tap();
     await dock.getByText('Hello from Battle', { exact: false }).waitFor();
     await dock.getByText('Team-only message', { exact: false }).waitFor();
@@ -732,12 +779,14 @@ test('mobile client exercises native portrait and landscape flows', async () => 
     await page.touchscreen.tap(10, 170);
     await menu.locator('.mobile-training-picker').waitFor({state: 'hidden'});
     await trainees.tap();
+    await checkPickerUnderBible('Trainees');
     await expectClick(escape);
     await menu.locator('.mobile-training-picker').waitFor({state: 'hidden'});
     await trainees.tap();
     await menu.getByRole('dialog', { name: 'Trainees' }).getByRole('button', { name: '3' }).tap();
     await menu.getByRole('button', { name: '3 trainees' }).waitFor();
     await menu.getByRole('button', { name: /Apocalypse/ }).tap();
+    await checkPickerUnderBible('Apocalypse');
     await menu.getByRole('dialog', { name: 'Apocalypse' }).getByRole('button', { name: /G\.F\.\s*50/ }).tap();
     await menu.getByRole('button', { name: /Apocalypse.*G\.F\.\s*50/ }).waitFor();
     const startGame = rooms.startGame.bind(rooms);
