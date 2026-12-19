@@ -21,6 +21,8 @@ export interface FlashPlayer {
   disease: string;
   /** Worsening rolls since this player caught a disease, which is the next roll's chance in percent. */
   diseaseRolls: number;
+  /** 2010 only: Illusion release rolls since this player caught it; the next roll's chance is ten times this in percent. */
+  illusionRolls?: number;
   assistant?: { type: string; hp: number };
   dead: boolean;
   lost: boolean;
@@ -60,7 +62,7 @@ const harms = ['COLD', 'FEVER', 'HELL', 'HEAVEN', 'FOG', 'ILLUSION', 'GLORY', 'D
 const lowerHarms = ['FOG', 'GLORY'];
 const assistantChance = 25;
 const legacyDiseaseWorsenChance = 5;
-const legacyIllusionActionProbability = 0.2;
+const legacyIllusionReleaseStep = 0.1;
 const flashItemCapacity = 16;
 const legacyOpeningHandSize = 8;
 const modernOpeningHandSize = 10;
@@ -220,7 +222,7 @@ export class FlashBattle {
     this.creatureDone = false;
     this.current.waitingAttack = false;
     const randomAction = this.version === '2010' && this.current.harms.includes('ILLUSION')
-      && this.random.value('flash2010Illusion') < legacyIllusionActionProbability;
+      && !this.rollIllusionRelease(this.current);
     // The SWF skips startTurn for <illusion/> and waits for a forced command.
     // Only 2010 uses that effect; 2013 Illusion disguises dealt cards instead.
     if (randomAction) {
@@ -733,6 +735,9 @@ export class FlashBattle {
       if (!this.ending) {
         this.ending = true;
         this.tickDisease();
+        if (this.version === '2010') {
+          this.tickIllusion();
+        }
         for (const owner of this.players.filter((player) => !player.dead && player.assistant && this.enemies(player, this.current))) {
           if (this.random.chance('flashAssistantAction', assistantChance)) {
             const pieces = this.guardianAction(owner.assistant!.type);
@@ -1093,6 +1098,40 @@ export class FlashBattle {
       }
     } else if (harm && !player.harms.includes(harm)) {
       player.harms.push(harm);
+      if (harm === 'ILLUSION' && this.version === '2010') {
+        player.illusionRolls = 0;
+      }
+    }
+  }
+
+  /**
+   * The game's creator wrote (July 2019) that the confusion Illusion's natural
+   * release chance started at 0% and rose by 10% with every roll, that it
+   * always caused at least one confused action, and that it wore off after
+   * about 5 turns at most. The 2010 client only shows the per-turn
+   * <illusion/> flag, so the server owns the rolls. The holder is rolled at
+   * the start of each own turn (a miss means a confused action) and again at
+   * the end of a turn that followed such a roll. The first roll is 0%, so the
+   * first turn is always confused, and the 11th roll, at the start of the 6th
+   * turn, is 100%: at most 5 confused actions. A release or a new Illusion
+   * restarts the count.
+   */
+  private rollIllusionRelease(player: FlashPlayer): boolean {
+    const rolls = player.illusionRolls ?? 0;
+    const released = this.random.value('flash2010IllusionRelease') < rolls * legacyIllusionReleaseStep;
+    if (released) {
+      player.harms = player.harms.filter((harm) => harm !== 'ILLUSION');
+      player.illusionRolls = 0;
+    } else {
+      player.illusionRolls = rolls + 1;
+    }
+    return released;
+  }
+
+  private tickIllusion(): void {
+    const player = this.current;
+    if (!player.dead && player.harms.includes('ILLUSION') && (player.illusionRolls ?? 0) > 0) {
+      this.rollIllusionRelease(player);
     }
   }
 

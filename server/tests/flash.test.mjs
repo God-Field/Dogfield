@@ -1203,25 +1203,113 @@ test('2010 and 2013 lobbies are isolated and reject unknown versions', () => {
   assert.throws(() => service.receive(service.connect(() => {}), login('Bob').replace('</LOGIN>', '<version>2009</version></LOGIN>')));
 });
 
-test('2010 Illusion follows the official 20% random-action description, without disguising cards', () => {
-  const first = newFlashPlayer('Alice');
-  const second = newFlashPlayer('Bob');
-  first.harms = ['ILLUSION'];
-  first.items = [{ item: itemAt(8, '2010'), costMP: 0 }];
-  const battle = new FlashBattle([first, second], new Random(1), '2010');
-  const originalValue = battle.random.value.bind(battle.random);
-  battle.random.value = (label) => label === 'flash2010Illusion' ? 0.19 : originalValue(label);
-  battle.startInning();
-  const messages = battle.drain();
-  assert.ok(messages.some((message) => message.xml.includes('<illusion/>')));
-  assert.ok(messages.some((message) => message.xml.startsWith('<COMMAND>')));
-  const quiet = new FlashBattle([newFlashPlayer('Carol'), newFlashPlayer('Dave')], new Random(1), '2010');
-  quiet.current.harms = ['ILLUSION'];
-  quiet.random.value = () => 0.2;
-  quiet.startInning();
-  assert.equal(quiet.drain().some((message) => message.xml.includes('<illusion/>')), false);
-  quiet.deal(quiet.current);
-  assert.equal(quiet.current.items[0].illusionItem, undefined);
+test('2010 Illusion release chance starts at 0% and rises 10% per roll, capping at the 11th roll', () => {
+  for (const [value, releaseRoll] of [[0.9999, 11], [0, 2], [0.25, 4]]) {
+    const battle = new FlashBattle([newFlashPlayer('Alice'), newFlashPlayer('Bob')], new Random(1), '2010');
+    const alice = battle.player('Alice');
+    battle.random.value = (label) => {
+      assert.equal(label, 'flash2010IllusionRelease');
+      return value;
+    };
+    battle.addHarm(alice, 'ILLUSION');
+    assert.equal(alice.illusionRolls, 0);
+    const results = [];
+    while (alice.harms.includes('ILLUSION')) {
+      results.push(battle.rollIllusionRelease(alice));
+    }
+    assert.equal(results.length, releaseRoll, `value ${value}`);
+    assert.deepEqual(results, [...Array(releaseRoll - 1).fill(false), true]);
+    assert.equal(alice.illusionRolls, 0);
+    // A new Illusion restarts at 0%, so its first roll never releases.
+    battle.addHarm(alice, 'ILLUSION');
+    assert.equal(battle.rollIllusionRelease(alice), false);
+    assert.equal(alice.illusionRolls, 1);
+  }
+});
+
+test('2010 Illusion forces a confused action every turn, at least once and at most five times', () => {
+  for (const [value, confusedTurns] of [[0.9999, 5], [0, 1]]) {
+    const players = ['Alice', 'Bob'].map((name) => newFlashPlayer(name, 'SINGLE', true));
+    const battle = new FlashBattle(players, new Random(5), '2010');
+    const originalValue = battle.random.value.bind(battle.random);
+    battle.random.value = (label) => label === 'flash2010IllusionRelease' ? value : originalValue(label);
+    battle.deal = () => {};
+    battle.addHarm(battle.player('Alice'), 'ILLUSION');
+    const aliceTurns = [];
+    let inning;
+    const capture = () => {
+      for (const message of battle.drain()) {
+        if (message.xml.startsWith('<START_INNING>')) {
+          const name = field(children(parseXml(message.xml), 'attacker')[0], 'name');
+          inning = { name, illusion: message.xml.includes('<illusion/>'), command: false };
+          if (name === 'Alice') {
+            aliceTurns.push(inning);
+          }
+        } else if (message.xml.startsWith('<COMMAND')) {
+          inning.command = true;
+        } else if (message.xml.startsWith('<END_INNING')) {
+          // The 2010 client waits for a forced COMMAND after <illusion/>.
+          assert.ok(!inning || !inning.illusion || inning.command, 'Confused turn must send its command');
+        }
+      }
+    };
+    battle.start();
+    capture();
+    let restarted = false;
+    while (aliceTurns.length < (confusedTurns + 1) * 2 && !battle.over) {
+      for (const player of battle.players) {
+        player.items = [];
+        player.hp = engine.MAX_STAT;
+      }
+      const alice = battle.player('Alice');
+      if (!restarted && aliceTurns.length === confusedTurns + 1 && battle.current.name !== 'Alice') {
+        // After a release, a new Illusion confuses again from a fresh count.
+        assert.equal(alice.harms.includes('ILLUSION'), false);
+        assert.equal(alice.illusionRolls, 0);
+        battle.addHarm(alice, 'ILLUSION');
+        restarted = true;
+      }
+      assert.equal(battle.stepBot(), true, 'The game must not stall');
+      capture();
+    }
+    const expected = [...Array(confusedTurns).fill(true), false];
+    assert.deepEqual(aliceTurns.map((turn) => turn.illusion), [...expected, ...expected], `value ${value}`);
+    assert.ok(battle.players.every((player) => player.name === 'Alice' || !player.harms.includes('ILLUSION')));
+  }
+});
+
+test('2010 Illusion never stalls bot games and releases within eleven rolls', () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const players = ['Alice', 'Bob', 'Carol', 'Dave'].map((name) => newFlashPlayer(name, 'SINGLE', true));
+    const battle = new FlashBattle(players, new Random(seed), '2010');
+    for (const player of players) {
+      battle.addHarm(player, 'ILLUSION');
+    }
+    let open;
+    const capture = () => {
+      for (const message of battle.drain()) {
+        if (message.xml.startsWith('<START_INNING>')) {
+          open = message.xml.includes('<illusion/>');
+        } else if (message.xml.startsWith('<COMMAND')) {
+          open = false;
+        } else if (message.xml.startsWith('<END_INNING')) {
+          assert.ok(!open, `Seed ${seed} confused turn must send its command`);
+        }
+      }
+    };
+    battle.start();
+    capture();
+    let commands = 0;
+    while (!battle.over && commands < 2000) {
+      assert.equal(battle.stepBot(), true, `Seed ${seed} must not stall`);
+      capture();
+      for (const player of battle.players) {
+        assert.ok((player.illusionRolls ?? 0) <= 10, `Seed ${seed} ${player.name} rolls`);
+      }
+      commands++;
+    }
+    assert.equal(battle.over, true, `Seed ${seed} must finish`);
+  }
 });
 
 test('2013 Illusion starts a playable turn without the legacy forced-action signal', () => {
