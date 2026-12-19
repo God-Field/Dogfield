@@ -625,6 +625,48 @@ test('Flash forgetting removes the card-defined number of abilities and retains 
   assert.equal(battle.player('Bob').abilities.length, 2);
 });
 
+// The creator (August 2019) called learned miracles protected: they leave the
+// broom's and buyers' reach, the soap reaches them, and the late Flash soap
+// and broom took one each. In the 2013 SWF, ItemList.consume moves a used
+// hand miracle into abilityList (ABILITY_MAX 6, oldest evicted) unless the
+// command is a DISCARD or SELL, and ItemRemoveShow only fades abilities out
+// for REMOVE_ABILITIES.
+test('2013 learned miracles leave the broom and buyers alone and the soap forgets one', () => {
+  const broom = find((item) => item.type === 'SUNDRY' && item.attackKind === 'REMOVE_ITEMS');
+  const soap = find((item) => item.type === 'SUNDRY' && item.attackKind === 'REMOVE_ABILITIES');
+  const buy = find((item) => item.attackKind === 'BUY');
+  assert.equal(itemAt(broom).value, 1);
+  assert.equal(itemAt(soap).value, 1);
+  const miracles = flashItems.filter((item) => item.type === 'MAGIC').slice(0, 3);
+  for (const card of [broom, buy]) {
+    const { battle, second } = battleFixture([card]);
+    second.abilities = miracles.map((item) => ({ item, costMP: 0 }));
+    battle.submit('Alice', command([card], 'Bob'));
+    battle.submit('Bob', command([]));
+    assert.equal(battle.pending, undefined);
+    assert.deepEqual(second.abilities.map((entry) => entry.item.id), miracles.map((item) => item.id));
+    const chain = battle.drain().filter((message) => message.xml.startsWith('<COMMAND>')).at(-1).xml;
+    assert.ok(!chain.includes('<commandChain>'), chain);
+  }
+  const removed = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const { battle, second } = battleFixture([soap], [], seed);
+    second.abilities = miracles.map((item) => ({ item, costMP: 0 }));
+    battle.submit('Alice', command([soap], 'Bob'));
+    battle.submit('Bob', command([]));
+    assert.equal(second.abilities.length, 2);
+    const chain = battle.drain().filter((message) => message.xml.startsWith('<COMMAND>')).at(-1).xml;
+    const indices = [...chain.matchAll(/<abilityIndex>(\d+)<\/abilityIndex>/g)].map((match) => Number(match[1]));
+    assert.equal(indices.length, 1);
+    removed.add(indices[0]);
+  }
+  assert.deepEqual([...removed].sort(), [0, 1, 2]);
+  const magic = flashItems.find((item) => item.type === 'MAGIC' && item.attackKind === 'INCREASE_HP');
+  const { battle, first } = battleFixture([magic.id]);
+  battle.submit('Alice', parseXml(`<COMMAND target="Alice"><piece><item>1</item></piece><piece><item>${magic.id}</item></piece></COMMAND>`));
+  assert.deepEqual(first.abilities, []);
+});
+
 test('Flash counter rings use the damage and effect documented in the original card text', () => {
   const weapon = find((item) => item.type === 'WEAPON' && item.value === 5 && !item.hitRate && !item.attackExtra);
   const { battle } = battleFixture([weapon], [193]);
