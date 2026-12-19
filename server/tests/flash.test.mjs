@@ -2084,6 +2084,33 @@ test('automatic Megumi-san removal never deals into a nonexistent client card co
   }
 });
 
+test('2010 creature attacks refuse redirects that would remove the creature from the redirector', () => {
+  const [knife, smallDevil, randomSword, reflectionSword, superMirror] = [8, 356, 47, 93, 306];
+  const owner = newFlashPlayer('Alice');
+  const opponent = newFlashPlayer('Bob');
+  owner.items = [knife, smallDevil].map((id) => ({ item: itemAt(id, '2010'), costMP: 0 }));
+  opponent.items = [randomSword, reflectionSword, superMirror].map((id) => ({ item: itemAt(id, '2010'), costMP: 0 }));
+  const random = new Random(7);
+  const originalPick = random.pick.bind(random);
+  random.pick = (label, values, weight) => label === 'flashCreatureTarget'
+    ? values.find((player) => player.name === opponent.name) : originalPick(label, values, weight);
+  const battle = new FlashBattle([owner, opponent], random, '2010');
+  battle.deal = () => {};
+  battle.submit(owner.name, command([knife], opponent.name));
+  battle.submit(opponent.name, command([]));
+  assert.equal(battle.pending?.type, 'CREATURE');
+  assert.equal(battle.pending.defender, opponent.name);
+  // Result.end would call removeItem(Small Devil) on Bob's client, which holds none.
+  for (const redirect of [randomSword, reflectionSword, superMirror]) {
+    assert.throws(() => battle.submit(opponent.name, command([redirect])));
+  }
+  // A rejected submit restores cloned players, so read them back from the battle.
+  const hp = battle.player('Bob').hp;
+  battle.submit(opponent.name, command([]));
+  assert.equal(battle.player('Bob').hp, hp - itemAt(smallDevil, '2010').value);
+  assert.ok(!battle.player('Alice').items.some((entry) => entry.item.id === smallDevil));
+});
+
 test('local 2013 lottery outcomes, cooldown and retry results do not double-grant', () => {
   for (const roll of [0, 1]) {
     let now = 100999;

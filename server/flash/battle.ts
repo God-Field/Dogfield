@@ -348,7 +348,7 @@ export class FlashBattle {
     const trial: FlashPiece[] = [];
     for (const piece of selected) {
       const valid = this.pending
-        ? canAddDefense(trial, piece, this.pending, player.harms.includes('GLORY'), this.pending.removedAttribute)
+        ? this.canAddDefense(trial, piece, player)
         : canAddAttack(trial, piece, this.version);
       requireValue(valid);
       trial.push(piece);
@@ -782,6 +782,21 @@ export class FlashBattle {
     }
   }
 
+  /**
+   * Result.end removes a creature card from the chain's attacker, who is the
+   * last redirector once a reflect or flick lands. That client holds no such
+   * card, so ItemList.removeItem throws, while the owner's client keeps a card
+   * the server removed. The client still offers these defenses, so refuse them.
+   */
+  private canAddDefense(selected: readonly FlashPiece[], piece: FlashPiece, player: FlashPlayer): boolean {
+    const attack = this.pending!;
+    if (attack.type === 'CREATURE' && !attack.assistantType
+      && [piece.item, piece.illusionItem].some((item) => /^(REFLECT|FLICK)_/.test(item?.defenseExtra ?? ''))) {
+      return false;
+    }
+    return canAddDefense(selected, piece, attack, player.harms.includes('GLORY'), attack.removedAttribute);
+  }
+
   private defend(player: FlashPlayer, pieces: FlashPiece[]): void {
     const attack = this.pending!;
     const removed = attack.removedAttribute || pieces.some((piece) => piece.item.defenseExtra === 'REMOVE_ATTRIBUTE');
@@ -1177,7 +1192,7 @@ export class FlashBattle {
       const defense: FlashPiece[] = [];
       for (const piece of candidates) {
         const trial = structuredClone([...defense, piece]);
-        if (canAddDefense(defense, piece, this.pending, player.harms.includes('GLORY'), this.pending.removedAttribute) && setCosts(trial) <= player.mp) {
+        if (this.canAddDefense(defense, piece, player) && setCosts(trial) <= player.mp) {
           defense.push(piece);
         }
       }
