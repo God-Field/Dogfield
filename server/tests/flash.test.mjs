@@ -688,23 +688,73 @@ test('Flash Mystery Uranus (Huge Tub) selects a random living target instead of 
       if (label === 'flashMysteryUranus') {
         return values.find((p) => p.name === 'Bob');
       }
-      if (label === 'flashMysteryURANUSCard') {
-        return values.find((item) => item.value === 2);
-      }
       return super.pick(label, values, weight);
     }
   }
-  const { battle, first, second } = battleFixture([243], [4]);
+  const { battle } = battleFixture([243], [4]);
   battle.random = new UranusRandom(42);
   battle.submit('Alice', command([243], 'Alice'));
+  // Mystery.as: Huge Tub is a 60 Light attack on one target.
   assert.equal(battle.pending.kind, 'ATK');
-  assert.equal(battle.pending.type, 'WEAPON');
+  assert.equal(battle.pending.type, 'SUNDRY');
   assert.equal(battle.pending.attribute, 'LIGHT');
-  assert.equal(battle.pending.value, 2);
+  assert.equal(battle.pending.value, 60);
   assert.equal(battle.pending.hitRate, 0);
-  assert.equal(battle.pending.pieces[0].item.assistantType, 'URANUS');
+  assert.equal(battle.pending.assistantType, undefined);
+  assert.deepEqual(battle.pending.pieces.map((entry) => entry.item.id), [243]);
   assert.equal(battle.pending.defender, 'Bob');
   assert.equal(battle.pending.commander, 'Alice');
+  const xml = battle.drain().find((message) => message.xml.startsWith('<COMMAND')).xml;
+  assert.ok(xml.startsWith('<COMMAND><piece><item>243</item></piece>'), 'MysteryShow needs the Mystery card first');
+  assert.ok(xml.includes('<mystery>URANUS</mystery>') && !xml.includes('<assistantType>'));
+});
+
+test('Flash Mystery Pluto (Black Hole) is a 30 Dark attack on every enemy with 75% hit rate', () => {
+  class PlutoRandom extends Random {
+    pick(label, values, weight) {
+      return label === 'flashMystery' ? 'PLUTO' : super.pick(label, values, weight);
+    }
+    chance(label, percent) {
+      if (label === 'flashHit') {
+        assert.equal(percent, 75);
+        return true;
+      }
+      return super.chance(label, percent);
+    }
+  }
+  const alice = newFlashPlayer('Alice');
+  const bob = newFlashPlayer('Bob');
+  const carol = newFlashPlayer('Carol');
+  alice.items = [piece(243)];
+  const battle = new FlashBattle([alice, bob, carol], new PlutoRandom(1));
+  battle.submit('Alice', command([243], 'Alice'));
+  const attacks = [battle.pending, ...battle.queue];
+  assert.deepEqual(attacks.map((attack) => attack.defender), ['Bob', 'Carol']);
+  for (const attack of attacks) {
+    assert.deepEqual([attack.kind, attack.attribute, attack.value, attack.hitRate, attack.missed, attack.assistantType],
+      ['ATK', 'DARK', 30, 75, false, undefined]);
+    assert.deepEqual(attack.pieces.map((entry) => entry.item.id), [243]);
+  }
+  battle.submit('Bob', command([]));
+  // A damaging Dark attack leaves its target at 0 HP.
+  assert.equal(bob.hp, 0);
+});
+
+test('Flash Mystery Neptune (Warm Current) heals its caster by 60', () => {
+  class NeptuneRandom extends Random {
+    pick(label, values, weight) {
+      return label === 'flashMystery' ? 'NEPTUNE' : super.pick(label, values, weight);
+    }
+  }
+  const { battle, first } = battleFixture([243], [4]);
+  first.hp = 10;
+  battle.random = new NeptuneRandom(1);
+  battle.submit('Alice', command([243], 'Bob'));
+  const xml = battle.drain().find((message) => message.xml.startsWith('<COMMAND')).xml;
+  assert.ok(xml.startsWith('<COMMAND><piece><item>243</item></piece>'));
+  assert.ok(xml.includes('<target><name>Alice</name></target>'));
+  assert.equal(first.hp, 70);
+  assert.equal(battle.pending, undefined);
 });
 
 test('Flash Mystery Earth (Magnetic Storm) shuffles existing cards among living players without dealing gifts', () => {

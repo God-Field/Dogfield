@@ -70,6 +70,13 @@ const battleWorkLimit = 1000;
 const assistantHitPoints = 20;
 const botPurchaseItemCapacity = 10;
 const botCheapItemPriceLimit = 5;
+// Mystery.attackKind, attribute, value and hitRate: Huge Tub (Uranus),
+// Black Hole (Pluto) and Warm Current (Neptune).
+const mysteryOutcomes: Record<string, Pick<FlashAttack, 'kind' | 'attribute' | 'value' | 'hitRate'>> = {
+  URANUS: { kind: 'ATK', attribute: 'LIGHT', value: 60, hitRate: 0 },
+  PLUTO: { kind: 'ATK', attribute: 'DARK', value: 30, hitRate: 75 },
+  NEPTUNE: { kind: 'INCREASE_HP', attribute: '', value: 60, hitRate: 0 },
+};
 // Guardian actions of these kinds help their owner; the rest target an enemy.
 const guardianSelfActions = ['REMOVE_LOWER_HARMS', 'REMOVE_ALL_HARMS', 'INCREASE_MP', 'INCREASE_HP', 'INCREASE_YEN',
   'ADD_ITEM', 'SCATTER_YEN', 'SET_ASSISTANT'];
@@ -419,24 +426,6 @@ export class FlashBattle {
     return [miracle];
   }
 
-  private guardianCard(type: string, attackKind: string): FlashItem {
-    const catalog = this.version === '2010' ? assistant2010Items : assistantItems;
-    const cards = catalog.get(type)!.filter((item) => item.attackKind === attackKind);
-    return this.random.pick(`flashMystery${type}Card`, cards, (item) => item.embeddedWeight);
-  }
-
-  private useGuardianCard(attack: PendingAttack, type: string, attackKind: string): void {
-    const guardianAttack = attackOf([{ item: this.guardianCard(type, attackKind), costMP: 0 }]);
-    attack.pieces = guardianAttack.pieces;
-    attack.kind = guardianAttack.kind;
-    attack.extra = guardianAttack.extra;
-    attack.attribute = guardianAttack.attribute;
-    attack.value = guardianAttack.value;
-    attack.hitRate = guardianAttack.hitRate;
-    attack.type = guardianAttack.type;
-    attack.assistantType = type;
-  }
-
   submit(name: string, request: XmlNode): void {
     const checkpoint = structuredClone({
       players: this.players, pending: this.pending, queue: this.queue,
@@ -571,25 +560,23 @@ export class FlashBattle {
         attack.mysteryAssistants = Object.fromEntries(this.players.filter((player) => !player.dead)
           .map((player) => [player.name, this.random.pick('flashMoonAssistant', assistantTypes)]));
       }
-      if (attack.mystery === 'URANUS') {
-        this.useGuardianCard(attack, 'URANUS', 'ATK');
-        const target = this.random.pick('flashMysteryUranus', this.players.filter((player) => !player.dead));
-        attack.defender = target.name;
-      } else if (attack.mystery === 'PLUTO') {
-        this.useGuardianCard(attack, 'PLUTO', 'ATK');
-      } else if (attack.mystery === 'NEPTUNE') {
-        this.useGuardianCard(attack, 'NEPTUNE', 'INCREASE_HP');
+      const outcome = mysteryOutcomes[attack.mystery];
+      if (outcome) {
+        // Both SWFs derive these from Mystery.as while the Mystery card stays
+        // first, so MysteryShow reveals the phenomenon before its value.
+        Object.assign(attack, outcome);
+        if (attack.mystery === 'URANUS') {
+          const target = this.random.pick('flashMysteryUranus', this.players.filter((player) => !player.dead));
+          attack.defender = target.name;
+        }
       }
     }
   }
 
   private attacksForTargets(attack: PendingAttack): PendingAttack[] {
-    if (attack.assistantType === 'URANUS') {
-      return [attack];
-    }
     const attacker = this.player(attack.commander);
     const enemies = this.players.filter((player) => !player.dead && this.enemies(attacker, player));
-    if (attack.assistantType === 'PLUTO' || attack.hitRate > 0) {
+    if (attack.hitRate > 0) {
       return enemies.map((target) => {
         const targeted: PendingAttack = {
           ...structuredClone(attack),
