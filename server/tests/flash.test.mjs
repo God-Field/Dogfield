@@ -1353,6 +1353,29 @@ test('Flash resets and reshuffles attack order when a round completes', () => {
   assert.ok(battle.inning >= 4);
 });
 
+test('2010 Flash keeps its opening attack order for the whole match', () => {
+  for (const seed of [4, 5, 6, 7]) {
+    const players = ['Alice', 'Bob'].map((name) => newFlashPlayer(name, 'SINGLE', true));
+    const battle = new FlashBattle(players, new Random(seed), '2010');
+    const attackers = [];
+    battle.start();
+    while (battle.inning <= 12 && !battle.over) {
+      for (const message of battle.drain()) {
+        // Neither 2010 client defines RESET_ATTACK_ORDER.
+        assert.ok(!message.xml.startsWith('<RESET_ATTACK_ORDER'));
+        if (message.xml.startsWith('<START_INNING>')) {
+          attackers.push(field(children(parseXml(message.xml), 'attacker')[0], 'name'));
+        }
+      }
+      battle.stepBot();
+    }
+    assert.ok(attackers.length >= 12, `Seed ${seed} plays six full rounds`);
+    // One-on-one strictly alternates: nobody attacks twice in a row.
+    assert.deepEqual(attackers, attackers.map((_name, index) => attackers[index % 2]));
+    assert.notEqual(attackers[0], attackers[1]);
+  }
+});
+
 test('Flash removes a user after a strict majority filters them', () => {
   const service = new FlashService(new Random(7));
   const outputs = new Map();

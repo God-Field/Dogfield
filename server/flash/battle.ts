@@ -202,8 +202,14 @@ export class FlashBattle {
     // Close the opening deal before Turn 1 so the original clients sort their
     // hands. Only START_INNING advances the displayed turn counter.
     this.send('END_INNING');
-    this.send('RESET_ATTACK_ORDER');
+    this.resetAttackOrder();
     this.startInning();
+  }
+
+  private resetAttackOrder(): void {
+    if (this.version !== '2010') {
+      this.send('RESET_ATTACK_ORDER');
+    }
   }
 
   startInning(): void {
@@ -770,11 +776,16 @@ export class FlashBattle {
       do {
         this.turn = (this.turn + 1) % this.players.length;
         if (this.turn === 0) {
-          this.players = this.random.shuffle('flashPlayerOrder', this.players);
+          // The 2013 shuffle-turn system reorders every round, so a player can
+          // act twice in a row. The 2010 clients predate it (they have no
+          // RESET_ATTACK_ORDER), and the game then kept its opening order.
+          if (this.version !== '2010') {
+            this.players = this.random.shuffle('flashPlayerOrder', this.players);
+          }
           for (const player of this.players) {
             player.waitingAttack = !player.dead;
           }
-          this.send('RESET_ATTACK_ORDER');
+          this.resetAttackOrder();
         }
       } while (this.current.dead);
       this.startInning();

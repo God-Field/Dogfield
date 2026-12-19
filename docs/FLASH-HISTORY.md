@@ -20,6 +20,7 @@ is outside this server's rules profile.
 | Spirit recovery | A disconnected player can resume the same game within 30 minutes without another entry charge. Expiration records a loss. Recovery requires the same local account and prophet name. |
 | Spirit progression | Completing 100 games unlocks the next cave even with zero points. This achievement remains after a new 100-game block starts. |
 | Encyclopedia | Only Duel and Spirit victories award banked Magatama, divided among tied winners with rounding down. Training and Free Fight do not award it. |
+| Turn order | 2013 reshuffles the order after every living player has attacked, so a player can attack twice in a row, as a [strategy blog](https://ameblo.jp/godfield-tactics/entry-12098783735.html) describes. That blog says the game first used a fixed order. Both 2010 clients lack the reset message and the waiting-turn markers, so 2010 keeps its random opening order for the whole match. |
 
 The archive serves different capture dates for the linked subpages:
 
