@@ -19,6 +19,8 @@ export interface FlashPlayer {
   abilities: FlashPiece[];
   harms: string[];
   disease: string;
+  /** Worsening rolls since this player caught a disease, which is the next roll's chance in percent. */
+  diseaseRolls: number;
   assistant?: { type: string; hp: number };
   dead: boolean;
   lost: boolean;
@@ -57,7 +59,6 @@ const diseases = ['COLD', 'FEVER', 'HELL', 'HEAVEN'];
 const harms = ['COLD', 'FEVER', 'HELL', 'HEAVEN', 'FOG', 'ILLUSION', 'GLORY', 'DARK_CLOUD'];
 const lowerHarms = ['FOG', 'GLORY'];
 const assistantChance = 25;
-const diseaseWorsenChance = 5;
 const legacyIllusionActionProbability = 0.2;
 const flashItemCapacity = 16;
 const legacyOpeningHandSize = 8;
@@ -88,7 +89,7 @@ const moonWeaponBonuses = ['DOUBLE_ATK', 'WIDE_ATK'];
 export function newFlashPlayer(name: string, team = 'SINGLE', bot = false): FlashPlayer {
   return {
     name, team, bot, ready: false, waitingAttack: false, hp: engine.STARTING_HP, mp: engine.STARTING_MP,
-    yen: engine.STARTING_CP, items: [], abilities: [], harms: [], disease: '', dead: false,
+    yen: engine.STARTING_CP, items: [], abilities: [], harms: [], disease: '', diseaseRolls: 0, dead: false,
     lost: false, finished: false, deals: 0,
   };
 }
@@ -1031,6 +1032,7 @@ export class FlashBattle {
     for (const player of this.players.filter((candidate) => !candidate.dead)) {
       switch (attack.mystery) {
         case 'MARS':
+          this.catchDisease(player);
           player.disease = 'FEVER';
           break;
         case 'MERCURY':
@@ -1079,6 +1081,7 @@ export class FlashBattle {
 
   private addHarm(player: FlashPlayer, harm: string): void {
     if (diseases.includes(harm)) {
+      this.catchDisease(player);
       if (!player.disease || diseases.indexOf(player.disease) < diseases.indexOf(harm)) {
         player.disease = harm;
       } else if (player.disease === 'HEAVEN') {
@@ -1092,13 +1095,32 @@ export class FlashBattle {
     }
   }
 
+  private catchDisease(player: FlashPlayer): void {
+    if (!player.disease) {
+      player.diseaseRolls = 0;
+    }
+  }
+
+  /**
+   * The game's creator wrote (July 2019) that the Flash seizure chance started
+   * at 0% and rose by 1% with every roll, so a first roll never worsens. Each
+   * carrier is rolled once, at the end of their own turn. Worsening keeps the
+   * count; a cure restarts it. The client only animates the <worse/> flag.
+   */
   private tickDisease(): void {
     const player = this.current;
-    if (!player.disease || player.dead) {
-      return;
+    if (player.disease && !player.dead) {
+      this.rollDisease(player);
+      player.diseaseRolls++;
     }
+    for (const candidate of this.players.filter((other) => !other.disease || other.dead)) {
+      candidate.diseaseRolls = 0;
+    }
+  }
+
+  private rollDisease(player: FlashPlayer): void {
     const previousDisease = player.disease;
-    const worse = this.random.chance('flashDiseaseWorsen', diseaseWorsenChance);
+    const worse = this.random.chance('flashDiseaseWorsen', player.diseaseRolls);
     if (worse) {
       this.addHarm(player, 'COLD');
     }

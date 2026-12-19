@@ -1376,6 +1376,46 @@ test('2010 Flash keeps its opening attack order for the whole match', () => {
   }
 });
 
+test('Flash disease worsening chance rises one percent per roll and restarts after a cure', () => {
+  for (const version of ['2013', '2010']) {
+    const players = ['Alice', 'Bob', 'Carol'].map((name) => newFlashPlayer(name, 'SINGLE', true));
+    const random = new Random(3);
+    const rolls = [];
+    const originalChance = random.chance.bind(random);
+    random.chance = (label, percent) => {
+      if (label === 'flashDiseaseWorsen') {
+        rolls.push({ inning: battle.inning, name: battle.current.name, percent });
+        return false;
+      }
+      return originalChance(label, percent);
+    };
+    const battle = new FlashBattle(players, random, version);
+    battle.deal = () => {};
+    battle.start();
+    battle.player('Alice').disease = 'COLD';
+    let cured = false;
+    while (battle.inning <= 30 && !battle.over) {
+      for (const player of battle.players) {
+        player.items = [];
+        player.hp = engine.MAX_STAT;
+      }
+      const alice = battle.player('Alice');
+      if (!cured && rolls.length === 3) {
+        // A cure clears the count, and the next infection starts again at 0%.
+        alice.disease = '';
+        cured = true;
+      } else if (cured && !alice.disease && battle.current.name !== 'Alice') {
+        alice.disease = 'COLD';
+      }
+      battle.stepBot();
+    }
+    assert.ok(rolls.length >= 5, `${version} rolls Alice's disease`);
+    assert.ok(rolls.every((roll) => roll.name === 'Alice'), 'Only the carrier is rolled, on their own turn');
+    // Three players take turns, but the chance follows Alice's rolls, not the turn count.
+    assert.deepEqual(rolls.map((roll) => roll.percent), [0, 1, 2, ...rolls.slice(3).map((_roll, index) => index)]);
+  }
+});
+
 test('Flash removes a user after a strict majority filters them', () => {
   const service = new FlashService(new Random(7));
   const outputs = new Map();

@@ -21,6 +21,7 @@ is outside this server's rules profile.
 | Spirit progression | Completing 100 games unlocks the next cave even with zero points. This achievement remains after a new 100-game block starts. |
 | Encyclopedia | Only Duel and Spirit victories award banked Magatama, divided among tied winners with rounding down. Training and Free Fight do not award it. |
 | Turn order | 2013 reshuffles the order after every living player has attacked, so a player can attack twice in a row, as a [strategy blog](https://ameblo.jp/godfield-tactics/entry-12098783735.html) describes. That blog says the game first used a fixed order. Both 2010 clients lack the reset message and the waiting-turn markers, so 2010 keeps its random opening order for the whole match. |
+| Disease worsening | The game's creator [wrote in July 2019](https://x.com/guuji/status/1155798130794721280) that the Flash seizure chance started at 0% and rose by 1% with every roll, and that the current game uses a fixed 5%. A carrier is rolled once, at the end of their own turn. Worsening keeps the count, and a cure restarts it. A worsening Heaven disease is a fatal seizure. A [November 2015 strategy guide](https://ameblo.jp/godfield-tactics/entry-12100951333.html) describes the same 0% start and 1% steps. The client only animates the server's result. |
 
 The archive serves different capture dates for the linked subpages:
 
