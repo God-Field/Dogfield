@@ -151,6 +151,60 @@ test('Flash assistants shield HP and excess damage spills to their owner', () =>
 
 for (const version of ['2010', '2013']) {
   const catalog = version === '2010' ? flash2010Items : flashItems;
+  const byExtra = (extra) => catalog.find((item) => item.type === 'MAGIC' && item.attackExtra === extra);
+  const moonAction = (miracle) => {
+    let pool;
+    class MoonRandom extends Random {
+      chance(label, percent) {
+        return label === 'flashAssistantAction' || (label !== 'flashDiseaseWorsen' && super.chance(label, percent));
+      }
+      pick(label, values, weight) {
+        if (label === 'flashMoonMiracle') {
+          pool = values;
+          assert.equal(weight, undefined, 'Moon draws miracles uniformly');
+          return miracle;
+        }
+        return super.pick(label, values, weight);
+      }
+    }
+    const first = newFlashPlayer('Alice');
+    const second = newFlashPlayer('Bob');
+    second.assistant = { type: 'MOON', hp: 20 };
+    const battle = new FlashBattle([first, second], new MoonRandom(1), version);
+    battle.submit('Alice', command([0], 'Alice'));
+    const xml = battle.drain().filter((message) => message.xml.startsWith('<COMMAND')).at(-1).xml;
+    return { battle, pool, xml };
+  };
+
+  test(`Flash ${version} Moon casts any miracle except Wall and Turbulence`, () => {
+    const { pool } = moonAction(byExtra('INCREASE_ATK'));
+    assert.equal(pool.length, 28);
+    assert.ok(pool.every((item) => item.type === 'MAGIC'));
+    assert.ok(!pool.some((item) => ['BLOCK_WEAPON', 'FLICK_MAGIC'].includes(item.defenseExtra)));
+  });
+
+  test(`Flash ${version} Moon plays Aura with its Full Moon Sword against an enemy`, () => {
+    const aura = byExtra('DOUBLE_ATK');
+    const { battle, xml } = moonAction(aura);
+    assert.equal(battle.pending.defender, 'Alice');
+    assert.equal(battle.pending.assistantType, 'MOON');
+    assert.deepEqual(battle.pending.pieces.map((entry) => [entry.item.assistantType, entry.item.attackKind]), [['MOON', 'ATK'], [undefined, '']]);
+    assert.equal(battle.pending.value, 20);
+    assert.ok(xml.includes(`<piece><item>0</item><assistantType>MOON</assistantType></piece><piece><item>${aura.id}</item></piece>`));
+  });
+
+  test(`Flash ${version} Moon heals its owner with Spring`, () => {
+    const spring = catalog.find((item) => item.type === 'MAGIC' && item.attackKind === 'INCREASE_HP');
+    const { battle } = moonAction(spring);
+    const owner = battle.player('Bob');
+    // A self-targeted guardian action resolves without a defense turn.
+    assert.equal(battle.pending, undefined);
+    assert.equal(owner.hp, Math.min(engine.MAX_STAT, engine.STARTING_HP + spring.value));
+  });
+}
+
+for (const version of ['2010', '2013']) {
+  const catalog = version === '2010' ? flash2010Items : flashItems;
   const versionPiece = (item) => ({ item, costMP: 0 });
   const fixture = () => {
     const first = newFlashPlayer('Alice');

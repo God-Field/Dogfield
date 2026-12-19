@@ -70,6 +70,13 @@ const battleWorkLimit = 1000;
 const assistantHitPoints = 20;
 const botPurchaseItemCapacity = 10;
 const botCheapItemPriceLimit = 5;
+// Guardian actions of these kinds help their owner; the rest target an enemy.
+const guardianSelfActions = ['REMOVE_LOWER_HARMS', 'REMOVE_ALL_HARMS', 'INCREASE_MP', 'INCREASE_HP', 'INCREASE_YEN',
+  'ADD_ITEM', 'SCATTER_YEN', 'SET_ASSISTANT'];
+// Wall and Turbulence only respond to attacks.
+const moonExcludedDefenses = ['BLOCK_WEAPON', 'FLICK_MAGIC'];
+// Aura and Mirage modify a weapon, so Moon plays them with its Full Moon Sword.
+const moonWeaponBonuses = ['DOUBLE_ATK', 'WIDE_ATK'];
 
 export function newFlashPlayer(name: string, team = 'SINGLE', bot = false): FlashPlayer {
   return {
@@ -391,6 +398,27 @@ export class FlashBattle {
     this.change(player, 'mp', -pieces.reduce((total, piece) => total + piece.costMP, 0));
   }
 
+  /**
+   * The creator confirmed (November 2026) that Moon casts a uniformly chosen
+   * miracle other than Wall and Turbulence, adding its Full Moon Sword when
+   * the miracle is Aura or Mirage. Other guardians draw their own cards.
+   */
+  private guardianAction(type: string): FlashPiece[] {
+    const catalog = (this.version === '2010' ? assistant2010Items : assistantItems).get(type)!;
+    if (type !== 'MOON') {
+      return [{ item: this.random.pick('flashAssistantItem', catalog, (item) => item.embeddedWeight), costMP: 0 }];
+    }
+    const miracles = this.giftPool.filter((item) => item.type === 'MAGIC'
+      && !moonExcludedDefenses.includes(item.defenseExtra));
+    const miracle: FlashPiece = { item: this.random.pick('flashMoonMiracle', miracles), costMP: 0 };
+    if (moonWeaponBonuses.includes(miracle.item.attackExtra)) {
+      const fullMoonSword = catalog.find((item) => item.attackKind === 'ATK');
+      requireValue(fullMoonSword);
+      return [{ item: fullMoonSword, costMP: 0 }, miracle];
+    }
+    return [miracle];
+  }
+
   private guardianCard(type: string, attackKind: string): FlashItem {
     const catalog = this.version === '2010' ? assistant2010Items : assistantItems;
     const cards = catalog.get(type)!.filter((item) => item.attackKind === attackKind);
@@ -709,15 +737,15 @@ export class FlashBattle {
         this.tickDisease();
         for (const owner of this.players.filter((player) => !player.dead && player.assistant && this.enemies(player, this.current))) {
           if (this.random.chance('flashAssistantAction', assistantChance)) {
-            const piece = { item: this.random.pick('flashAssistantItem', (this.version === '2010' ? assistant2010Items : assistantItems).get(owner.assistant!.type)!, (item) => item.embeddedWeight), costMP: 0 };
-            const helpful = ['REMOVE_ALL_HARMS', 'INCREASE_MP', 'INCREASE_HP', 'INCREASE_YEN', 'ADD_ITEM', 'SCATTER_YEN'].includes(piece.item.attackKind)
-              && piece.item.attackExtra !== 'TO_ENEMY';
+            const pieces = this.guardianAction(owner.assistant!.type);
+            const piece = pieces[0]!;
+            const helpful = guardianSelfActions.includes(piece.item.attackKind) && piece.item.attackExtra !== 'TO_ENEMY';
             const targets = helpful ? [owner] : this.players.filter((player) => !player.dead && this.enemies(player, owner));
             if (!targets.length) {
               continue;
             }
             const target = this.random.pick('flashAssistantTarget', targets);
-            const attack = { ...attackOf([piece]), commander: owner.name, attacker: owner.name,
+            const attack = { ...attackOf(pieces), commander: owner.name, attacker: owner.name,
               defender: target.name, removedAttribute: false, history: [], assistantType: owner.assistant!.type };
             this.prepare(attack);
             this.enqueue(...this.attacksForTargets(attack));

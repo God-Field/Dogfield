@@ -146,6 +146,9 @@ FFDEC_JAR=/path/to/ffdec.jar npm run flash:extract-2010-data -- --swf=/path/to/g
 The main draw pool has 500 total weight: Trade 60, Weapon 181, Protector 130,
 Magic 30, Sundry 90, and Creature 9. Each of the eight elemental assistants
 has 20 total attack weight; Earth and Moon each have one fixed-weight result.
+In both Flash profiles, Moon follows the creator-confirmed rule used by the
+HTML5 server: it casts a uniformly chosen miracle other than Wall and
+Turbulence, adding its Full Moon Sword when that miracle is Aura or Mirage.
 2010 special attacks that discard, sell, or add an item require exactly two
 cards, as in the original client.
 
