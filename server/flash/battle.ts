@@ -63,6 +63,9 @@ const lowerHarms = ['FOG', 'GLORY'];
 const assistantChance = 25;
 const legacyDiseaseWorsenChance = 5;
 const legacyIllusionReleaseStep = 0.1;
+// The creator wrote (August 2019) that the Flash Illusion made a received
+// artifact look like a different one with 50% probability.
+const illusionDisguiseChance = 50;
 const flashItemCapacity = 16;
 const legacyOpeningHandSize = 8;
 const modernOpeningHandSize = 10;
@@ -187,7 +190,13 @@ export class FlashBattle {
     }
     const piece = this.gift();
     if (this.version !== '2010' && player.harms.includes('ILLUSION') && this.canIllude(piece.item)) {
-      piece.illusionItem = this.illusionFor(piece.item);
+      // The 2013 GameResponseReceiver marks every DEAL with an Item.usage as
+      // an illusion while the holder has Illusion, so an undisguised card is
+      // kept as an illusion of itself. Its illusionItemIndex, reveals and
+      // removals then match that client's hand.
+      piece.illusionItem = this.random.chance('flashIllusionDisguise', illusionDisguiseChance)
+        ? this.illusionFor(piece.item)
+        : piece.item;
     }
     player.items.push(piece);
     this.send('DEAL', tag('item', (piece.illusionItem ?? piece.item).id), player.name);
@@ -314,9 +323,11 @@ export class FlashBattle {
     return '';
   }
 
+  /** A disguise shows a different card of the same usage group whenever the group has one. */
   private illusionFor(item: FlashItem): FlashItem {
     const group = this.illusionGroup(item);
-    return this.random.pick('flashIllusion', this.giftPool.filter((candidate) => this.illusionGroup(candidate) === group));
+    const others = this.giftPool.filter((candidate) => candidate !== item && this.illusionGroup(candidate) === group);
+    return others.length ? this.random.pick('flashIllusion', others) : item;
   }
 
   private select(player: FlashPlayer, request: XmlNode): FlashPiece[] {

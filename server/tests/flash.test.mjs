@@ -1395,6 +1395,49 @@ test('2013 Spirit bot Illusion leaves the next human attack usable and still dis
   assert.ok(human.harms.includes('ILLUSION'));
 });
 
+// The creator (August 2019): Flash Illusion showed a received artifact as a
+// different one with 50% probability. The 2013 GameResponseReceiver DEAL
+// case marks every card with an Item.usage as an illusion, so the server keeps
+// an undisguised card as an illusion of itself; CommandPieceCard.startFadeOut
+// plays the illusion sound only when the shown card differs.
+test('2013 Illusion disguises half of the eligible dealt cards and marks the rest as themselves', () => {
+  const { battle, first } = battleFixture([], [], 3);
+  first.harms = ['ILLUSION'];
+  let disguised = 0;
+  const deals = 400;
+  for (let dealIndex = 0; dealIndex < deals; dealIndex++) {
+    first.items = [];
+    battle.gift = () => piece(5);
+    battle.deal(first);
+    const [dealt] = first.items;
+    assert.ok(dealt.illusionItem, 'every eligible card carries the client-side illusion mark');
+    assert.equal(dealt.illusionItem.type, dealt.item.type);
+    const xml = battle.drain().at(-1).xml;
+    assert.equal(xml, `<DEAL><item>${dealt.illusionItem.id}</item></DEAL>`);
+    if (dealt.illusionItem !== dealt.item) {
+      disguised++;
+    }
+  }
+  assert.ok(disguised > deals * 0.4 && disguised < deals * 0.6, `disguised ${disguised} of ${deals}`);
+
+  // The client sends an illusionItemIndex for an undisguised marked card too.
+  const fixture = battleFixture([], [], 1);
+  fixture.first.harms = ['ILLUSION'];
+  fixture.battle.random.chance = (label) => {
+    assert.equal(label, 'flashIllusionDisguise');
+    return false;
+  };
+  fixture.battle.gift = () => piece(5);
+  fixture.battle.deal(fixture.first);
+  assert.equal(fixture.first.items[0].illusionItem, itemAt(5));
+  fixture.battle.inning = 1;
+  assert.ok(fixture.battle.snapshot(fixture.first).includes('<item><item>5</item><isIllusion/></item>'));
+  fixture.battle.submit('Alice', parseXml('<COMMAND target="Bob"><piece><item>5</item><illusionItemIndex>0</illusionItemIndex></piece></COMMAND>'));
+  assert.equal(fixture.battle.pending.pieces[0].item.id, 5);
+  const commandXml = fixture.battle.drain().find((message) => message.xml.startsWith('<COMMAND>')).xml;
+  assert.ok(commandXml.includes('<piece><item>5</item><illusionItem>5</illusionItem></piece>'));
+});
+
 test('2013 Illusion does not disguise hit-rate weapons that also have defense', () => {
   const { battle, first } = battleFixture([], []);
   first.harms = ['ILLUSION'];
