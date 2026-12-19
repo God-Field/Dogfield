@@ -1005,9 +1005,13 @@ export class FlashBattle {
       const owner = this.player(attack.commander);
       const index = owner.items.findIndex((piece) => piece.item.id === attack.pieces[0]!.item.id);
       if (index >= 0) {
-        // Result.end removes an automatic creature without creating a card cover.
-        // An extra DEAL would make ItemList.openItem throw and stall the client.
         owner.items.splice(index, 1);
+        // The 2013 Result.end opens a card cover after removing the creature, so
+        // it expects a replacement. The 2010 one opens none, and an extra DEAL
+        // would make ItemList.openItem throw and stall the client.
+        if (this.version !== '2010') {
+          owner.deals++;
+        }
       }
     }
   }

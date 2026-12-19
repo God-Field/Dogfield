@@ -2055,7 +2055,7 @@ test('2013 Spirit cannot spend God Coins or tickets and retains its 100-game bes
   assert.deepEqual(service.accounts.get(localToken('Alice')).flash2013.spirit[2], { game: 100, score: 42, best: 42, completed: true }, 'A disconnect waits for the recovery deadline before recording a loss');
 });
 
-test('automatic Megumi-san removal never deals into a nonexistent client card cover', () => {
+test('automatic Megumi-san removal deals only into the card cover each client opens', () => {
   for (const version of ['2010', '2013']) {
     const knifeId = version === '2010' ? 8 : 5;
     const firstMegumiId = version === '2010' ? 361 : 251;
@@ -2073,11 +2073,13 @@ test('automatic Megumi-san removal never deals into a nonexistent client card co
       battle.submit(owner.name, command([knifeId], opponent.name));
       battle.submit(opponent.name, command([]));
       assert.equal(owner[stat], before + 20);
-      assert.equal(owner.items.length, 1, 'Only the consumed knife is replaced; automatic creatures create no cover');
+      // Only the 2013 Result.end calls fadeInCoverAndSlide after removing the creature.
+      const expectedDeals = version === '2010' ? 1 : 2;
+      assert.equal(owner.items.length, expectedDeals);
       assert.ok(!owner.items.some((piece) => piece.item.id === megumiId));
       const messages = battle.drain();
       const deals = messages.filter((message) => message.recipient === owner.name && message.xml.startsWith('<DEAL>'));
-      assert.equal(deals.length, 1, `${version} ${stat} must not send an extra replacement`);
+      assert.equal(deals.length, expectedDeals, `${version} ${stat} must deal once per opened cover`);
       assert.equal(battle.inning, 1, 'The next inning must start after the creature effect');
       assert.equal(battle.pending, undefined);
     }
