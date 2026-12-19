@@ -508,7 +508,9 @@ export class FlashBattle {
     if (attack.kind === 'INCREASE_OR_DECREASE_HP') {
       attack.decidedHP = this.random.chance('flashFortune', 50) ? attack.value : -attack.value;
     }
-    if (attack.extra === 'PESTLE') {
+    // A wide Pestle (Mirage) strikes every enemy; attacksForTargets attaches
+    // each target's own Mortar instead of retargeting the whole attack.
+    if (attack.extra === 'PESTLE' && attack.hitRate === 0) {
       const alive = this.players.filter((player) => !player.dead);
       const mortarTargets = alive.flatMap((player) => player.items
         .filter((piece) => piece.item.attackExtra === 'MORTAR')
@@ -560,12 +562,25 @@ export class FlashBattle {
     const attacker = this.player(attack.commander);
     const enemies = this.players.filter((player) => !player.dead && this.enemies(attacker, player));
     if (attack.assistantType === 'PLUTO' || attack.hitRate > 0) {
-      return enemies.map((target) => ({
-        ...structuredClone(attack),
-        defender: target.name,
-        missed: attack.hitRate > 0 && !target.harms.includes('DARK_CLOUD')
-          && !this.random.chance('flashHit', attack.hitRate),
-      }));
+      return enemies.map((target) => {
+        const targeted: PendingAttack = {
+          ...structuredClone(attack),
+          defender: target.name,
+          missed: attack.hitRate > 0 && !target.harms.includes('DARK_CLOUD')
+            && !this.random.chance('flashHit', attack.hitRate),
+        };
+        if (attack.extra === 'PESTLE') {
+          // PestleShow removes the Mortar from the target's own hand and
+          // ItemList.selectPieceToRemove throws when it is missing, so only
+          // Mortar holders receive the tag and the tenfold damage.
+          const mortar = target.items.find((piece) => piece.item.attackExtra === 'MORTAR');
+          if (mortar) {
+            targeted.mortar = { ...mortar };
+            targeted.value = Math.min(FLASH_ATTACK_MAX, attack.value * pestleDamageMultiplier);
+          }
+        }
+        return targeted;
+      });
     }
     return [attack];
   }

@@ -738,6 +738,37 @@ test('Flash Dangerous Pestle deals tenfold damage and randomly targets any Morta
   assert.equal(noMortarBattle.pending.mortar, undefined, 'No Mortar is consumed');
 });
 
+test('Flash wide Dangerous Pestle only attaches a Mortar to targets that hold one', () => {
+  const pestle = find((item) => item.attackExtra === 'PESTLE');
+  const mirage = find((item) => item.attackExtra === 'WIDE_ATK' && item.type === 'MAGIC');
+  const mortar = find((item) => item.attackExtra === 'MORTAR');
+  const alice = newFlashPlayer('Alice');
+  const bob = newFlashPlayer('Bob');
+  const carol = newFlashPlayer('Carol');
+  alice.items = [piece(pestle), piece(mirage)];
+  bob.items = [piece(5)];
+  carol.items = [piece(mortar), piece(5)];
+  const battle = new FlashBattle([alice, bob, carol], new Random(3));
+  battle.startInning();
+  battle.drain();
+  battle.submit('Alice', command([pestle, mirage], 'Bob'));
+
+  const bobCommand = battle.drain().find((message) => message.xml.startsWith('<COMMAND'));
+  assert.ok(bobCommand.xml.includes('<target><name>Bob</name></target>'));
+  // PestleShow would throw in ItemList.selectPieceToRemove for Bob, who has no Mortar.
+  assert.ok(!bobCommand.xml.includes('<mortar>'));
+  assert.equal(battle.pending.defender, 'Bob');
+  assert.equal(battle.pending.value, 30);
+  assert.equal(battle.pending.mortar, undefined);
+  assert.deepEqual(battle.queue.map((attack) => [attack.defender, attack.value, attack.mortar?.item.id]), [['Carol', 300, mortar]]);
+
+  battle.submit('Bob', command([]));
+  const carolCommand = battle.drain().find((message) => message.xml.includes('<target><name>Carol</name></target>'));
+  assert.ok(carolCommand.xml.includes(`<mortar><item>${mortar}</item></mortar>`));
+  assert.ok(!carol.items.some((entry) => entry.item.id === mortar), 'Carol\'s Mortar is consumed');
+  assert.equal(carol.hp, 0);
+});
+
 test('Flash flick defense can deflect attack back onto defender and resolve immediately', () => {
   class SelfFlickRandom extends Random {
     pick(label, values, weight) {
