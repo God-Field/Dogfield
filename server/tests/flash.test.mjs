@@ -1197,6 +1197,49 @@ test('Flash ascension bows resolve their card-defined dying attack before ending
   assert.equal(battle.over, true);
 });
 
+// The creator (May/June 2020): up to Flash, Sun Charm resolved first, every
+// Ascension Bow was revealed just before the ascension display, and the bows
+// attacked after the ascension, only when it was confirmed. In the 2013 SWF a
+// DYING message carries one piece (GameResponseReceiver, DyingShow) and DIE
+// plays DeadShow, so each bow gets its own reveal ahead of DIE.
+test('2013 Sun Charm comes first; every Ascension Bow is revealed before DIE and fires after it', () => {
+  class HitRandom extends Random {
+    chance(label, percent) {
+      return label === 'flashHit' || super.chance(label, percent);
+    }
+  }
+  const bow = find((item) => item.attackExtra === 'DYING_ATTACK');
+  const charm = find((item) => item.attackExtra === 'REVIVE');
+  const weapon = find((item) => item.type === 'WEAPON' && item.value === 5 && !item.hitRate && !item.attackExtra && !item.attribute);
+  const { first, second } = battleFixture([weapon, weapon], [bow, charm, bow]);
+  second.hp = 1;
+  const battle = new FlashBattle([first, second], new HitRandom(1));
+  battle.startInning = () => {};
+  battle.submit('Alice', command([weapon], 'Bob'));
+  battle.submit('Bob', command([]));
+  let log = battle.drain().map(({ xml }) => xml).filter((xml) => /^<(DYING|DIE|COMMAND)>/.test(xml));
+  assert.deepEqual(log.slice(-1), [`<DYING><piece><item>${charm}</item></piece></DYING>`]);
+  assert.equal(second.dead, false);
+  assert.equal(second.items.filter((entry) => entry.item.id === bow).length, 2);
+
+  second.hp = 1;
+  battle.turn = battle.players.indexOf(first);
+  battle.submit('Alice', command([weapon], 'Bob'));
+  battle.submit('Bob', command([]));
+  log = battle.drain().map(({ xml }) => xml).filter((xml) => /^<(DYING|DIE|COMMAND)>/.test(xml));
+  // Alice's attack and Bob's empty defense come first.
+  assert.equal(log.splice(0, 2).length, 2);
+  assert.equal(second.dead, true);
+  const reveal = `<DYING><piece><item>${bow}</item></piece></DYING>`;
+  assert.deepEqual(log.slice(0, 3).map((xml) => xml.slice(0, 12)), [reveal.slice(0, 12), reveal.slice(0, 12), '<DIE><player']);
+  assert.deepEqual(log.slice(0, 2), [reveal, reveal]);
+  assert.ok(log[3].startsWith(`<COMMAND><piece><item>${bow}</item></piece><commander><name>Bob</name></commander>`), log[3]);
+  assert.equal(battle.pending.commander, 'Bob');
+  battle.submit('Alice', command([]));
+  const secondBow = battle.drain().map(({ xml }) => xml).find((xml) => xml.startsWith('<COMMAND><piece>'));
+  assert.ok(secondBow.startsWith(`<COMMAND><piece><item>${bow}</item></piece><commander><name>Bob</name></commander>`), secondBow);
+});
+
 test('Flash completed snapshots preserve losers and reveal fog for the winner', () => {
   const { battle, first, second } = battleFixture([5]);
   first.harms.push('FOG');
