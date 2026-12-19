@@ -240,7 +240,10 @@ export class FlashBattle {
         const items = viewer.items.map((piece) => element('item',
           tag('item', (piece.illusionItem ?? piece.item).id) + (piece.illusionItem ? tag('isIllusion') : ''))).join('');
         const abilities = viewer.abilities.map((piece, index) => element('ability', tag('item', piece.item.id) + tag('abilityIndex', index))).join('');
-        content += tag('dealCount', 0) + element('privatePlayer', tag('time', battleTurnMilliseconds) + items + abilities);
+        // Game.setXML adds one card cover per owed deal; each END_INNING DEAL
+        // opens a cover, and ItemList.openItem throws when none is left.
+        const dealCount = viewer.dead ? 0 : Math.min(viewer.deals, flashItemCapacity - viewer.items.length);
+        content += tag('dealCount', dealCount) + element('privatePlayer', tag('time', battleTurnMilliseconds) + items + abilities);
       }
       if (!fogged || viewer === this.current) {
         content += element('attacker', tag('name', this.current.name));

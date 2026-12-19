@@ -1083,6 +1083,23 @@ test('Flash completed snapshots preserve losers and reveal fog for the winner', 
   assert.ok(battle.drain().some((message) => message.recipient === 'Alice' && message.xml.startsWith('<UNFOG>')));
 });
 
+test('Flash rejoin snapshots restore one card cover for each owed deal', () => {
+  const shield = find((item) => item.type === 'PROTECTOR' && item.defenseKind === 'DFS' && !item.defenseExtra && !item.attribute && item.value > 0);
+  const { battle, first, second } = battleFixture([5, 5], [shield]);
+  battle.submit('Alice', command([5], 'Bob'));
+  assert.ok(battle.pending, 'Bob still owes a defense');
+  battle.inning = 1;
+  const dealCount = (player) => Number(field(parseXml(battle.snapshot(player)), 'dealCount'));
+  // Game.setXML adds these covers; END_INNING's DEAL throws in openItem without one.
+  assert.equal(dealCount(first), 1);
+  assert.equal(dealCount(second), 0);
+  first.items.push(...Array.from({ length: 15 }, () => piece(5)));
+  assert.equal(dealCount(first), 0, 'A full hand receives no deal and so no cover');
+  first.items.splice(1);
+  first.dead = true;
+  assert.equal(dealCount(first), 0);
+});
+
 test('2010 catalogs preserve their own IDs, card values and assistant attacks', async () => {
   const { flash2010Items, assistant2010Items } = await import('../flash/catalog.ts');
   assert.equal(flash2010Items.length, 364);
