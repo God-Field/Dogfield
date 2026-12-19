@@ -60,7 +60,9 @@ export interface FlashMessage {
 const diseases = ['COLD', 'FEVER', 'HELL', 'HEAVEN'];
 const harms = ['COLD', 'FEVER', 'HELL', 'HEAVEN', 'FOG', 'ILLUSION', 'GLORY', 'DARK_CLOUD'];
 const lowerHarms = ['FOG', 'GLORY'];
-const assistantChance = 25;
+// The creator wrote (July 2019) that 30% was the Flash guardian action rate.
+const assistantChance = 30;
+const legacyAssistantChance = 25;
 const legacyDiseaseWorsenChance = 5;
 const legacyIllusionReleaseStep = 0.1;
 // The creator wrote (August 2019) that the Flash Illusion made a received
@@ -74,6 +76,7 @@ const maximumSelectedPieces = 22;
 const maximumAbilityCount = 6;
 const pestleDamageMultiplier = 10;
 const battleWorkLimit = 1000;
+// Assistant.DEFAULT_HP in both SWFs; Player.increasePower spends it first.
 const assistantHitPoints = 20;
 const botPurchaseItemCapacity = 10;
 const botCheapItemPriceLimit = 5;
@@ -757,7 +760,7 @@ export class FlashBattle {
           this.tickIllusion();
         }
         for (const owner of this.players.filter((player) => !player.dead && player.assistant && this.enemies(player, this.current))) {
-          if (this.random.chance('flashAssistantAction', assistantChance)) {
+          if (this.random.chance('flashAssistantAction', this.version === '2010' ? legacyAssistantChance : assistantChance)) {
             const pieces = this.guardianAction(owner.assistant!.type);
             const piece = pieces[0]!;
             const helpful = guardianSelfActions.includes(piece.item.attackKind) && piece.item.attackExtra !== 'TO_ENEMY';

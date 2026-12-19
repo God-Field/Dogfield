@@ -272,6 +272,36 @@ for (const version of ['2010', '2013']) {
     assert.deepEqual(first.abilities.map((entry) => entry.item.id), [...olderMiracles.slice(1), miracle].map((item) => item.id));
   });
 
+  // The creator (July 2019): 30% was the Flash guardian action rate; HTML5
+  // later replaced guardian HP with a 10% departure per hit. Both SWFs keep
+  // Assistant.DEFAULT_HP 20, AssistantIcon shows it on StatusList roll-over,
+  // and Player.increasePower drops the guardian only when its HP runs out.
+  test(`${version} guardians act at the version's rate and start with 20 HP`, () => {
+    const rates = [];
+    class RateRandom extends Random {
+      chance(label, percent) {
+        if (label === 'flashAssistantAction') {
+          rates.push(percent);
+          return false;
+        }
+        return super.chance(label, percent);
+      }
+    }
+    const first = newFlashPlayer('Alice');
+    const second = newFlashPlayer('Bob');
+    second.assistant = { type: 'MARS', hp: 20 };
+    const battle = new FlashBattle([first, second], new RateRandom(1), version);
+    battle.submit('Alice', command([0], 'Alice'));
+    assert.deepEqual(rates, [version === '2010' ? 25 : 30]);
+    const setter = catalog.find((item) => item.attackKind === 'SET_ASSISTANT' && item.type !== 'CREATURE');
+    assert.ok(setter);
+    const { battle: setBattle, first: owner } = fixture();
+    owner.items = [versionPiece(setter)];
+    owner.mp = engine.MAX_STAT;
+    setBattle.submit('Alice', command([setter.id], 'Alice'));
+    assert.equal(owner.assistant.hp, 20);
+  });
+
   test(`${version} guardians retain partial HP, disappear at zero, and pass excess damage to their owner`, () => {
     const weapon = catalog.find((item) => item.type === 'WEAPON' && item.attackKind === 'ATK'
       && item.value === 5 && !item.attribute && !item.hitRate && !item.attackExtra);
