@@ -695,6 +695,35 @@ test('Flash fog conceals other commanders and targets while preserving self-acti
   assert.ok(!concealFogMessage('<START_INNING><attacker><name>Bob</name></attacker></START_INNING>', 'Alice').includes('Bob'));
 });
 
+// The creator (August 2019): under Flash fog, ally status was hidden and
+// targeting an ally was random. He also wrote (May 2018) that late Flash never
+// hit allies in team battles. The 2013 StatusList.fog hides every other seat,
+// but PlayerStatus keeps allies' team badge and sortOnPlayer keeps fogged
+// allies above fogged enemies, so the side is chosen and the seat is random.
+for (const version of ['2010', '2013']) {
+  test(`${version} fog randomizes the chosen side's seat and never crosses sides`, () => {
+    const catalog = version === '2010' ? flash2010Items : flashItems;
+    const heal = catalog.find((item) => item.type === 'MAGIC' && item.attackKind === 'INCREASE_HP');
+    const weapon = catalog.find((item) => item.type === 'WEAPON' && item.attackKind === 'ATK' && !item.hitRate && !item.attackExtra);
+    const allyTargets = new Set();
+    const enemyTargets = new Set();
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const [card, target, seen] of [[heal, 'Bob', allyTargets], [weapon, 'Dave', enemyTargets]]) {
+        const players = ['Alice', 'Bob', 'Carol', 'Dave', 'Eve', 'Fay']
+          .map((name, index) => newFlashPlayer(name, index < 3 ? 'RED' : 'BLUE'));
+        const [alice] = players;
+        alice.items = [{ item: card, costMP: 0 }];
+        alice.harms = ['FOG'];
+        const battle = new FlashBattle(players, new Random(seed), version);
+        battle.submit('Alice', command([card.id], target));
+        seen.add(battle.pending.defender);
+      }
+    }
+    assert.deepEqual([...enemyTargets].sort(), ['Dave', 'Eve', 'Fay']);
+    assert.deepEqual([...allyTargets].sort(), version === '2010' ? ['Bob'] : ['Bob', 'Carol']);
+  });
+}
+
 test('Flash fog snapshots conceal other live stats and messages have mutually exclusive audiences', () => {
   const { battle, first } = battleFixture([5]);
   first.harms.push('FOG');

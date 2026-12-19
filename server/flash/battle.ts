@@ -525,8 +525,15 @@ export class FlashBattle {
         ...attackOf(pieces, this.version), commander: player.name, attacker: player.name, defender: target.name,
         removedAttribute: false, history: [], powers,
       };
-      if (player.harms.includes('FOG') && this.enemies(player, target)) {
-        target = this.random.pick('fogTarget', this.players.filter((candidate) => !candidate.dead && this.enemies(player, candidate)));
+      // A fogged 2013 client shows every other seat as an anonymous button but
+      // keeps allies grouped with their team badge (StatusList.sortOnPlayer,
+      // PlayerStatus.fog), so a chosen enemy or ally becomes a random seat of
+      // that side. Fog never turns an attack on an enemy into one on an ally.
+      const foggedAlly = this.version !== '2010' && target !== player && !this.enemies(player, target);
+      if (player.harms.includes('FOG') && (this.enemies(player, target) || foggedAlly)) {
+        const enemySide = this.enemies(player, target);
+        target = this.random.pick('fogTarget', this.players.filter((candidate) => !candidate.dead && candidate !== player
+          && this.enemies(player, candidate) === enemySide));
         attack.defender = target.name;
       }
       if (['EXCHANGE', 'DO_NOTHING', 'DISCARD', 'MYSTERY'].includes(attack.kind)) {
