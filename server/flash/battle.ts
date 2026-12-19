@@ -2,7 +2,7 @@ import { engine } from '../engine.ts';
 import { Random } from '../random.ts';
 import { requireValue } from '../errors.ts';
 import { assistant2010Items, assistantItems, assistantTypes, flash2010Items, flashItems, itemAt, type FlashItem, type FlashVersion } from './catalog.ts';
-import { FLASH_ATTACK_MAX, attackOf, canAddAttack, canAddDefense, defenseKind, setCosts, type FlashAttack, type FlashPiece } from './rules.ts';
+import { attackCap, attackOf, canAddAttack, canAddDefense, defenseKind, setCosts, type FlashAttack, type FlashPiece } from './rules.ts';
 import { children, element, field, has, tag, type XmlNode } from './xml.ts';
 import { concealFogMessage } from './fog.ts';
 
@@ -373,7 +373,7 @@ export class FlashBattle {
 
   private consume(player: FlashPlayer, pieces: FlashPiece[], attack: boolean): void {
     // AttackCommand.kind changes SELL into the sold creature's effect.
-    const kind = attack ? attackOf(pieces).kind : '';
+    const kind = attack ? attackOf(pieces, this.version).kind : '';
     const keepMagic = !['DISCARD', 'SELL'].includes(kind);
     const newAbilities: FlashPiece[] = [];
     let replacementCount = 0;
@@ -501,7 +501,7 @@ export class FlashBattle {
       }
       this.consume(player, pieces, true);
       const attack: PendingAttack = {
-        ...attackOf(pieces), commander: player.name, attacker: player.name, defender: target.name,
+        ...attackOf(pieces, this.version), commander: player.name, attacker: player.name, defender: target.name,
         removedAttribute: false, history: [], powers,
       };
       if (player.harms.includes('FOG') && this.enemies(player, target)) {
@@ -539,7 +539,7 @@ export class FlashBattle {
         const target = this.random.pick('flashPestleMortarTarget', mortarTargets);
         attack.defender = target.player.name;
         attack.mortar = { ...target.piece };
-        attack.value = Math.min(FLASH_ATTACK_MAX, attack.value * pestleDamageMultiplier);
+        attack.value = Math.min(attackCap(this.version), attack.value * pestleDamageMultiplier);
       } else {
         const pestleTarget = this.random.pick('flashPestleTarget', alive);
         attack.defender = pestleTarget.name;
@@ -594,7 +594,7 @@ export class FlashBattle {
           const mortar = target.items.find((piece) => piece.item.attackExtra === 'MORTAR');
           if (mortar) {
             targeted.mortar = { ...mortar };
-            targeted.value = Math.min(FLASH_ATTACK_MAX, attack.value * pestleDamageMultiplier);
+            targeted.value = Math.min(attackCap(this.version), attack.value * pestleDamageMultiplier);
           }
         }
         return targeted;
@@ -714,7 +714,7 @@ export class FlashBattle {
         for (const owner of this.players.filter((player) => !player.dead)) {
           for (const piece of owner.items.filter((candidate) => candidate.item.type === 'CREATURE')) {
             const target = this.random.pick('flashCreatureTarget', this.players.filter((player) => !player.dead));
-            this.queue.push({ ...attackOf([piece]), commander: owner.name, attacker: owner.name,
+            this.queue.push({ ...attackOf([piece], this.version), commander: owner.name, attacker: owner.name,
               defender: target.name, removedAttribute: false, history: [] });
           }
         }
@@ -735,7 +735,7 @@ export class FlashBattle {
               continue;
             }
             const target = this.random.pick('flashAssistantTarget', targets);
-            const attack = { ...attackOf(pieces), commander: owner.name, attacker: owner.name,
+            const attack = { ...attackOf(pieces, this.version), commander: owner.name, attacker: owner.name,
               defender: target.name, removedAttribute: false, history: [], assistantType: owner.assistant!.type };
             this.prepare(attack);
             this.enqueue(...this.attacksForTargets(attack));
@@ -915,11 +915,11 @@ export class FlashBattle {
             this.addHarm(target, piece.item.defenseExtra);
           }
           if (damage > 0 && piece.item.defenseKind === 'COUNTER') {
-            const counter = attackOf([piece]);
+            const counter = attackOf([piece], this.version);
             const doubled = ['dosei_no_yubiwa', 'kaiou_no_yubiwa'].includes(piece.item.image);
             const scaled = ['ATK', 'ABSORB_YEN', 'INCREASE_MP'].includes(counter.kind);
             counter.value = scaled
-              ? Math.min(FLASH_ATTACK_MAX, damage * (doubled ? 2 : 1))
+              ? Math.min(attackCap(this.version), damage * (doubled ? 2 : 1))
               : counter.value;
             this.enqueue(...this.attacksForTargets({ ...counter,
               commander: target.name, attacker: target.name,
@@ -1139,7 +1139,7 @@ export class FlashBattle {
         if (hasRevival) {
           isAttacker = false;
         }
-        const attack: PendingAttack = { ...attackOf([piece]), value: piece.item.subValue,
+        const attack: PendingAttack = { ...attackOf([piece], this.version), value: piece.item.subValue,
           commander: player.name, attacker: player.name, defender: player.name,
           removedAttribute: false, history: [], dying: true };
         this.enqueue(...this.attacksForTargets(attack));

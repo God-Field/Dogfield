@@ -89,6 +89,33 @@ test('Flash attack doubling Miracles stack on melee weapons', () => {
   assert.equal(attackOf([weaponPiece, firstMiracle, secondMiracle]).value, Math.min(FLASH_ATTACK_MAX, meleeWeapon.value * 4));
 });
 
+test('2010 attacks have no ATK_MAX because neither 2010 client defines one', (context) => {
+  const find2010 = (predicate) => flash2010Items.find(predicate).id;
+  const pestle = find2010((item) => item.attackExtra === 'PESTLE');
+  const double = find2010((item) => item.attackExtra === 'DOUBLE_ATK');
+  const mortar = find2010((item) => item.attackExtra === 'MORTAR');
+  const cards = [pestle, ...Array(6).fill(double)];
+  const pieces = cards.map((id) => ({ item: itemAt(id, '2010'), costMP: 0 }));
+  // 2010 AttackCommand.value doubles without a ceiling; 2013 clamps at 9999.
+  assert.equal(attackOf(pieces, '2010').value, itemAt(pestle, '2010').value * 64);
+  const owner = newFlashPlayer('Alice');
+  const target = newFlashPlayer('Bob');
+  owner.items = pieces;
+  owner.mp = engine.MAX_STAT;
+  target.items = [{ item: itemAt(mortar, '2010'), costMP: 0 }];
+  const battle = new FlashBattle([owner, target], new Random(1), '2010');
+  const prepare = battle.prepare.bind(battle);
+  let preparedValue;
+  context.mock.method(battle, 'prepare', (attack) => {
+    prepare(attack);
+    preparedValue = attack.value;
+  });
+  battle.random.chance = () => false;
+  battle.submit('Alice', parseXml(`<COMMAND target="Bob">${cards.map((id) => `<piece><item>${id}</item></piece>`).join('')}</COMMAND>`));
+  assert.equal(preparedValue, itemAt(pestle, '2010').value * 64 * 10);
+  assert.ok(preparedValue > FLASH_ATTACK_MAX);
+});
+
 test('Flash discarding allows weapons, prohibits fixed items, and requires a second card', () => {
   assert.equal(canAddAttack([piece(1)], piece(5), '2010'), true);
   assert.equal(canAddAttack([piece(1)], piece(0), '2010'), false);

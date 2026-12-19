@@ -82,7 +82,15 @@ export function setCosts(pieces: FlashPiece[], removal = false, availableMp?: nu
   return total;
 }
 
-export function attackOf(pieces: FlashPiece[]): FlashAttack {
+/**
+ * The 2013 Constants.ATK_MAX clamps each Aura doubling, the Pestle multiplier
+ * and AttackCommand.decidedValue. Neither 2010 client defines a limit.
+ */
+export function attackCap(version: FlashVersion): number {
+  return version === '2010' ? Number.POSITIVE_INFINITY : FLASH_ATTACK_MAX;
+}
+
+export function attackOf(pieces: FlashPiece[], version: FlashVersion = '2013'): FlashAttack {
   const first = pieces[0]!.item;
   let value = first.attackExtra === 'MAGICAL' ? pieces[0]!.costMP * magicalAttackDamageMultiplier : first.value;
   let kind = first.attackKind;
@@ -99,7 +107,7 @@ export function attackOf(pieces: FlashPiece[]): FlashAttack {
       if (['INCREASE_ATK', 'ADD_ATTRIBUTE'].includes(item.attackExtra)) {
         value += ['WEAPON', 'MAGIC'].includes(item.type) ? item.value : item.subValue;
       } else if (item.attackExtra === 'DOUBLE_ATK') {
-        value = Math.min(FLASH_ATTACK_MAX, value * weaponBonusMultiplier);
+        value = Math.min(attackCap(version), value * weaponBonusMultiplier);
       }
       if (item.attackExtra === 'ADD_ATTRIBUTE') {
         attribute = item.attribute;
