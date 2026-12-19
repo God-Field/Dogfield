@@ -59,6 +59,7 @@ const diseases = ['COLD', 'FEVER', 'HELL', 'HEAVEN'];
 const harms = ['COLD', 'FEVER', 'HELL', 'HEAVEN', 'FOG', 'ILLUSION', 'GLORY', 'DARK_CLOUD'];
 const lowerHarms = ['FOG', 'GLORY'];
 const assistantChance = 25;
+const legacyDiseaseWorsenChance = 5;
 const legacyIllusionActionProbability = 0.2;
 const flashItemCapacity = 16;
 const legacyOpeningHandSize = 8;
@@ -1120,7 +1121,10 @@ export class FlashBattle {
 
   private rollDisease(player: FlashPlayer): void {
     const previousDisease = player.disease;
-    const worse = this.random.chance('flashDiseaseWorsen', player.diseaseRolls);
+    // The creator wrote (May 2020) that worsening was a fixed 5% from the first
+    // version and rose only for a period of Flash. Rising is attested for 2013.
+    const chance = this.version === '2010' ? legacyDiseaseWorsenChance : player.diseaseRolls;
+    const worse = this.random.chance('flashDiseaseWorsen', chance);
     if (worse) {
       this.addHarm(player, 'COLD');
     }

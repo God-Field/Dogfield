@@ -1377,7 +1377,7 @@ test('2010 Flash keeps its opening attack order for the whole match', () => {
 });
 
 test('Flash disease worsening chance rises one percent per roll and restarts after a cure', () => {
-  for (const version of ['2013', '2010']) {
+  for (const version of ['2013']) {
     const players = ['Alice', 'Bob', 'Carol'].map((name) => newFlashPlayer(name, 'SINGLE', true));
     const random = new Random(3);
     const rolls = [];
@@ -1414,6 +1414,33 @@ test('Flash disease worsening chance rises one percent per roll and restarts aft
     // Three players take turns, but the chance follows Alice's rolls, not the turn count.
     assert.deepEqual(rolls.map((roll) => roll.percent), [0, 1, 2, ...rolls.slice(3).map((_roll, index) => index)]);
   }
+});
+
+test('2010 Flash diseases worsen at a fixed five percent', () => {
+  const players = ['Alice', 'Bob'].map((name) => newFlashPlayer(name, 'SINGLE', true));
+  const random = new Random(3);
+  const chances = [];
+  const originalChance = random.chance.bind(random);
+  random.chance = (label, percent) => {
+    if (label === 'flashDiseaseWorsen') {
+      chances.push(percent);
+      return false;
+    }
+    return originalChance(label, percent);
+  };
+  const battle = new FlashBattle(players, random, '2010');
+  battle.deal = () => {};
+  battle.start();
+  battle.player('Alice').disease = 'COLD';
+  while (battle.inning <= 12 && !battle.over) {
+    for (const player of battle.players) {
+      player.items = [];
+      player.hp = engine.MAX_STAT;
+    }
+    battle.stepBot();
+  }
+  assert.ok(chances.length >= 4);
+  assert.ok(chances.every((percent) => percent === 5));
 });
 
 test('Flash removes a user after a strict majority filters them', () => {
