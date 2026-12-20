@@ -4,15 +4,60 @@ import type { Store } from '../store.ts';
 import { startBattle } from '../battle/battle.ts';
 import { generateAiNames } from './bot-names.ts';
 
+/**
+ * Largest stored-rating gap the gain formula takes into account. Differences
+ * beyond it (only possible between two open-matchmaking players, or in direct
+ * record updates and tests) gain the same as a 200-point gap. Recorded
+ * official games confirm this clamp at large gaps: thousands of streamed
+ * pairings at a displayed 2000+ with gaps up to ~10,000 (e.g. 11273 vs 6276)
+ * show exactly 14/18. On the result-screen panels the clamped formula matches
+ * 99.3% of 5,788 games, against only 726 without the clamp.
+ */
 export const DUEL_RATING_DIFFERENCE_LIMIT = 200;
+/**
+ * Matchmaking band: when either player is below the open-matchmaking
+ * threshold, the two stored ratings must be at most this far apart
+ * (inclusive). Streamed official duels never paired players more than 199
+ * apart below a displayed 2000; whether exactly 200 is allowed is unknown.
+ */
+export const DUEL_MATCHMAKING_RATING_BAND = 200;
+/**
+ * Stored rating (displayed 2000, since the client shows 1500 + stored) at or
+ * above which the band no longer applies. When both players have reached it
+ * they can be paired whatever their gap: in streamed official duels, players
+ * of a displayed 2300 or more never met anyone below 2000, yet their opponents
+ * were drawn from the same distribution at every rating (an ~11k player still
+ * met ~2.3k opponents), with no preference for closer ratings.
+ */
+export const DUEL_OPEN_MATCHMAKING_STORED_RATING = 500;
 const DUEL_RATING_CENTER = 16;
 const DUEL_RATING_SLOPE = 0.0114;
 
 /**
- * Official Royal Duel gain. The live service matches players within a
- * +/-200 rating band and applies a linear approximation of the ELO curve.
- * Clamping the difference keeps direct record updates and test games in the
- * same 14-18 gain range as normal matchmaking.
+ * Official Royal Duel pairing rule on stored ratings. Below a displayed 2000
+ * the live service keeps a hard +/-200 band, and the band also applies across
+ * the 2000 line, so a player below 2000 only meets players within 200 of
+ * them. Two players at a displayed 2000 or more can always meet. No widening
+ * with waiting time was observed (official waits were about 0.5-1 s), and
+ * repeat opponents are allowed.
+ */
+export function canMatchDuel(
+  waitingRating: number,
+  joiningRating: number,
+): boolean {
+  return (
+    Math.abs(waitingRating - joiningRating) <= DUEL_MATCHMAKING_RATING_BAND ||
+    Math.min(waitingRating, joiningRating) >=
+      DUEL_OPEN_MATCHMAKING_STORED_RATING
+  );
+}
+
+/**
+ * Official Royal Duel gain: a linear approximation of the ELO curve. Below a
+ * displayed 2000 matchmaking keeps opponents within +/-200, so the observed
+ * gains stay in the 14-18 range. Players at a displayed 2000 or more can be
+ * paired at any gap; clamping the difference keeps those games, direct record
+ * updates, and test games in the same 14-18 range.
  */
 export function duelWinnerGain(
   winnerRating: number,
@@ -85,6 +130,11 @@ export function recordDuel(store: Store, game: Game): void {
   });
 }
 
+/**
+ * Joins the first waiting duel room, in store order, whose player can be
+ * paired with the joining user under canMatchDuel. Eligible rooms are not
+ * ranked by rating closeness.
+ */
 export function matchDuel(
   store: Store,
   userId: string,
@@ -107,10 +157,7 @@ export function matchDuel(
       store.get<DuelRecord>(
         `records/${room.users[0].id}`,
       )?.rating ?? 0;
-    if (
-      Math.abs(waitingRating - joiningRating) >
-      DUEL_RATING_DIFFERENCE_LIMIT
-    ) {
+    if (!canMatchDuel(waitingRating, joiningRating)) {
       continue;
     }
     const roomId = path.split('/')[3];

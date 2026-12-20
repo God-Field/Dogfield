@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../store.ts';
 import {
-  DUEL_RATING_DIFFERENCE_LIMIT,
+  DUEL_MATCHMAKING_RATING_BAND,
+  DUEL_OPEN_MATCHMAKING_STORED_RATING,
   applyDuelRatingGains,
+  canMatchDuel,
 } from '../rooms/duel.ts';
 import { RoomService } from '../rooms/service.ts';
 import { Random } from '../random.ts';
@@ -139,7 +141,7 @@ test('duel rating uses the linear formula at every band boundary', () => {
   }
 });
 
-test('duel rating clamps differences outside the matchmaking band', () => {
+test('duel rating clamps differences beyond 200 rating points', () => {
   for (const ratingDifference of [-1000, 1000]) {
     const game = createDuelGame({
       winnerRating: 0,
@@ -152,50 +154,147 @@ test('duel rating clamps differences outside the matchmaking band', () => {
   }
 });
 
+// Queues each user for a duel in order, after storing the given ratings, and
+// returns the room id each one was placed in.
+const queueDuels = (ratings) => {
+  const store = new Store();
+  for (const [userId, rating] of Object.entries(ratings)) {
+    store.set(`records/${userId}`, { rating, gameCount: 1 });
+  }
+  const roomService = new RoomService(store, {
+    random: new Random(1),
+  });
+  return Object.fromEntries(
+    Object.keys(ratings).map((userId) => [
+      userId,
+      roomService.invoke('create-room', userId, {
+        mode: 'duel',
+        userName: userId,
+      }).roomId,
+    ]),
+  );
+};
+
+test('the open-matchmaking threshold is a displayed 2000', () => {
+  assert.equal(DUEL_MATCHMAKING_RATING_BAND, 200);
+  assert.equal(1500 + DUEL_OPEN_MATCHMAKING_STORED_RATING, 2000);
+});
+
+test('duel pairing keeps a +/-200 band below a displayed 2000', () => {
+  for (const [waitingRating, joiningRating] of [
+    [0, 0],
+    [0, 200],
+    [-200, 0],
+    [299, 499],
+    [499, 299],
+    [-650, -451],
+  ]) {
+    assert.equal(
+      canMatchDuel(waitingRating, joiningRating),
+      true,
+      `${waitingRating} vs ${joiningRating}`,
+    );
+  }
+  for (const [waitingRating, joiningRating] of [
+    [0, 201],
+    [-201, 0],
+    [298, 499],
+    [499, 298],
+    [-1000, 1000],
+  ]) {
+    assert.equal(
+      canMatchDuel(waitingRating, joiningRating),
+      false,
+      `${waitingRating} vs ${joiningRating}`,
+    );
+  }
+});
+
+test('duel pairing keeps the band across the displayed 2000 line', () => {
+  // Displayed 1999 against displayed 2500.
+  assert.equal(canMatchDuel(499, 1000), false);
+  assert.equal(canMatchDuel(1000, 499), false);
+  // Displayed 1999 against displayed 2199 is still inside the band.
+  assert.equal(canMatchDuel(499, 699), true);
+  assert.equal(canMatchDuel(499, 700), false);
+});
+
+test('duel pairing has no band when both players are at a displayed 2000+', () => {
+  for (const [waitingRating, joiningRating] of [
+    [500, 500],
+    [500, 701],
+    [9500, 800],
+    [800, 9500],
+    [500, 100000],
+  ]) {
+    assert.equal(
+      canMatchDuel(waitingRating, joiningRating),
+      true,
+      `${waitingRating} vs ${joiningRating}`,
+    );
+  }
+});
+
 test('duel matchmaking allows pairs at the band edges', () => {
   for (const [firstRating, secondRating] of [
-    [0, DUEL_RATING_DIFFERENCE_LIMIT],
-    [-DUEL_RATING_DIFFERENCE_LIMIT, 0],
+    [0, DUEL_MATCHMAKING_RATING_BAND],
+    [-DUEL_MATCHMAKING_RATING_BAND, 0],
+    [200, 400],
+    [299, 499],
   ]) {
-    const store = new Store();
-    store.set('records/first', { rating: firstRating, gameCount: 1 });
-    store.set('records/second', { rating: secondRating, gameCount: 1 });
-    const roomService = new RoomService(store, {
-      random: new Random(1),
-    });
-    const firstRoom = roomService.invoke('create-room', 'first', {
-      mode: 'duel',
-      userName: 'First',
-    });
-    const secondRoom = roomService.invoke('create-room', 'second', {
-      mode: 'duel',
-      userName: 'Second',
-    });
-    assert.equal(firstRoom.roomId, secondRoom.roomId);
+    const rooms = queueDuels({ first: firstRating, second: secondRating });
+    assert.equal(rooms.first, rooms.second, `${firstRating} vs ${secondRating}`);
   }
 });
 
 test('duel matchmaking rejects pairs outside the band', () => {
   for (const [firstRating, secondRating] of [
-    [0, DUEL_RATING_DIFFERENCE_LIMIT + 1],
-    [-(DUEL_RATING_DIFFERENCE_LIMIT + 1), 0],
+    [0, DUEL_MATCHMAKING_RATING_BAND + 1],
+    [-(DUEL_MATCHMAKING_RATING_BAND + 1), 0],
+    [298, 499],
+    [499, 1000],
+    [1000, 499],
   ]) {
-    const store = new Store();
-    store.set('records/first', { rating: firstRating, gameCount: 1 });
-    store.set('records/second', { rating: secondRating, gameCount: 1 });
-    const roomService = new RoomService(store, {
-      random: new Random(1),
-    });
-    const firstRoom = roomService.invoke('create-room', 'first', {
-      mode: 'duel',
-      userName: 'First',
-    });
-    const secondRoom = roomService.invoke('create-room', 'second', {
-      mode: 'duel',
-      userName: 'Second',
-    });
-    assert.notEqual(firstRoom.roomId, secondRoom.roomId);
+    const rooms = queueDuels({ first: firstRating, second: secondRating });
+    assert.notEqual(
+      rooms.first,
+      rooms.second,
+      `${firstRating} vs ${secondRating}`,
+    );
   }
+});
+
+test('duel matchmaking pairs any two players at a displayed 2000+', () => {
+  for (const [firstRating, secondRating] of [
+    [500, 500],
+    [9500, 800],
+    [800, 9500],
+    [500, 2000],
+  ]) {
+    const rooms = queueDuels({ first: firstRating, second: secondRating });
+    assert.equal(rooms.first, rooms.second, `${firstRating} vs ${secondRating}`);
+  }
+});
+
+test('duel matchmaking joins the first eligible room, not the closest', () => {
+  // The two waiting players are 399 apart, so they cannot meet each other.
+  // The joining player is 199 from one and 200 from the other.
+  const inCreationOrder = queueDuels({ low: 0, high: 399, joining: 199 });
+  assert.notEqual(inCreationOrder.low, inCreationOrder.high);
+  assert.equal(inCreationOrder.joining, inCreationOrder.low);
+  const reversed = queueDuels({ high: 399, low: 0, joining: 199 });
+  assert.notEqual(reversed.low, reversed.high);
+  assert.equal(reversed.joining, reversed.high);
+  // A joining player at 550 (displayed 2050) can meet a waiting 400 through
+  // the band and a waiting 9500 through open matchmaking; the two waiting
+  // players cannot meet each other. The first room wins either way, even when
+  // it holds the far stronger player.
+  const bandFirst = queueDuels({ near: 400, top: 9500, joining: 550 });
+  assert.notEqual(bandFirst.near, bandFirst.top);
+  assert.equal(bandFirst.joining, bandFirst.near);
+  const openFirst = queueDuels({ top: 9500, near: 400, joining: 550 });
+  assert.notEqual(openFirst.near, openFirst.top);
+  assert.equal(openFirst.joining, openFirst.top);
 });
 
 test('duel records store the relative rating without the display offset', () => {
