@@ -80,11 +80,18 @@ function getAttackTargeting(
   }
 
   const danger = ability === 'danger';
-  const redundantCurseRemovalTarget =
+  const redundantSelfTarget =
     command.targetPlayerId === player.id &&
-    (ability === 'removeMildCurses' || ability === 'removeAllCurses');
+    [
+      'removeMildCurses',
+      'removeAllCurses',
+      'boostHP',
+      'boostMP',
+      'boostCP',
+      'setGuardian',
+    ].includes(ability);
   const hasRequestedTarget = command.targetPlayerId !== undefined &&
-    !redundantCurseRemovalTarget;
+    !redundantSelfTarget;
   const directTarget = definition.isDirectTargetCommand(guardian) ||
     convertsMPToAttack ||
     (!guardian && (ability === 'boostMPAndAddCurse' || hasRequestedTarget));
@@ -626,12 +633,21 @@ export class Battle {
   }
 
   selectCommandItems(player: Player, command: Command, defense: boolean) {
+    const selection = this.trySelectCommandItems(player, command, defense);
+    requireValue(selection);
+    return selection;
+  }
+
+  /** The cards of a command, or `null` when it is not allowed. */
+  trySelectCommandItems(player: Player, command: Command, defense: boolean) {
     const selectedItemIds = command.itemIds ?? [];
-    requireValue(
-      Array.isArray(selectedItemIds) &&
-        selectedItemIds.every(Number.isInteger) &&
-        new Set(selectedItemIds).size === selectedItemIds.length,
-    );
+    if (
+      !Array.isArray(selectedItemIds) ||
+      !selectedItemIds.every(Number.isInteger) ||
+      new Set(selectedItemIds).size !== selectedItemIds.length
+    ) {
+      return null;
+    }
     let virtualModelId = 0;
     const usesVirtualSlot = selectedItemIds.includes(0) && !defense;
     if (usesVirtualSlot) {
@@ -655,16 +671,19 @@ export class Battle {
             (itemSlot) => itemSlot.id === itemId && itemSlot.modelId > 0,
           ),
     );
-    requireValue(selectedSlots.every((slot): slot is Slot => !!slot));
+    if (!selectedSlots.every((slot): slot is Slot => !!slot)) {
+      return null;
+    }
     const itemDefinitions = selectedSlots.map((itemSlot) =>
       this.getSlotDefinition(itemSlot),
     );
     if (
       !defense &&
       itemDefinitions[0]?.ability === 'sell' &&
-      selectedSlots.length > 1
+      selectedSlots.length > 1 &&
+      selectedSlots[1]!.used === true
     ) {
-      requireValue(selectedSlots[1]!.used !== true);
+      return null;
     }
     const incomingDefinitions =
       this.attack === undefined
@@ -677,26 +696,26 @@ export class Battle {
     );
     const selectedDefinitions: ItemDefinition[] = [];
     for (const definition of itemDefinitions) {
-      requireValue(
-        engine.canApplyCommand(selectedDefinitions, definition, context),
-      );
+      if (!engine.canApplyCommand(selectedDefinitions, definition, context)) {
+        return null;
+      }
       selectedDefinitions.push(definition);
     }
-    requireValue(
-      engine.validateItemAction({
-        models: itemDefinitions,
-        availableMp: player.mp,
-        mode: context.mode,
-        hasSpecialItemCommand:
-          !defense &&
-          getOccupiedItemSlots(player).some(
-            (itemSlot) =>
-              this.getSlotDefinition(itemSlot).category ===
-              engine.CategoryWeapons,
-          ),
-      }) === null,
-    );
-    requireValue(!('bought' in command) || defense);
+    const problem = engine.validateItemAction({
+      models: itemDefinitions,
+      availableMp: player.mp,
+      mode: context.mode,
+      hasSpecialItemCommand:
+        !defense &&
+        getOccupiedItemSlots(player).some(
+          (itemSlot) =>
+            this.getSlotDefinition(itemSlot).category ===
+            engine.CategoryWeapons,
+        ),
+    });
+    if (problem !== null || ('bought' in command && !defense)) {
+      return null;
+    }
     return {
       slots: cloneState(selectedSlots),
       definitions: selectedSlots.map((itemSlot) =>
@@ -890,9 +909,8 @@ export class Battle {
           this.addPlaceholderSlot(player);
         }
       }
-      this.finishTurn({
-        gift: ability === 'sacrifice',
-      });
+      // Discarded cards leave no pending refill. A Sun Amulet used up by the disease of this turn does, and earns its card.
+      this.finishTurn();
       return;
     }
     if (ability === 'sell') {

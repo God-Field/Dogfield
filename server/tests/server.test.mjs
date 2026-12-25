@@ -2959,6 +2959,23 @@ test('Earth guardian does not conjure Discard or Sacrifice', () => {
   assert.equal(inspectedGuardianPool, true);
 });
 
+// Official: 6 of 6 recorded cases. Discarded cards earn nothing.
+test('after Discard, a Sun Amulet used up by the disease of that turn earns a card', () => {
+  const amulet = itemCatalog.models.find((item) => item.ability === 'revive').id;
+  for (const hp of [1, 40]) {
+    const player = createPlayerFixture(1, [113, 114, amulet]);
+    player.hp = hp;
+    player.curses = ['cold'];
+    const game = createGameFixture([player, createPlayerFixture(2, [113])]);
+    new Battle(game, new Random(3)).submit('u1', { itemIds: [0, 1, 2] });
+    const revived = game.events.some((event) => event.action === 'revive');
+    assert.equal(revived, hp === 1);
+    assert.equal(game.events.filter((event) => event.action === 'gift').length, revived ? 1 : 0);
+    assert.equal(game.attackTurnPlayerId, 2);
+    if (!revived) assert.deepEqual(player.items.map((slot) => slot.modelId), [amulet]);
+  }
+});
+
 test('Earth guardian Buy and Sell resolve through the trade flow', () => {
   class EarthTradeRandom extends Random {
     constructor(seed, itemModelId, saleModelId = 113) {
@@ -2983,29 +3000,42 @@ test('Earth guardian Buy and Sell resolve through the trade flow', () => {
     }
   }
 
-  const buyerOwner = createPlayerFixture(1, [6]);
-  const buyerSeller = createPlayerFixture(2, [113]);
-  buyerOwner.guardian = 'earth';
-  const buyGame = createGameFixture([buyerOwner, buyerSeller]);
-  buyGame.attackTurnPlayerId = 2;
-  const buyBattle = new Battle(buyGame, new EarthTradeRandom(1, 5));
-  buyBattle.finishTurn({ gift: false });
-  assert.deepEqual(buyGame.attacks?.[0]?.itemModelIds, [5]);
-  buyBattle.submit('u2', {});
-  assert.ok(
-    buyGame.events.some((event) => event.action === 'buy'),
-    'Earth Buy should offer an item',
-  );
-  assert.ok(
-    buyGame.events.some(
-      (event) => event.action === 'setBought' && event.bought === true,
-    ),
-    'guardian Earth should auto-confirm its Buy',
-  );
-  assert.ok(
-    buyerOwner.items.some((itemSlot) => itemSlot.modelId === 113),
-    'the purchased item moves to the guardian owner',
-  );
+  // Official: in 13 of 13 recorded cases the server stops and asks a person (1 refused).
+  // The guardian of an official bot buys at once (8 of 8).
+  for (const [isBot, bought] of [[false, true], [false, false], [true, true]]) {
+    const buyerOwner = createPlayerFixture(1, [6]);
+    const buyerSeller = createPlayerFixture(2, [113]);
+    buyerOwner.guardian = 'earth';
+    buyerOwner.isBot = isBot;
+    const buyGame = createGameFixture([buyerOwner, buyerSeller]);
+    buyGame.attackTurnPlayerId = 2;
+    const buyBattle = new Battle(buyGame, new EarthTradeRandom(1, 5));
+    buyBattle.finishTurn({ gift: false });
+    assert.deepEqual(buyGame.attacks?.[0]?.itemModelIds, [5]);
+    buyBattle.submit('u2', {});
+    assert.ok(
+      buyGame.events.some((event) => event.action === 'buy'),
+      'Earth Buy should offer an item',
+    );
+    if (!isBot) {
+      assert.ok(!buyGame.events.some((event) => event.action === 'setBought'));
+      assert.equal(buyGame.attacks[0].buyingItemModelId, 113);
+      assert.equal(buyBattle.expectedCommandPlayerId, 1, 'the owner of the guardian is asked');
+      assert.equal(buyerOwner.cp, 20);
+      buyBattle.submit('u1', { bought });
+    }
+    assert.ok(
+      buyGame.events.some((event) => event.action === 'setBought' && Boolean(event.bought) === bought),
+    );
+    assert.equal(
+      buyerOwner.items.some((itemSlot) => itemSlot.modelId === 113), bought,
+      'a purchased item moves to the guardian owner',
+    );
+    assert.equal((buyerSeller.items ?? []).some((itemSlot) => itemSlot.modelId === 113), !bought);
+    assert.equal(buyerOwner.cp < 20, bought);
+    assert.equal(buyGame.attacks, undefined, 'the interrupted turn ends after the answer');
+    assert.equal(buyGame.attackTurnPlayerId, 1);
+  }
 
   const sellOwner = createPlayerFixture(1, [6]);
   const sellBuyer = createPlayerFixture(2, [113]);
