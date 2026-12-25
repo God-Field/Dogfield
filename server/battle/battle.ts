@@ -1618,6 +1618,8 @@ export class Battle {
     return botAI.botCommand(this);
   }
 }
+export type BattleOpener = (game: Game, random?: Random) => Battle;
+
 export function openBattle(
   game: Game,
   random: Random = new Random(),
@@ -1631,10 +1633,13 @@ export function startBattle(
     random = new Random(),
     tiebreakGF = null,
     stepBots = false,
+    open = openBattle,
   }: {
     random?: Random;
     tiebreakGF?: number | null;
     stepBots?: boolean;
+    /** Another engine for the bots' first turns. */
+    open?: BattleOpener;
   } = {},
 ) {
   const players = random.shuffle('playerOrder', users).map((user, index) => ({
@@ -1664,7 +1669,7 @@ export function startBattle(
     game.tiebreakGF = tiebreakGF;
   }
 
-  const battle = openBattle(game, random);
+  const battle = open(game, random);
   for (
     let slotIndex = 0;
     slotIndex < engine.INITIAL_ITEM_COUNT;

@@ -16,6 +16,8 @@ The browser client sends actions to `POST /api/functions/<action>` with a local 
 
 The server saves accounts, rooms, chat, bans, and Duel records to `.local-server/state.json`. This JSON store and local bearer accounts replace Firestore and Firebase Auth. They do not share production accounts or data.
 
+`SERVER_PLUGIN` names a module whose default export may have `openBattle`, another engine with the same rules for the rooms, and `botPlayer`, which moves the computer players of the games it wants (`BotPlayer` in `server/rooms/service.ts`). When the bot player fails or chooses an illegal move, the built-in bot moves.
+
 Static files under `/images/` and `/audio/` use `Cache-Control: max-age=2592000`; other static files use `max-age=3600`, matching godfield.net. API responses remain `no-store`.
 
 | Route | Purpose |

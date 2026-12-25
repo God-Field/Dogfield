@@ -1,8 +1,8 @@
-import type { Room, RoomPayload, Game, DuelRecord } from '../types.ts';
+import type { Command, Room, RoomPayload, Game, DuelRecord } from '../types.ts';
 import { Store } from '../store.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { engine } from '../engine.ts';
-import { openBattle, startBattle, type Battle } from '../battle/battle.ts';
+import { openBattle, startBattle, type Battle, type BattleOpener } from '../battle/battle.ts';
 import {
   makeEntry,
   selectGameUsers,
@@ -84,20 +84,41 @@ function roomActivityChanged(previousRoom: Room, nextRoom: Room): boolean {
   );
 }
 
+/** Plays the computer players of some games in place of the built-in bot. */
+export interface BotPlayer {
+  /** Whether it plays at a table with these players. The answer must stay the same during a game. */
+  plays(players: readonly { isBot?: boolean }[]): boolean;
+  /** The move of `playerId`. `path` names the room. If it fails, the built-in bot moves. */
+  decide(path: string, game: Game, playerId: number): Promise<Command>;
+  /** Shows it every state of its games, also between its own moves. */
+  see?(path: string, game: Game): void;
+  close?(): Promise<void>;
+}
+
 export class RoomService {
   constructor(
     readonly store: Store,
     {
       random = new Random(),
+      openBattle: open = openBattle,
+      botPlayer,
     }: {
       random?: Random;
+      openBattle?: BattleOpener;
+      botPlayer?: BotPlayer;
     } = {},
   ) {
     this.random = random;
+    this.openBattle = open;
+    this.botPlayer = botPlayer;
     this.publishUserCounts();
   }
 
   readonly random: Random;
+  private readonly openBattle: BattleOpener;
+  private readonly botPlayer?: BotPlayer;
+  /** Rooms where the bot player is thinking. */
+  private readonly thinking = new Set<string>();
   lastUserCountPublishAt = 0;
 
   path(mode: string, roomId: string) {
@@ -123,6 +144,9 @@ export class RoomService {
     }
     this.store.set(path, room);
     this.store.save();
+    if (room.game && this.botPlayer?.see && this.botPlayer.plays(room.game.players)) {
+      this.botPlayer.see(path, structuredClone(room.game));
+    }
   }
 
   publishUserCounts(now = Date.now()) {
@@ -292,7 +316,11 @@ export class RoomService {
           if (payload.updateCount !== undefined) {
             requireValue(payload.updateCount === room.game.updateCount);
           }
-          this.openRoomBattle(room.game).submit(userId, payload.command, true);
+          this.openRoomBattle(room.game).submit(
+            userId,
+            payload.command,
+            !this.botPlayer?.plays(room.game.players),
+          );
           touchMember(member, mode);
           this.resetRoomSettingsAfterGame(room, mode);
           if (mode === 'duel' && room.game.isOver) {
@@ -422,7 +450,7 @@ export class RoomService {
   }
 
   private openRoomBattle(game: Game): Battle {
-    return openBattle(game, this.random);
+    return this.openBattle(game, this.random);
   }
 
   private resetRoomSettingsAfterGame(room: Room, mode: string): void {
@@ -466,7 +494,8 @@ export class RoomService {
     room.game = startBattle(users, {
       random: this.random,
       tiebreakGF: room.tiebreakGF,
-      stepBots: true,
+      stepBots: !this.botPlayer?.plays(users),
+      open: this.openBattle,
     });
     delete room.entries;
   }
@@ -570,38 +599,89 @@ export class RoomService {
   }
 
   advanceBotTurns() {
-    for (const [path, storedRoom] of this.store.roomDocuments()) {
-      try {
-        if (!storedRoom.game || storedRoom.game.isOver) {
-          continue;
-        }
-        const room = this.store.getRoomForUpdate(path);
-        if (!room?.game) {
-          continue;
-        }
-        const game = room.game;
-        const battle = this.openRoomBattle(game);
-        const botChoice = battle.botCommand();
-        if (!botChoice) {
-          continue;
-        }
-        try {
-          battle.submitPlayerCommand(botChoice.player.id, botChoice.command);
-        } catch (error) {
-          if (!(error instanceof HttpError)) {
-            console.error(`Error executing bot command in ${path}:`, error);
-          }
-          continue;
-        }
-        if (path.startsWith('modes/duel/') && game.isOver) {
-          this.recordDuel(game);
-        }
-        const [, mode, , roomId] = path.split('/');
-        this.resetRoomSettingsAfterGame(room, mode);
-        this.publish(mode, roomId, room);
-      } catch (error) {
-        console.error(`Error advancing bot turns for room ${path}:`, error);
+    for (const [path, { game }] of this.store.roomDocuments()) {
+      if (!game || game.isOver) {
+        continue;
       }
+      if (this.botPlayer?.plays(game.players)) {
+        void this.askBotPlayer(this.botPlayer, path, game);
+      } else {
+        this.playBotTurn(path);
+      }
+    }
+  }
+
+  private async askBotPlayer(botPlayer: BotPlayer, path: string, game: Game): Promise<void> {
+    if (this.thinking.has(path)) {
+      return;
+    }
+    this.thinking.add(path);
+    try {
+      const seen = structuredClone(game);
+      const battle = this.openRoomBattle(seen);
+      const player = battle.findPlayer(battle.expectedCommandPlayerId);
+      if (!player?.isBot) {
+        return;
+      }
+      // Nobody decides for a confused player.
+      if ((player.confusionCount ?? 0) > 0 && !battle.attack) {
+        this.playBotTurn(path);
+        return;
+      }
+      let command: Command | undefined;
+      try {
+        command = await botPlayer.decide(path, seen, player.id);
+      } catch (error) {
+        console.error(`Bot player failed in ${path}:`, error);
+      }
+      this.playBotTurn(path, { playerId: player.id, updateCount: seen.updateCount, command });
+    } catch (error) {
+      console.error(`Error advancing bot turns for room ${path}:`, error);
+    } finally {
+      this.thinking.delete(path);
+    }
+  }
+
+  /** Plays `chosen`, which was decided on an earlier look at the game, or the move of the built-in bot. */
+  private playBotTurn(
+    path: string,
+    chosen?: { playerId: number; updateCount: number; command?: Command },
+  ): void {
+    try {
+      const room = this.store.getRoomForUpdate(path);
+      if (!room?.game || room.game.isOver) {
+        return;
+      }
+      const game = room.game;
+      if (chosen && chosen.updateCount !== game.updateCount) {
+        return;
+      }
+      const battle = this.openRoomBattle(game);
+      const botChoice = chosen?.command
+        ? { player: battle.requirePlayer(chosen.playerId), command: chosen.command }
+        : battle.botCommand();
+      if (!botChoice) {
+        return;
+      }
+      try {
+        battle.submitPlayerCommand(botChoice.player.id, botChoice.command);
+      } catch (error) {
+        if (!(error instanceof HttpError)) {
+          console.error(`Error executing bot command in ${path}:`, error);
+        } else if (chosen?.command) {
+          console.error(`Bot player chose an illegal move in ${path}`);
+          this.playBotTurn(path);
+        }
+        return;
+      }
+      if (path.startsWith('modes/duel/') && game.isOver) {
+        this.recordDuel(game);
+      }
+      const [, mode, , roomId] = path.split('/');
+      this.resetRoomSettingsAfterGame(room, mode);
+      this.publish(mode, roomId, room);
+    } catch (error) {
+      console.error(`Error advancing bot turns for room ${path}:`, error);
     }
   }
 }
