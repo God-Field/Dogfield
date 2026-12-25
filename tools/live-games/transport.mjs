@@ -72,6 +72,9 @@ function toPlain(value) {
   return value;
 }
 
+/** A request the server never answers must not block a live match for minutes. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export class HttpError extends Error {
   constructor(action, status, body) {
     super(`${action} failed with HTTP ${status}${body ? `: ${body}` : ''}`);
@@ -97,6 +100,7 @@ export class LiveTransport {
     this.channelSequence = 0;
     this.lastChannelUpdate = null;
     this.stopped = false;
+    this.watchId = 0;
   }
 
   async signIn() {
@@ -184,11 +188,17 @@ export class LiveTransport {
   }
 
   async authorizedFetch(action, url, options) {
+    // Read the token for each attempt: both calls below can replace it
+    const send = () => fetch(url, {
+      ...options,
+      headers: {...options.headers, Authorization: `Bearer ${this.idToken}`},
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
     await this.ensureToken();
-    let response = await fetch(url, options);
+    let response = await send();
     if (response.status === 401) {
       await this.refreshAuth();
-      response = await fetch(url, options);
+      response = await send();
     }
     return response;
   }
@@ -199,10 +209,7 @@ export class LiveTransport {
     const started = Date.now();
     const response = await this.authorizedFetch(action, url, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.idToken}`,
-        'Content-Type': 'application/json',
-      },
+      headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(plain),
     });
     const text = await response.text();
@@ -236,7 +243,6 @@ export class LiveTransport {
     const started = Date.now();
     const response = await this.authorizedFetch('firestore.get', url, {
       method: 'GET',
-      headers: {Authorization: `Bearer ${this.idToken}`},
     });
     const text = await response.text();
     let raw = null;
@@ -285,7 +291,6 @@ export class LiveTransport {
     const started = Date.now();
     const response = await this.authorizedFetch('firestore.list', url, {
       method: 'GET',
-      headers: {Authorization: `Bearer ${this.idToken}`},
     });
     const text = await response.text();
     let body = null;
@@ -322,10 +327,13 @@ export class LiveTransport {
 
   async watchRoom(roomId, onSnapshot, {onMissing, intervalMs = this.pollIntervalMs} = {}) {
     this.stopped = false;
+    // A watch that was stopped during a slow read must not wake up when the next one starts
+    const watchId = ++this.watchId;
     let missingReported = false;
     while (!this.stopped) {
       const started = Date.now();
       const result = await this.readRoom(roomId);
+      if (this.stopped || watchId !== this.watchId) break;
       if (!result.exists) {
         if (!missingReported) {
           missingReported = true;
@@ -364,6 +372,7 @@ export class LiveTransport {
       const wait = Math.max(0, intervalMs - (Date.now() - started));
       if (this.stopped) break;
       await new Promise(resolve => setTimeout(resolve, wait));
+      if (watchId !== this.watchId) break;
     }
     return null;
   }
