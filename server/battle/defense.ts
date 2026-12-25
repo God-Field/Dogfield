@@ -73,7 +73,8 @@ export function resolveDefenseCommand(
   if (initialDefinition.ability === 'buy') {
     requireValue(selectedSlots.length === 0);
     battle.offerPurchase(attacker, defender);
-    if (battle.attack?.guardian && battle.attack.buyingItemModelId) {
+    // The guardian of an official bot buys at once; a person is asked, as for their own Buy.
+    if (attacker.isBot && battle.attack?.guardian && battle.attack.buyingItemModelId) {
       battle.confirmPurchase(attacker, { bought: true });
     }
     return;

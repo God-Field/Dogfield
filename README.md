@@ -34,6 +34,7 @@ Flash runs on the bundled Ruffle build. See [Flash](docs/FLASH.md) and [Android]
 | `HOST`, `PORT` | `0.0.0.0`, `8787` | Listen address |
 | `DATA_DIR` | `.local-server` | Saved state |
 | `ALLOWED_ORIGINS` | - | Extra allowed web origins |
+| `SERVER_PLUGIN` | - | Module with another battle engine or bot player for the rooms, see [architecture](docs/ARCHITECTURE.md) |
 | `FLASH_PORT` | `58001` | Flash Projector TCP port (`0` disables) |
 
 ## Development

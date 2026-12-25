@@ -79,12 +79,20 @@ export function applyItemEffect(
     case 'addCurse':
       battle.addCurse(target, definition.curse?.key, true);
       break;
-    case 'setGuardian':
-      target.guardian = battle.random.pick('guardian', guardianNames);
+    case 'setGuardian': {
+      const activeGuardians = new Set(
+        battle.alive.map((player) => player.guardian).filter(Boolean),
+      );
+      const availableGuardians = guardianNames.filter(
+        (guardian) => !activeGuardians.has(guardian),
+      );
+      const pool = availableGuardians.length > 0 ? availableGuardians : guardianNames;
+      target.guardian = battle.random.pick('guardian', pool);
       battle.emit('setGuardian', {
         guardian: target.guardian,
       });
       break;
+    }
     case 'removeItems':
     case 'removeUsedMiracles': {
       const isUsedMiracleRemoval = definition.ability === 'removeUsedMiracles';

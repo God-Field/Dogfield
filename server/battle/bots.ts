@@ -449,15 +449,7 @@ export function isValidBotCommand(
     return typeof command.bought === 'boolean' &&
       (command.itemIds === undefined || command.itemIds.length === 0);
   }
-  try {
-    battle.selectCommandItems(player, command, pendingAttack !== undefined);
-    return true;
-  } catch (error) {
-    if (!(error instanceof Error) || !('status' in error)) {
-      throw error;
-    }
-    return false;
-  }
+  return battle.trySelectCommandItems(player, command, pendingAttack !== undefined) !== null;
 }
 
 function getBotTeammates(battle: Battle, player: Player): Player[] {

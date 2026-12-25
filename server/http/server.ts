@@ -12,8 +12,10 @@ import { STATUS_CODES } from 'node:http';
 import { Store } from '../store.ts';
 import {
   RoomService,
+  type BotPlayer,
   USER_COUNT_REFRESH_INTERVAL_MS,
 } from '../rooms/service.ts';
+import type { BattleOpener } from '../battle/battle.ts';
 import { AccountService } from '../accounts.ts';
 import { HttpError, requireValue } from '../errors.ts';
 import { registerDocumentRoutes } from './documents.ts';
@@ -75,7 +77,7 @@ function addCrossOriginHeaders(
   }
 }
 
-interface ServerOptions {
+export interface ServerOptions {
   store?: Store;
   botInterval?: number;
   assets?: string;
@@ -83,6 +85,9 @@ interface ServerOptions {
   flashAssets?: string;
   flashStartingCredits?: number;
   flashRuffle?: string;
+  /** Another engine for the rooms, with the same rules as `Battle`. */
+  openBattle?: BattleOpener;
+  botPlayer?: BotPlayer;
 }
 export async function createServer({
   store = new Store(),
@@ -92,8 +97,10 @@ export async function createServer({
   flashAssets = resolve(repositoryRoot, 'public/flash/assets'),
   flashStartingCredits = 1000,
   flashRuffle = defaultRuffleDirectory,
+  openBattle,
+  botPlayer,
 }: ServerOptions = {}) {
-  const rooms = new RoomService(store);
+  const rooms = new RoomService(store, { openBattle, botPlayer });
   const accounts = new AccountService(store);
   const flash = new FlashService(undefined, new FlashAccounts(store, flashStartingCredits));
   const crossOriginAllowlist = new Set([
@@ -289,6 +296,7 @@ export async function createServer({
       clearInterval(botTimer);
     }
     clearInterval(userCountTimer);
+    await botPlayer?.close?.();
   });
   if (!store.get('status/user_count')) {
     store.set('status/user_count', {

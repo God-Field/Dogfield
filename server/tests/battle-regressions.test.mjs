@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle } from '../battle/battle.ts';
 import { Random } from '../random.ts';
-import { getItemDefinition } from '../engine.ts';
+import { engine, getItemDefinition, itemCatalog } from '../engine.ts';
+import { getMoonItemPool } from '../battle/guardians.ts';
 import { HttpError } from '../errors.ts';
 
 const createPlayer = (playerId, modelIds = []) => ({
@@ -1364,5 +1365,172 @@ test('guardian attacks with no living enemies do not throw and finish safely', (
     battle.submit(actingPlayer.userId, {});
   });
   assert.equal(game.isOver, true);
+});
+
+test('disguised self-target boostHP and boostMP suppress setTargetPlayer while opponent-target emits it', () => {
+  const selfGame = createGame([
+    {
+      id: 1,
+      userId: 'user-1',
+      name: 'Player 1',
+      hp: 30,
+      mp: 10,
+      cp: 10,
+      curses: ['dream'],
+      items: [
+        { id: 1, modelId: 192, fakeModelId: 202 }, // Heart Dew disguised as Thump-thump Tear
+        { id: 2, modelId: 195, fakeModelId: 198 }, // Smile Flower disguised as Heaven Herb
+      ],
+    },
+    createPlayer(2, [6]),
+  ]);
+
+  const b1 = new Battle(selfGame, new FixtureRandom(1));
+  b1.submit('user-1', { itemIds: [1], targetPlayerId: 1 });
+  assert.equal(selfGame.events.some((e) => e.action === 'setTargetPlayer'), false);
+  assert.equal(selfGame.events.some((e) => e.action === 'boostHP'), true);
+  assert.equal(selfGame.players[0].hp, 40);
+
+  // Now target opponent with boostMP (Smile Flower) -> should emit setTargetPlayer and heal opponent
+  const oppGame = createGame([
+    {
+      id: 1,
+      userId: 'user-1',
+      name: 'Player 1',
+      hp: 30,
+      mp: 10,
+      cp: 10,
+      items: [{ id: 1, modelId: 195 }],
+    },
+    createPlayer(2, [6]),
+  ]);
+  const b2 = new Battle(oppGame, new FixtureRandom(1));
+  b2.submit('user-1', { itemIds: [1], targetPlayerId: 2 });
+  assert.equal(oppGame.events.some((e) => e.action === 'setTargetPlayer' && e.playerId === 2), true);
+  b2.submit('user-2', {});
+  assert.equal(oppGame.events.some((e) => e.action === 'boostMP'), true);
+  assert.equal(oppGame.players[1].mp, 55);
+});
+
+test('Rainbow Curtain converts Darkness attack to non-lethal normal HP loss', () => {
+  const darkWeapon = itemCatalog.find((d) => d.name === "Death's Scythe");
+  const rc = itemCatalog.find((d) => d.ability === 'filterAtkElement');
+  const armor = itemCatalog.find((d) => d.category === engine.CategoryArmor && !d.element && d.defense > 0 && d.defense < darkWeapon.attack);
+  assert.ok(darkWeapon && rc && armor);
+
+  const p1 = createPlayer(1, [darkWeapon.id]);
+  const p2 = createPlayer(2, [rc.id, armor.id]);
+  p2.hp = 40;
+  const game = createGame([p1, p2]);
+  const battle = new Battle(game, new FixtureRandom(1));
+
+  battle.submit('user-1', { itemIds: [1], targetPlayerId: 2 });
+  battle.submit('user-2', { itemIds: [1, 2] });
+  const expectedHp = 40 - (darkWeapon.attack - armor.defense);
+  assert.equal(p2.hp, expectedHp);
+  assert.equal(p2.dead, undefined);
+  assert.equal(game.events.some((e) => e.action === 'dealDarkDamage'), false);
+});
+
+test('Rainbow Curtain allows pairing off-element counter rings against elemental attacks', () => {
+  const fireWeapon = itemCatalog.find(
+    (d) => d.category === engine.CategoryWeapons && d.element === engine.ItemElementFire && d.attack > 0,
+  );
+  const rc = itemCatalog.find((d) => d.ability === 'filterAtkElement');
+  const saturn = itemCatalog.find((d) => d.name === 'Saturn Ring');
+  assert.ok(fireWeapon && rc && saturn);
+
+  const p1 = createPlayer(1, [fireWeapon.id]);
+  const p2 = createPlayer(2, [rc.id, saturn.id]);
+  const game = createGame([p1, p2]);
+  const battle = new Battle(game, new FixtureRandom(1));
+  battle.submit('user-1', { itemIds: [1], targetPlayerId: 2 });
+  assert.equal(battle.trySelectCommandItems(p2, { itemIds: [2] }, true), null);
+  assert.ok(battle.trySelectCommandItems(p2, { itemIds: [1, 2] }, true));
+});
+
+test('Pluto Ring before Mars Ring applies Dark Cloud before Mars accuracy check (100% hit)', () => {
+  class MissHitRandom extends FixtureRandom {
+    chance(label) {
+      if (label === 'hit') return false;
+      return super.chance(label);
+    }
+  }
+  const sword = itemCatalog.find((d) => d.category === engine.CategoryWeapons && !d.element && d.attack >= 5);
+  const pluto = itemCatalog.find((d) => d.name === 'Pluto Ring');
+  const mars = itemCatalog.find((d) => d.name === 'Mars Ring');
+  assert.ok(sword && pluto && mars);
+
+  const p1 = createPlayer(1, [sword.id]);
+  const p2 = createPlayer(2, [pluto.id, mars.id]);
+  const game = createGame([p1, p2]);
+  const battle = new Battle(game, new MissHitRandom(1));
+
+  battle.submit('user-1', { itemIds: [1], targetPlayerId: 2 });
+  battle.submit('user-2', { itemIds: [1, 2] });
+  // Pluto Ring counter attack resolves first against p1
+  battle.submit('user-1', {});
+  assert.ok(p1.curses?.includes('darkcloud'));
+  assert.equal(game.attacks[0].itemModelIds[0], mars.id);
+  assert.equal(game.events.some((e) => e.action === 'hit' && e.playerId === 1), true);
+});
+
+test('multi-Mirage stacking triggers consecutive strikes per Mirage card', () => {
+  const sword = itemCatalog.find((d) => d.category === engine.CategoryWeapons && !d.element && d.attack > 0 && d.ability !== 'attackTwice');
+  const mirage = itemCatalog.find((d) => d.ability === 'attackEveryEnemy');
+  assert.ok(sword && mirage);
+
+  const p1 = createPlayer(1, [sword.id, mirage.id, mirage.id]);
+  const p2 = createPlayer(2, []);
+  const game = createGame([p1, p2]);
+  const battle = new Battle(game, new FixtureRandom(1));
+
+  battle.submit('user-1', { itemIds: [1, 2, 3] });
+  assert.equal(game.attacks.length, 2);
+  battle.submit('user-2', {});
+  assert.equal(game.attacks.length, 1);
+  battle.submit('user-2', {});
+  assert.equal(p2.hp, 40 - 2 * sword.attack);
+});
+
+test('Guardian Pot / Release excludes active guardians, Fine transfers 3 CP, and Moon pool has Release/Tone/Song', () => {
+  const pot = itemCatalog.find((d) => d.ability === 'setGuardian');
+  assert.ok(pot);
+  const allGuardians = engine.allGuardians.map((g) => g.key);
+
+  // Pick the last candidate in FixtureRandom; if active guardians are excluded, it never picks player 1 or 2's guardian
+  const p1 = createPlayer(1, [pot.id]);
+  p1.guardian = allGuardians[0];
+  const p2 = createPlayer(2, []);
+  p2.guardian = allGuardians[1];
+  const game = createGame([p1, p2]);
+  const battle = new Battle(game, new FixtureRandom(1));
+  battle.submit('user-1', { itemIds: [1] });
+  assert.notEqual(p1.guardian, allGuardians[0]);
+  assert.notEqual(p1.guardian, allGuardians[1]);
+
+  // Venus God Fine transfers 3 CP (with CP->MP->HP spillover)
+  const fine = itemCatalog.find((d) => d.name === 'Fine');
+  assert.ok(fine);
+  const owner = createPlayer(1, []);
+  owner.cp = 5;
+  const victim = createPlayer(2, []);
+  victim.cp = 1;
+  victim.mp = 1;
+  victim.hp = 10;
+  const fineGame = createGame([owner, victim]);
+  const fineBattle = new Battle(fineGame, new FixtureRandom(1));
+  fineBattle.applyItemEffect(owner, victim, fine);
+  assert.equal(owner.cp, 8);
+  assert.equal(victim.cp, 0);
+  assert.equal(victim.mp, 0);
+  assert.equal(victim.hp, 9);
+
+  // Moon God pool includes <Release>, <Tone>, and <Song>
+  const moonIds = new Set(getMoonItemPool(fineBattle).map((d) => d.id));
+  for (const name of ['<Release>', '<Tone>', '<Song>']) {
+    const def = itemCatalog.find((d) => d.name === name);
+    assert.ok(def && moonIds.has(def.id), `Moon pool should include ${name}`);
+  }
 });
 

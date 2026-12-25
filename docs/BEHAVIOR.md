@@ -18,6 +18,7 @@ This page summarizes how closely Dogfield follows the HTML5 client and server. T
 
 ## Strongly supported
 
+- When the Earth guardian plays Buy, its owner is asked, unless the owner is an official bot (21 of 21 recorded cases); a Sun Amulet used up by the disease after Discard earns its card (6 of 6).
 - Training bot names follow the official generator across supported locales.
 - Duel rating updates follow the observed zero-sum formula; the local rating tests include observed official game results.
 - Royal Duel matchmaking follows about 4,900 streamed official duels. Ratings are shown as 1500 plus the stored value. Below a displayed 2000, players are paired only within ±200 of each other. This band still applies when the other player is above 2000. In the streams, no pair below 2000 was more than 199 apart, and players at 2300 or more never met anyone below 2000. When both players are at 2000 or more, any gap is allowed and closer ratings are not preferred. An ~11k player met the same ~2.3k opponents as everyone else. The server joins the first eligible waiting room, and rematches are allowed. Two points are still open: whether a gap of exactly 200 is allowed (the server allows it), and whether the band widens after a long wait. Observed waits were 0.5–1 s, so the server does not widen it.
