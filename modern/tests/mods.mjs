@@ -25,7 +25,7 @@ describe('content of mods', {concurrency: 4}, () => {
       await section.locator('input[type="number"]').first().fill('150');
       await section.getByRole('button', {name: 'Seconds per turn −'}).click();
       await section.getByRole('button', {name: 'Teams +'}).click();
-      await section.getByText('Deadly').click();
+      await section.getByRole('combobox', {name: 'Illness'}).selectOption('deadly');
       await section.getByRole('switch', {name: 'Busy guardians'}).check();
       await page.locator('[data-mod="sample"] input[type="checkbox"]').uncheck();
       await press(page, 'Update');
@@ -52,7 +52,7 @@ describe('content of mods', {concurrency: 4}, () => {
       store.set(path, room);
       await becomes(() => page.locator(window.touch ? '.lobby-start:disabled' : '.lobby-start').count(), window.touch ? 1 : 0);
       await press(page, 'Mods (1)');
-      assert.equal(await page.locator('.mod-settings input:enabled, .mod-settings button').count(), 0);
+      assert.equal(await page.locator('.mod-settings :is(input, select):enabled, .mod-settings button').count(), 0);
     });
     for (const [kind, operations] of Object.entries(shownOperations)) test(`what effects do to ${kind} (${name})`, async t => {
       const mods = await loadShown(), app = await open(t, window, {mods, speed: 8}), {page, store, rooms} = app;
@@ -319,7 +319,7 @@ describe('interfaces of mods', {concurrency: 4}, () => {
       await isOn('tint').check();
       await becomes(() => token('--brand'), '#4fb598');
       assert.equal(await page.locator('.tint').innerText(), 'red');
-      await page.locator('[data-mod="tint"]').getByText('blue').click();
+      await page.locator('[data-mod="tint"] select').selectOption('blue');
       await page.getByRole('switch', {name: 'Strong'}).check();
       await becomes(async () => [await token('--page'), await token('--mint'), await page.locator('.tint').innerText()], ['blue', 'red', 'blue']);
       await isOn('plain').uncheck();

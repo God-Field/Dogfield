@@ -44,10 +44,7 @@
 .setting-number input::-webkit-inner-spin-button { display: none; }
 .setting-step { width: 1.8em; border-radius: 1em; background: var(--ink-tone); color: var(--ground); font-size: 1em; font-weight: 700; line-height: 1; }
 .setting-step:disabled { opacity: .35; }
-.setting-options { display: flex; flex-wrap: wrap; gap: 4px; justify-content: end; font-size: .95em; }
-.setting-options label { padding: 0 .5em; border: 2px solid var(--ink-tone); border-radius: 1em; color: var(--ink-tone); line-height: 1.6em; cursor: pointer; }
-.setting-options label:has(:checked) { background: var(--ink-tone); color: var(--ground); }
-.setting-options input { position: absolute; opacity: 0; pointer-events: none; }
+.setting select { max-width: 60%; padding: 0 .3em; height: 1.8em; border: 2px solid var(--ink-tone); border-radius: var(--radius-s); background: var(--input); color: var(--text); cursor: pointer; }
 
 /* Like the button that starts the battle. */
 .mod-settings-update { flex: none; width: 100%; height: 2.1em; border: 4px solid var(--tan); border-radius: var(--radius-l); background: var(--cream-yellow); color: var(--text); font-size: 1.8em; font-weight: 700; }

@@ -678,8 +678,8 @@ export class RoomService {
     return setup.mods.length === 0 ? this.openBattle : (game, random) => new BattleClass(game, random);
   }
 
-  /** The bot player when it plays in this room. It knows only the original cards and rules. */
-  private botPlayerOf(room: Room, mode: string, players: readonly { isBot?: boolean }[] = room.game!.players): BotPlayer | null {
+  /** The bot player when it plays in this room. It knows only the original cards and rules, but mods can bring their own. */
+  protected botPlayerOf(room: Room, mode: string, players: readonly { isBot?: boolean }[] = room.game!.players): BotPlayer | null {
     return this.botPlayer && this.variant(mode, room).setup.mods.length === 0 && this.botPlayer.plays(players) ? this.botPlayer : null;
   }
 

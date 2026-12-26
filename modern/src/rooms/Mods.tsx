@@ -50,11 +50,9 @@ export function Setting({name, setting: {options, min = 0, max = 99}, value, opt
   </label>;
   return <div class="setting" role="group" aria-label={name}>
     <span>{name}</span>
-    {options ? <span class="setting-options">
-      {options.map(option => <label key={option} class={isFixed ? '' : 'pressable'}>
-        <input type="radio" checked={option === value} onChange={() => choose(option)}/>{optionName?.(option) ?? option}
-      </label>)}
-    </span> : <Stepper name={name} value={Number(value)} min={min} max={max} isFixed={isFixed} change={change}/>}
+    {options ? <select aria-label={name} value={String(value)} onChange={event => choose(event.currentTarget.value)}>
+      {options.map(option => <option key={option} value={option}>{optionName?.(option) ?? option}</option>)}
+    </select> : <Stepper name={name} value={Number(value)} min={min} max={max} isFixed={isFixed} change={change}/>}
   </div>;
 }
 

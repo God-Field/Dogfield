@@ -325,6 +325,8 @@ extendRooms: (Base) => class extends Base {
 },
 ```
 
+**Other bots.** Override `botPlayerOf` to return a [`BotPlayer`](../server/rooms/service.ts) for the rooms where it should choose the moves of the computer players. If it fails or chooses an illegal move, the built-in bot moves.
+
 `extendRooms` works in all rooms, so check the mode, or whether the mod is on with `this.variant(mode, room).setup.mods`.
 
 ## Changing the interface
