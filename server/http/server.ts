@@ -234,7 +234,6 @@ export async function createServer({
     closeFlashWebSocket();
   });
   server.post('/api/auth', async () => accounts.create());
-  server.get('/api/auth', async (request) => ({ uid: authenticateRequest(request) }));
   server.delete('/api/auth', async (request) => {
     accounts.delete(authenticateRequest(request));
     return {};

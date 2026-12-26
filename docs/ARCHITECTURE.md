@@ -24,7 +24,6 @@ Static files under `/images/` and `/audio/` use `Cache-Control: max-age=2592000`
 | Route | Purpose |
 | --- | --- |
 | `POST /api/auth` | Create a local account |
-| `GET /api/auth` | Return whose token the caller has, to continue on another device |
 | `DELETE /api/auth` | Delete the caller's local account |
 | `POST /api/functions/<action>` | Run a room or game action |
 | `GET /api/doc?path=...` | Read an authorized document |

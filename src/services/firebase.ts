@@ -16,8 +16,6 @@ export interface FirebaseBridge {
   getAuth(app: unknown): FirebaseAuth;
   getFirestore(app: unknown): unknown;
   signInAnonymously(auth: FirebaseAuth): Promise<unknown>;
-  /** Only servers of this repository can continue with the account of another browser. */
-  signInWithToken?(token: string): Promise<void>;
   deleteUser(user: FirebaseUser): Promise<void>;
   doc(database: unknown, path: string): unknown;
   getDoc(reference: unknown): Promise<DocumentSnapshot>;
@@ -56,10 +54,6 @@ export async function initializeFirebase(onReconnect?: () => void): Promise<void
   await state.auth.authStateReady();
 }
 export async function signInAnonymously(): Promise<void> { await window.firebase.signInAnonymously(state.auth); }
-export async function signInWithToken(token: string): Promise<void> {
-  if (!window.firebase.signInWithToken) throw new Error('This server cannot take over an account');
-  await window.firebase.signInWithToken(token);
-}
 export async function deleteFirebaseUser(): Promise<void> {
   const user = state.auth.currentUser;
   if (user) await window.firebase.deleteUser(user);

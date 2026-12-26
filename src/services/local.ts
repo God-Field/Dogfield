@@ -24,10 +24,6 @@ export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
     /* First sign-in replaces invalid saved data. */
   }
 
-  const signIn = (next: Identity) => {
-    identity = next;
-    localStorage.setItem('godfield.local.identity', JSON.stringify(next));
-  };
   const getCurrentUser = (): FirebaseUser | null =>
     identity
       ? {
@@ -71,19 +67,13 @@ export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
         if (!response.ok) {
           throw new Error('Local sign-in failed');
         }
-        signIn((await response.json()) as Identity);
+        identity = (await response.json()) as Identity;
+        localStorage.setItem(
+          'godfield.local.identity',
+          JSON.stringify(identity),
+        );
       }
       return getCurrentUser();
-    },
-    signInWithToken: async (token) => {
-      const response = await fetch('/api/auth', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) {
-        throw new Error('The server does not know this account');
-      }
-      const { uid } = (await response.json()) as { uid: string };
-      signIn({ uid, token });
     },
     deleteUser: async () => {
       const response = await fetch('/api/auth', {

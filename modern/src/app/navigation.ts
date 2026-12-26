@@ -1,7 +1,7 @@
 import {effect} from '@preact/signals';
 import {
   callCloudFunction, cloudFunction, deleteFirebaseUser, getFirebaseUserId, getSettings, preloadAllSounds,
-  reloadIfModsChanged, signInAnonymously, signInWithToken, playSound, preloadSound, sounds, type GameMode, type Language,
+  reloadIfModsChanged, signInAnonymously, playSound, preloadSound, sounds, type GameMode, type Language,
 } from '../platform';
 import {isTouch} from '../design/layout';
 import {preloadGameArtwork} from '../design/artwork';
@@ -31,16 +31,6 @@ export async function deleteAccount(): Promise<void> {
   const settings = getSettings();
   settings.clearRoomHistorySettings();
   settings.saveSettings();
-}
-
-/** Continues with an account that another browser saved. */
-export async function takeOverAccount(name: string, token: string): Promise<void> {
-  await signInWithToken(token);
-  const settings = getSettings();
-  settings.userName = name || settings.userName;
-  settings.clearRoomHistorySettings();
-  settings.saveSettings();
-  window.location.reload();
 }
 
 export function enterAs(name: string): void {

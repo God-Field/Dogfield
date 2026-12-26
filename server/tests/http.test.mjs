@@ -15,17 +15,6 @@ async function identity(server) {
   assert.match(account.uid, /^[A-Za-z0-9]{28}$/);
   return account;
 }
-test('a token tells whose account it is', async () => {
-  const { server } = await createServer({ botInterval: 0 });
-  try {
-    const { uid, token } = await identity(server);
-    const ask = (authorization) => server.inject({ url: '/api/auth', headers: { authorization } });
-    assert.deepEqual((await ask(`Bearer ${token}`)).json(), { uid });
-    for (const wrong of ['', 'Bearer wrong', `Bearer ${uid}`]) assert.equal((await ask(wrong)).statusCode, 403);
-  } finally {
-    await server.close();
-  }
-});
 test('signed-in players can read the player counts, but no other status', async () => {
   const { server, store } = await createServer({
     botInterval: 0,

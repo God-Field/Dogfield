@@ -7,7 +7,6 @@ import {VolumeSlider} from '../components/Volume';
 import {closeDialog, deleteAccount, openDialog, show} from '../app/navigation';
 import {ownText} from '../app/texts';
 import {MenuModes, PlayerMods} from '../rooms/Mods';
-import {LoadAccountDialog, SaveAccountDialog, canMoveAccount} from './Account';
 import type {ComponentChildren} from 'preact';
 import type {Language} from '../../../src/domain/enums';
 import './settings.css';
@@ -96,9 +95,11 @@ export function Credits() {
   </Stage>;
 }
 
-function DialogButton({label, class: name = '', children}: {label: string; class?: string; children: () => ComponentChildren}) {
+export function DialogButton({label, class: name = '', children}: {label: string; class?: string; children: () => ComponentChildren}) {
   return <Button class={`settings-action framed ${name}`} action={() => openDialog({label, content: children})}><Fit>{label}</Fit></Button>;
 }
+
+export const CreditsButton = () => <Button class="settings-action framed" action={() => show({name: 'credits'})}><Fit>{ownText('credits')}</Fit></Button>;
 
 export function Settings() {
   const texts = state.translations, touch = isTouch.value;
@@ -107,11 +108,7 @@ export function Settings() {
       {touch && <VolumeSlider/>}
       <LanguageControl/>
       <nav class="settings-actions">
-        {canMoveAccount() && <>
-          <DialogButton label={ownText('saveAccount')}>{() => <SaveAccountDialog/>}</DialogButton>
-          <DialogButton label={ownText('loadAccount')}>{() => <LoadAccountDialog/>}</DialogButton>
-        </>}
-        <Button class="settings-action framed" action={() => show({name: 'credits'})}><Fit>{ownText('credits')}</Fit></Button>
+        <CreditsButton/>
         <ActionLink class="settings-privacy" href={touch ? 'https://godfield.net/privacy' : '/privacy'}>{texts.getSettingsText('privacyPolicy')}</ActionLink>
         <DialogButton label={texts.getSettingsText('deleteAccount')} class="settings-delete">{() => <DeleteAccountDialog/>}</DialogButton>
       </nav>
