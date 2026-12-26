@@ -1,0 +1,76 @@
+/* The board. Both sides are the same. */
+.board {
+  --badge-left: 30px; --badge-top: 15px; --badge-height: 30px;
+  --card-left: 20px; --card-top: 60px;
+  --panel-left: 40px; --panel-top: 365px;
+  position: absolute; top: 0; left: 0; overflow: hidden;
+  width: var(--board-width); height: var(--board-height);
+}
+:root[data-layout="portrait"] .board { --badge-left: 20px; --card-left: 10px; --panel-left: 30px; }
+
+.board > * { position: absolute; }
+.board > [data-side], .board-guardian { --side-x: 0px; }
+.board > [data-side="1"] { --side-x: var(--half); }
+
+.fog-cover { position: absolute; inset: 0; border-radius: inherit; background: var(--violet); opacity: .65; }
+
+.name-badge {
+  position: relative; display: flex; align-items: center; width: 280px; height: 30px;
+  border-radius: 15px; background: var(--team-ground); box-shadow: inset 0 0 0 1px var(--team-line);
+  font-size: 20px; font-weight: 700; line-height: 30px; text-align: center;
+}
+.name-badge .team-icon { position: absolute; left: 7px; }
+.name-badge .fit { width: 220px; margin-left: 30px; }
+[data-kind="person"] { color: var(--brand); }
+[data-kind="alias"] { color: var(--brand-blue); }
+[data-kind="bot"] { color: var(--indigo); }
+
+.board-badge { top: var(--badge-top); left: calc(var(--badge-left) + var(--side-x)); width: 280px; height: var(--badge-height); border-radius: calc(var(--badge-height) / 2); }
+.board-badge[data-cover="closed"] .name-badge { visibility: hidden; }
+.board-badge[data-cover="opening"] .name-badge { animation: appear var(--fast) ease-in; }
+
+.board-card {
+  top: var(--card-top); left: var(--card-left); translate: var(--side-x) var(--offset);
+  width: 300px; height: 90px; border-radius: var(--radius-s);
+  transition: translate ease-out;
+}
+.board-card > .bubble { position: absolute; inset: 0; }
+.board-card[data-cover="closed"] > .bubble { visibility: hidden; }
+.board-card[data-cover="opening"] > .bubble { animation: appear var(--normal) ease-in; }
+.board-card-former { position: absolute; inset: 0; animation: vanish ease-in forwards; }
+.board-card-glow { position: absolute; inset: 0; border-radius: inherit; background: var(--page); }
+.board-card-glow[data-glow="damage"] { animation: glow var(--normal) linear forwards; }
+.board-card-glow[data-glow="pulse"] { animation: glow var(--long) linear forwards; }
+
+.board-guardian { top: 55px; left: var(--card-left); width: 300px; height: 300px; }
+.board-flash { top: 160px; left: calc(var(--card-left) + var(--side-x)); width: 300px; height: 190px; border-radius: var(--radius-m); background: #c5c500; color: var(--cream); font-weight: 700; font-size: 70px; text-align: center; }
+.board-flash .fit { width: 260px; height: 100px; margin: 45px 20px 0; line-height: 100px; }
+
+.board-panel { top: var(--panel-top); left: calc(var(--panel-left) + var(--side-x)); width: 260px; height: 40px; border-radius: var(--radius-m); font-size: 28px; font-weight: 700; line-height: 40px; text-align: center; }
+.board-panel[data-framed="true"]::after { position: absolute; inset: 0; border: 4px solid var(--frame); border-radius: inherit; content: ""; }
+.board-panel > img { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; }
+.board-panel .fit { width: 250px; margin-left: 5px; }
+
+.board-target { top: 0; left: calc(var(--half) - 30px); width: 60px; height: 60px; color: var(--hot-pink); }
+.board-target[data-side="0"] { rotate: 180deg; }
+.board-target[data-dark="true"] { color: var(--ink); }
+:root[data-layout="portrait"] .board-target { left: calc(var(--half) - 40px); }
+
+.opening-banner, .apocalypse-banner { left: 20px; width: calc(2 * var(--half) - 40px); border-radius: 25px; font-size: 48px; font-weight: 700; text-align: center; }
+.opening-banner { top: 110px; height: 200px; background: var(--brand); color: var(--mint); }
+.opening-banner .fit { margin-top: 30px; line-height: 75px; }
+.apocalypse-banner { top: 135px; height: 150px; padding: 15px 10px; background: var(--ink); color: var(--orange-dark); line-height: 60px; }
+.apocalypse-banner .fit:last-child { color: var(--pink-light); }
+:root[data-layout="portrait"] :is(.opening-banner, .ending) { left: 10px; }
+
+/* The names of the winners move closer together when there are many. */
+.ending { inset: 60px 0 0 20px; display: flex; flex-direction: column; gap: 5px; }
+.ending-banner { position: relative; flex: none; width: calc(2 * var(--half) - 40px); height: 100px; margin-bottom: 25px; padding: 0 10px; border-radius: 25px; background: var(--hot-pink); color: var(--rose-whisper); font-size: 60px; font-weight: 700; line-height: 100px; text-align: center; }
+.ending-banner[data-dark="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.ending[data-draw="true"] { top: 150px; }
+.ending[data-draw="true"] .ending-banner { background: var(--purple-bright); color: var(--lavender); }
+.ending .name-badge { flex: 0 1 auto; margin-left: 180px; min-height: 0; }
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes vanish { to { opacity: 0; } }
+@keyframes glow { from, to { opacity: 0; } 50% { opacity: 1; } }

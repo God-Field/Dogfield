@@ -1,0 +1,67 @@
+/* Mouse: a light tint on hover and a dark one while held. A control with a border may stretch it, so this has no weight. */
+.pressable { position: relative; touch-action: manipulation; }
+
+:where(:root[data-layout="desktop"] .pressable)::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+:root[data-layout="desktop"] .pressable:hover::before { background: rgb(255 255 255 / 25%); }
+:root[data-layout="desktop"] .pressable:hover:active::before { background: rgb(0 0 0 / 25%); }
+
+:root:not([data-layout="desktop"]) .pressable:focus-visible:active { filter: brightness(.9); }
+
+/* Touch: the Android ripple. It stays inside its control, even when a tap opens a dialog. */
+.ink {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  --ink-color: 0 0 0;
+}
+[inert] .ink { visibility: hidden; }
+
+.ink > i, .ink-wave::after { position: absolute; inset: 0; }
+.ink > i:first-child { opacity: 0; background: rgb(var(--ink-color) / 10%); }
+
+@property --ink-progress { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+/* The ripple reaches the centre of the button halfway through its expansion. */
+.ink-wave {
+  --travel: min(1, calc(2 * var(--ink-progress)));
+  --center-x: calc(var(--ink-x) + (50% - var(--ink-x)) * var(--travel));
+  --center-y: calc(var(--ink-y) + (50% - var(--ink-y)) * var(--travel));
+  --radius: calc(var(--ink-radius) * var(--ink-progress));
+  --wave-duration: 617ms;
+  background: radial-gradient(circle at var(--center-x) var(--center-y),
+    rgb(var(--ink-color) / 8%) calc(var(--radius) * .85), transparent var(--radius));
+  animation: ink-expand var(--wave-duration) cubic-bezier(.4, 0, .2, 1) both, ink-alpha var(--wave-duration) linear both;
+}
+
+/* Small highlights on the moving edge of the wave. */
+.ink-wave::after {
+  content: "";
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 28%) 1px, transparent 1.5px) 0 0 / 13px 17px,
+    radial-gradient(circle, rgb(255 255 255 / 20%) 1px, transparent 1.5px) 3px 7px / 17px 11px;
+  mask-image: radial-gradient(circle at var(--center-x) var(--center-y),
+    transparent calc(var(--radius) * .85), black var(--radius), transparent calc(var(--radius) * 1.1));
+}
+
+@keyframes ink-expand {
+  0% { --ink-progress: 0; }
+  75%, 100% { --ink-progress: 1; }
+}
+@keyframes ink-alpha {
+  0%, 100% { opacity: 0; }
+  13%, 40% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-wave { animation: none; opacity: 0; }
+}
+
+:root[data-layout="portrait"] .bar .ink { --ink-color: 73 69 79; border-radius: 50%; }

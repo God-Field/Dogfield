@@ -1,19 +1,28 @@
 import type { Room, RoomPayload, StartUser } from '../types.ts';
 import type { Random } from '../random.ts';
+import { defaultRules, type Rules } from '../../src/domain/rules.ts';
 import { engine } from '../engine.ts';
 import { requireValue } from '../errors.ts';
 import { createTrainingBots } from './training-bots.ts';
 
-export const allowedTiebreakValues = new Set<number | null>([
-  null,
-  ...engine.TIEBREAK_VALUES,
-]);
+const DEFAULT_TIEBREAK_GF = 100;
 
-export function makeEntry(room: Room, userId: string, team = 0): void {
+/** New rooms and rooms after a game use this Apocalypse, or the latest one the rules have. */
+export const defaultTiebreak = ({ tiebreakValues }: Readonly<Rules>): number | null =>
+  tiebreakValues.includes(DEFAULT_TIEBREAK_GF)
+    ? DEFAULT_TIEBREAK_GF
+    : [...tiebreakValues].sort((first, second) => second - first)[0] ?? null;
+
+export function makeEntry(
+  room: Room,
+  userId: string,
+  team = 0,
+  rules: Readonly<Rules> = defaultRules,
+): void {
   requireValue(
     Number.isInteger(team) &&
       team >= 0 &&
-      team <= engine.MAX_TEAMS,
+      team <= rules.maxTeams,
   );
   if (room.game) {
     return;
@@ -26,15 +35,19 @@ export function makeEntry(room: Room, userId: string, team = 0): void {
     }
     return;
   }
-  requireValue(room.entries.length < engine.MAX_PLAYERS);
+  requireValue(room.entries.length < rules.maxPlayers);
   room.entries.push({ userId, team });
 }
 
-export function shuffleTeams(room: Room, random: Random): void {
-  requireValue(!room.game);
+export function shuffleTeams(
+  room: Room,
+  random: Random,
+  rules: Readonly<Rules> = defaultRules,
+): void {
+  requireValue(!room.game && rules.maxTeams >= engine.MIN_TEAMS);
   const entryCount = (room.entries ?? []).length;
   const teamCount = Math.min(
-    engine.MAX_TEAMS,
+    rules.maxTeams,
     Math.max(
       engine.MIN_TEAMS,
       Math.floor(entryCount / 2),
@@ -49,10 +62,14 @@ export function shuffleTeams(room: Room, random: Random): void {
   }
 }
 
-export function setTiebreak(room: Room, tiebreakGF: number): void {
+export function setTiebreak(
+  room: Room,
+  tiebreakGF: number,
+  { tiebreakValues }: Readonly<Rules> = defaultRules,
+): void {
   requireValue(
     !room.game &&
-      (tiebreakGF === 0 || allowedTiebreakValues.has(tiebreakGF)),
+      (tiebreakGF === 0 || tiebreakValues.includes(tiebreakGF)),
   );
   if (tiebreakGF === 0) {
     delete room.tiebreakGF;
@@ -67,15 +84,16 @@ export function selectGameUsers(
   member: Room['users'][number],
   payload: RoomPayload,
   random: Random,
+  rules: Readonly<Rules> = defaultRules,
 ): StartUser[] | null {
   const userId = member.id;
   if (mode === 'training') {
     requireValue(
       typeof payload.playerCount === 'number' &&
         Number.isInteger(payload.playerCount) &&
-        payload.playerCount >= engine.MIN_PLAYERS &&
-        payload.playerCount <= engine.MAX_PLAYERS &&
-        allowedTiebreakValues.has(payload.gf ?? null),
+        payload.playerCount >= rules.minPlayers &&
+        payload.playerCount <= rules.maxPlayers &&
+        (payload.gf == null || rules.tiebreakValues.includes(payload.gf)),
     );
     const existingUsers: StartUser[] = [
       {
@@ -97,7 +115,7 @@ export function selectGameUsers(
   }
 
   const entries = room.entries ?? [];
-  if (entries.length < engine.MIN_PLAYERS) {
+  if (entries.length < rules.minPlayers) {
     return null;
   }
   const teams = new Set(entries.map((entry) => entry.team));

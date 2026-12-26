@@ -16,6 +16,8 @@ export interface FirebaseBridge {
   getAuth(app: unknown): FirebaseAuth;
   getFirestore(app: unknown): unknown;
   signInAnonymously(auth: FirebaseAuth): Promise<unknown>;
+  /** Only servers of this repository can continue with the account of another browser. */
+  signInWithToken?(token: string): Promise<void>;
   deleteUser(user: FirebaseUser): Promise<void>;
   doc(database: unknown, path: string): unknown;
   getDoc(reference: unknown): Promise<DocumentSnapshot>;
@@ -23,7 +25,6 @@ export interface FirebaseBridge {
 }
 declare global {
   interface Window { firebase: FirebaseBridge; }
-  var dartMainRunner: undefined | ((main: (args?: string[]) => void, args: string[]) => void);
 }
 export class CloudFunctionError extends Error {
   constructor(public readonly status: number | null = null, message?: string) {
@@ -41,8 +42,8 @@ export function closeNetworkRequests(): void {
   for (const controller of activeRequests) controller.abort();
   activeRequests.clear();
 }
-export async function initializeFirebase(): Promise<void> {
-  if (window.godfieldLocalServer) window.firebase = createLocalBridge();
+export async function initializeFirebase(onReconnect?: () => void): Promise<void> {
+  if (window.godfieldLocalServer) window.firebase = createLocalBridge(onReconnect);
   const firebase = window.firebase;
   const app = firebase.initializeApp({
     apiKey: 'AIzaSyCBvMvZkHymK04BfEaERtbmELhyL8-mtAg',
@@ -55,6 +56,10 @@ export async function initializeFirebase(): Promise<void> {
   await state.auth.authStateReady();
 }
 export async function signInAnonymously(): Promise<void> { await window.firebase.signInAnonymously(state.auth); }
+export async function signInWithToken(token: string): Promise<void> {
+  if (!window.firebase.signInWithToken) throw new Error('This server cannot take over an account');
+  await window.firebase.signInWithToken(token);
+}
 export async function deleteFirebaseUser(): Promise<void> {
   const user = state.auth.currentUser;
   if (user) await window.firebase.deleteUser(user);

@@ -1,0 +1,61 @@
+.chat-sender, .chat-text { --halo: var(--text); font-weight: 700; text-shadow: -1px -1px var(--halo), -1px 0 var(--halo), -1px 1px var(--halo), 0 -1px var(--halo), 0 1px var(--halo), 1px -1px var(--halo), 1px 0 var(--halo), 1px 1px var(--halo); }
+.chat-sender { --halo: var(--mint); color: var(--brand); }
+.chat-text { color: var(--mint); }
+.chat-text.team { --halo: var(--mint); color: var(--periwinkle); }
+
+/* Between the page and everything that opens over it. */
+.chat-floating { position: absolute; z-index: 1; inset: var(--bar) 0; overflow: hidden; pointer-events: none; }
+.chat-floating-stage { position: relative; height: 100%; }
+.chat-crossing { position: absolute; left: 10px; width: calc(100% - 20px); height: 100px; font-size: 40px; line-height: 50px; animation: chat-rise 12s linear both; will-change: transform; }
+@keyframes chat-rise { from { top: 100%; } to { top: var(--chat-end, -100px); } }
+
+.chat-log { position: absolute; z-index: 2; display: flex; flex-direction: column; background: var(--chat-green); font-size: 20px; line-height: 25px; }
+.chat-log p { flex: none; margin: 0 0 1px; }
+.chat-log p:first-child { margin-top: auto; }
+
+.chat-input { user-select: text; }
+
+:root[data-layout="desktop"] {
+  & .chat-floating { --chat-end: -120px; }
+  & .chat-log { inset: var(--bar) 0 var(--bar) auto; width: 580px; overflow: hidden; padding: 0 5px; border: solid var(--brand); border-width: 0 10px; }
+  & .chat-log p { max-height: 50px; overflow: hidden; }
+
+  & .chat-bar { display: flex; height: 100%; }
+  & .chat-line { display: flex; align-items: center; width: 650px; background: linear-gradient(90deg, var(--chat-line, transparent) 470px, transparent 0); }
+  & .chat-line.team { --chat-line: var(--periwinkle); }
+  & .chat-input { width: 280px; height: 24px; margin: 0 5px; padding: 2px 5px; border-radius: var(--radius-s); background: var(--input); color: var(--text); font-size: 20px; }
+  & .chat-line.team .chat-input { color: var(--periwinkle); }
+  & .chat-badge { width: 180px; height: 100%; padding: 3px 10px; }
+  & .chat-badge-face { display: flex; align-items: center; height: 100%; gap: 3px; padding-left: 5px; border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 20px; line-height: 24px; text-align: left; }
+  & .chat-badge-face .fit { flex: none; width: 123px; }
+  & .chat-badge .icon { width: 24px; height: 24px; }
+  & .chat-line.team .chat-badge:not(.history) .chat-badge-face { color: var(--periwinkle); }
+}
+
+:root:not([data-layout="desktop"]) {
+  & .chat-floating-stage { zoom: var(--chat-scale, 1); }
+  & .chat-log { inset: var(--bar) 0; z-index: 1; overflow: auto; padding: 0 6px; border: solid var(--brand); border-width: 0 6px; color: var(--brand); }
+  & .chat-log p { overflow-wrap: anywhere; }
+
+  & .chat-composer { position: absolute; inset: 0; bottom: max(0px, 100dvh - env(safe-area-inset-bottom) - var(--visible-bottom)); top: auto; display: flex; align-items: center; height: var(--bar); background: var(--brand); }
+  & .chat-composer-icon { display: grid; flex: 0 0 50px; place-items: center; height: var(--bar); padding-top: 5px; }
+  & .chat-composer-icon .icon, & .chat-audience .icon { width: 32px; height: 32px; }
+  & .chat-field { position: relative; flex: 1; min-width: 0; }
+  & .chat-field input { display: block; width: 100%; height: 48px; padding: 0 14px; border-radius: 10px; background: var(--input); color: var(--brand); font-size: 20px; user-select: text; }
+  & .chat-field input::placeholder { color: var(--olive); opacity: 1; }
+  & .chat-field:has(.chat-audience) input { padding-inline-end: 48px; }
+  & .chat-audience { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 48px; color: var(--brand); }
+  & .chat-composer.team :is(input, .chat-audience) { color: var(--periwinkle); }
+}
+:root[data-layout="portrait"] {
+}
+:root[data-layout="landscape"] {
+  & .chat-composer { padding-inline: 200px; }
+  & .chat-field input { font-size: 28px; }
+}
+
+:root[data-layout][data-compact] {
+  & .chat-floating, & .chat-log { inset: 0 0 0 var(--bar); }
+  & .chat-log { border-width: 0; }
+  & .chat-composer { z-index: 2; padding-inline: 6px; }
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../store.ts';
@@ -98,5 +98,30 @@ test('private scheduler state survives restart and is cleared when the game rese
     assert.equal(resetStore.getRoomForUpdate(roomPath).game, undefined);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('what mods keep secret is saved with the game and never published', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dogfield-store-'));
+  try {
+    const file = join(directory, 'state.json'), store = new Store(file), room = createRoom();
+    store.set(roomPath, room);
+    store.save();
+    assert.ok(!(await readFile(file, 'utf8')).includes('Secrets'));
+    room.game.secrets = { luck: { seed: 7 } };
+    store.on(roomPath, ({ game }) => assert.equal(game?.secrets, undefined));
+    store.set(roomPath, room);
+    store.save();
+    const restored = new Store(file), update = restored.getRoomForUpdate(roomPath);
+    assert.equal(restored.get(roomPath).game.secrets, undefined);
+    assert.deepEqual(update.game.secrets, { luck: { seed: 7 } });
+    update.game.secrets.luck.seed = 8;
+    assert.equal(restored.getRoomForUpdate(roomPath).game.secrets.luck.seed, 7);
+    delete update.game;
+    restored.set(roomPath, update);
+    restored.set(roomPath, createRoom());
+    assert.equal(restored.getRoomForUpdate(roomPath).game.secrets, undefined, 'the next game starts without');
+  } finally {
+    await rm(directory, { recursive: true });
   }
 });

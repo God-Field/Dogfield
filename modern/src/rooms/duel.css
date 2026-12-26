@@ -1,0 +1,63 @@
+.duel { display: flex; flex-direction: column; align-items: center; gap: 90px; padding-top: 280px; }
+.duel-summary { width: 300px; height: 160px; padding: 0 5px; border-radius: var(--radius-l); background: var(--pink); color: var(--rose-whisper); font-size: 25px; line-height: 40px; text-align: center; }
+.duel-summary-title, .duel-summary-score { font-weight: 700; }
+.duel-summary-title, .duel-summary-games { width: 260px; margin: 0 15px; }
+.duel-summary-score { padding-left: 10px; background: var(--rose-whisper); color: var(--blue); font-size: 50px; line-height: 80px; }
+.duel-summary-games { text-align: end; }
+
+.ranking { position: absolute; z-index: 1; background: var(--pink); }
+.ranking-row { display: grid; border-radius: var(--radius-s); background: var(--rose-whisper); color: var(--brand); font-size: 25px; font-weight: 700; content-visibility: auto; }
+.ranking-row > :first-child { color: var(--pink); text-align: center; }
+.ranking-row > :last-child { color: var(--blue); text-align: center; }
+
+.matching { color: var(--rose-whisper); background: var(--pink); }
+
+:root:not([data-layout="portrait"]) {
+  & .ranking { inset: 0 auto; left: calc(50% - 290px); width: 580px; padding: 0 10px; }
+  & .ranking-rows { height: 100%; overflow-y: scroll; padding: 3px 5px 0; }
+  & .ranking-row { grid-template-columns: 80px 350px 100px; width: 530px; height: 30px; margin-bottom: 3px; line-height: 30px; }
+}
+:root[data-layout="desktop"] {
+  & .bar .ranking-toggle { position: absolute; top: 0; left: calc(50% - 100px); }
+  & .ranking-toggle .bar-button-face { text-align: center; }
+  & .ranking-toggle-label { flex: none; width: 100px; }
+
+  & .matching { position: absolute; top: 280px; left: 240px; width: 600px; border-radius: var(--radius-l); font-size: 70px; line-height: 100px; text-align: center; animation: matching-appear 2s step-end; }
+  & .matching-dots { animation: matching-blink 2s 2s step-end infinite; }
+}
+@keyframes matching-appear { 0% { visibility: hidden; } 100% { visibility: visible; } }
+@keyframes matching-blink { 0% { visibility: visible; } 50% { visibility: hidden; } }
+
+:root:not([data-layout="desktop"]) {
+  & .shell[data-view="matching"] .shell-body { overflow: hidden; }
+  & .matching { place-self: center; display: grid; place-items: center; width: 660px; height: 300px; margin: 0 -50vw; }
+  & .matching-spinner { width: 120px; height: 120px; overflow: visible; }
+  & .matching-spinner svg { overflow: visible; animation: spinner-turn 2.222s linear infinite; }
+  & .matching-spinner g { transform-origin: center; animation: spinner-shift 1.333s linear infinite; }
+  & .matching-spinner circle { stroke-dasharray: .06 376.991; stroke-linecap: square; transform: rotate(-90deg); transform-origin: center; animation: spinner-arc 1.333s cubic-bezier(.4, 0, .2, 1) infinite; }
+}
+@keyframes spinner-turn { to { transform: rotate(360deg); } }
+@keyframes spinner-shift { to { transform: rotate(90deg); } }
+@keyframes spinner-arc {
+  0% { stroke-dasharray: .06 376.991; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 282.743 376.991; stroke-dashoffset: 0; }
+  100% { stroke-dasharray: .06 376.991; stroke-dashoffset: -282.743; }
+}
+
+:root[data-layout="portrait"] {
+  & .ranking { inset: 0; justify-self: center; width: min(660px, 100%); margin-inline: auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  & .ranking-row { grid-template-columns: 70px minmax(0, 1fr) 80px; height: 30px; margin: 3px 10px 0; padding: 0 5px; line-height: 30px; }
+  & .ranking-row > :nth-child(2) { overflow: hidden; }
+  & .duel { gap: 100px; padding-block: 300px 50px; }
+  & .duel-summary { zoom: 1.25; }
+  & .stage.behind-ranking { display: none; }
+  & .bar-action:has(.ranking-toggle) { width: 100%; }
+  & .bar .ranking-toggle { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bar); font-size: 28px; }
+  & .ranking-toggle-label { width: auto; }
+}
+:root[data-layout="landscape"] {
+  & .bar .ranking-toggle { margin: 0; }
+  & .ranking-toggle-label { width: 160px; margin-inline: 50px 20px; }
+}
+
+:root[data-layout][data-compact] .duel { flex-direction: row-reverse; align-items: center; justify-content: center; gap: 60px; padding: 0; }

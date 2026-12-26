@@ -1,0 +1,34 @@
+.fit { display: block; min-width: 0; width: 100%; white-space: nowrap; }
+
+.fit-block { display: block; min-width: 0; width: 100%; }
+
+.icon { display: block; flex: none; pointer-events: none; }
+.icon > svg { width: 100%; height: 100%; }
+
+/* A line drawn inside the edge of a control, following its corners. */
+.framed { --frame-inset: 4px; --frame-width: 2px; --frame-color: currentColor; position: relative; }
+.framed::after {
+  position: absolute;
+  inset: var(--frame-inset);
+  border: var(--frame-width) solid var(--frame-color);
+  border-radius: calc(var(--frame-radius, var(--radius-l)) - var(--frame-inset));
+  content: "";
+  pointer-events: none;
+}
+
+/* A shape in a square of the size --icon. */
+.team-icon { display: grid; flex: none; place-items: center; width: var(--icon, 20px); height: var(--icon, 20px); color: var(--team-line); pointer-events: none; }
+.team-icon .icon { width: 100%; height: 100%; transform: rotate(var(--turn)); }
+/* A turned square is drawn a little smaller so that its corners stay inside. */
+.team-icon[data-turn="45"] .icon { width: round(90%, 1px); height: round(90%, 1px); }
+.team-icon.large[data-turn="45"] .icon { width: calc(100% - 10px); height: calc(100% - 10px); }
+
+/* Shown over a control that cannot be used right now. */
+:root[data-layout="desktop"] .shaded:disabled { pointer-events: none; }
+:root[data-layout="desktop"] .shaded:disabled::before { background: rgb(0 0 0 / 50%); }
+
+/* The large cream button that moves a room forward. */
+.main-action { flex: none; border-style: solid; border-color: var(--tan); background: var(--cream-yellow); color: var(--text); font-weight: 700; }
+.main-action { width: 480px; height: 90px; padding: 0 6px; border-width: 4px; border-radius: var(--radius-l); font-size: 60px; line-height: 82px; }
+.main-action::before { inset: -4px; }
+:root[data-layout="portrait"] .main-action:not(.reset-button) { zoom: 1.25; }

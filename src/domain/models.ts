@@ -1,4 +1,4 @@
-import {Category,ItemElement,Curse,Guardian,Team,Side,GameMode,Easing,TextAlignment,Language,CategoryArmor,CategoryDevils,CategoryGuardians,CategoryMiracles,CategoryPhenomena,CategorySundries,CategoryTrade,CategoryWeapons,CurseCold,CurseDarkcloud,CurseDream,CurseFever,CurseFlash,CurseFog,CurseHeaven,CurseHell,EasingEaseIn,EasingEaseOut,EasingLinear,GuardianEarth,GuardianJupiter,GuardianMars,GuardianMercury,GuardianMoon,GuardianNeptune,GuardianPluto,GuardianSaturn,GuardianUranus,GuardianVenus,ItemElementDarkness,ItemElementFire,ItemElementLight,ItemElementStone,ItemElementWater,ItemElementWood,LanguageEn,LanguageEs,LanguageFr,LanguageJa,LanguageKo,LanguagePt,LanguageRu,LanguageZhHans,LanguageZhHant,SideLeft,SideRight,GameModeTraining,GameModePrivate,GameModeDuel,TeamSolo,TeamTeam1,TeamTeam2,TeamTeam3,TeamTeam4,TextAlignmentLeft,allLanguages,allGuardians,allSides,allGameModes,allCurses,allTextAlignments,allCategories,allTeams,allItemElements} from './enums';
+import {Category, ItemElement, Curse, Guardian, Team, CategoryMiracles, CategorySundries, CategoryTrade, CategoryWeapons, ItemElementFire, ItemElementLight, ItemElementStone, ItemElementWater, ItemElementWood, addedAbilities} from './enums';
 import {defaultItemCatalog, type ItemCatalog} from './item-catalog';
 
 const nonTargetingSundryAbilities: ReadonlySet<string> = new Set([
@@ -48,6 +48,8 @@ export class ChatMessage {
 }
 
 export class BattleEvent {
+  /** Every wire field, including the ones mods add. */
+  declare data: Map<string, unknown>;
   constructor(
     public action: string,
     public playerId: number,
@@ -114,6 +116,22 @@ export class ItemSlot {
 
 export class ItemDefinition {
   declare disabled?: boolean;
+  /** Set on cards that mods add or change; see `cardKey`. */
+  declare key?: string;
+  /** The card before mods changed it, or null for a card that a mod added. */
+  declare original?: ItemDefinition | null;
+  /** Modes that deal this card. Every mode does when unset. */
+  declare modes?: readonly string[];
+  /** A category added by a mod. `category` is then its base, which decides the rules. */
+  declare group?: Category;
+  /** An ability added by a mod. `ability` is then its base, if it has one, which decides the rules. */
+  declare effect?: string;
+  /** Mod cards ask for a target through this flag instead of a known ability. */
+  declare targeted?: boolean;
+  /** Cards that mods let it be played together with, or keep apart from it; see `listsCard`. */
+  declare combinesWith?: readonly string[];
+  /** The only attacks it can be played against, whatever their element. The usual rules decide when unset. */
+  declare defendsAgainst?: readonly string[];
   constructor(
     public id: number,
     public name: string,
@@ -135,6 +153,28 @@ export class ItemDefinition {
     public guardianAttackRate: number,
   ) {}
 
+  /** The category to show, whose key is also the folder of the art. */
+  get shownCategory(): Category {
+    return this.group ?? this.category;
+  }
+
+  setCategory(category: Category): void {
+    this.category = category.base ?? category;
+    if (category.base) this.group = category;
+    else delete this.group;
+  }
+
+  setAbility(ability: string): void {
+    const added = addedAbilities.get(ability);
+    this.ability = added?.base ?? ability;
+    if (added) this.effect = ability;
+    else delete this.effect;
+  }
+
+  private get isPassive(): boolean {
+    return addedAbilities.get(this.effect ?? '')?.passive === true;
+  }
+
   isItemTargetingCommand(): boolean {
     const category = this.category;
     if (category === CategoryTrade || category === CategoryWeapons) {
@@ -144,13 +184,13 @@ export class ItemDefinition {
       if (this.isPlusAttack) {
         return false;
       }
-      return !nonTargetingSundryAbilities.has(this.ability);
+      return !nonTargetingSundryAbilities.has(this.ability) && !this.isPassive;
     }
     if (category === CategoryMiracles) {
       if (this.isPlusAttack && this.attack === 0) {
         return false;
       }
-      return !responseAbilities.has(this.ability);
+      return !responseAbilities.has(this.ability) && !this.isPassive;
     }
     return false;
   }
@@ -167,7 +207,7 @@ export class ItemDefinition {
     if (this.attack > 0 || (!guardian && this.category === CategoryWeapons)) {
       return true;
     }
-    return directTargetAbilities.has(this.ability);
+    return this.targeted === true || directTargetAbilities.has(this.ability);
   }
 
   getWeaponResponseAction(itemCategory: Category, filter: ItemElement | null): string | null {
@@ -186,6 +226,8 @@ export class ItemDefinition {
 
   matchesCommandElement(element: ItemElement | null): boolean {
     const commandElement = this.element;
+    if (element !== null && commandElement?.defends.includes(element.key)) return true;
+    if (element?.defendedBy) return commandElement !== null && element.defendedBy.includes(commandElement.key);
     switch (element) {
       case ItemElementFire:
         return commandElement === ItemElementWater || commandElement === ItemElementLight;

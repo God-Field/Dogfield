@@ -11,3 +11,4 @@ artifacts/
 .DS_Store
 tools/live-games/.build/
 tools/live-games/.cache/
+/mods/

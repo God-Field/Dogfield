@@ -1,0 +1,68 @@
+/* The list scrolls inside the window, so the window may not grow beyond the page. */
+.dialog-host:has(> .mod-settings) { grid-template-rows: 100%; }
+/* Like the picker of the Apocalypse: what is on is filled, what is off is an outline. Sizes follow the font size. */
+.mod-settings {
+  display: flex; width: 860px; max-height: 94%;
+  border: 2px solid var(--mint); border-radius: 1em; background: var(--brand); color: var(--mint); font-size: 20px; line-height: 1.3;
+  & > * { display: flex; flex-direction: column; gap: .75em; width: 100%; padding: .7em 1em 1em; }
+  & h2 { margin: 0; font-size: 2em; line-height: 1.2; text-align: center; }
+  & fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  & p { margin: .1em 0 0; }
+  & .mod-list { flex: 1; min-height: 0; overflow: hidden auto; margin-right: -.8em; padding-right: .8em; scrollbar-color: var(--page) transparent; scrollbar-gutter: stable; scrollbar-width: thin; }
+}
+/* The colours of the menu and of the G.F., in turn. */
+.mod { --ground: var(--lavender); --ink-tone: var(--brand-blue); overflow: hidden; border: 2px solid var(--ground); border-radius: .9em; }
+.mod:nth-child(4n + 2) { --ground: var(--rose-whisper); --ink-tone: var(--pink); }
+.mod:nth-child(4n + 3) { --ground: var(--cream); --ink-tone: var(--orange-dark); }
+.mod:nth-child(4n) { --ground: var(--mint); --ink-tone: var(--brand); }
+.mod + .mod { margin-top: .6em; }
+.mod > :not(fieldset) { padding-inline: .9em; }
+.mod > p { padding-block: .5em; }
+.mod[data-on="false"] > p { padding-top: 0; }
+.mod[data-on="true"] { background: var(--ground); color: var(--text); }
+.mod > fieldset .setting { min-height: 1.75em; padding: 0 .7em; border: 0; color: var(--ground); font-size: 1.3em; font-weight: 700; }
+.mod[data-on="true"] > fieldset { background: var(--ink-tone); }
+.mod > fieldset .setting input { font-size: calc(1em / 1.3); }
+
+.mod-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16em, 100%), 1fr)); column-gap: 2em; padding-bottom: .2em; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: .6em; min-height: 2.5em; padding: .3em 0; border-top: 1px solid rgb(from var(--ink-tone) r g b / 35%); }
+.setting > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.setting input { margin: 0; color: var(--ink-tone); }
+.mod > fieldset input { color: inherit; }
+.setting :focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+
+/* A switch: a knob in a pill. */
+.setting input[type="checkbox"] { flex: none; appearance: none; width: 2.6em; height: 1.4em; padding: .2em; border: 2px solid; border-radius: 1em; cursor: pointer; }
+.setting input[type="checkbox"]::before { display: block; height: 100%; aspect-ratio: 1; border-radius: 50%; background: currentColor; content: ""; transition: translate .12s; }
+.setting input[type="checkbox"]:checked { background: currentColor; }
+.setting input[type="checkbox"]:checked::before { background: var(--ground); translate: 1.2em; }
+.mod > fieldset input[type="checkbox"]:checked::before { background: var(--ink-tone); }
+.setting input:disabled { cursor: default; }
+
+.setting-number { display: flex; flex: none; gap: 4px; height: 1.8em; }
+.setting-number input { width: 3.4em; border: 2px solid var(--ink-tone); border-radius: var(--radius-s); background: var(--input); color: var(--text); text-align: center; appearance: textfield; }
+.setting-number input::-webkit-inner-spin-button { display: none; }
+.setting-step { width: 1.8em; border-radius: 1em; background: var(--ink-tone); color: var(--ground); font-size: 1em; font-weight: 700; line-height: 1; }
+.setting-step:disabled { opacity: .35; }
+.setting-options { display: flex; flex-wrap: wrap; gap: 4px; justify-content: end; font-size: .95em; }
+.setting-options label { padding: 0 .5em; border: 2px solid var(--ink-tone); border-radius: 1em; color: var(--ink-tone); line-height: 1.6em; cursor: pointer; }
+.setting-options label:has(:checked) { background: var(--ink-tone); color: var(--ground); }
+.setting-options input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Like the button that starts the battle. */
+.mod-settings-update { flex: none; width: 100%; height: 2.1em; border: 4px solid var(--tan); border-radius: var(--radius-l); background: var(--cream-yellow); color: var(--text); font-size: 1.8em; font-weight: 700; }
+.mod-settings-update::before { inset: -4px; }
+
+/* The scrollbar of a mouse takes 10 pixels, that of touch none. */
+:root[data-layout="desktop"] .mod-list { padding-right: calc(.8em - 10px); }
+:root[data-layout="landscape"] .dialog-host > .mod-settings { height: 600px; }
+:root[data-layout="portrait"] .mod-settings { width: 620px; border-width: 3px; font-size: 28px; }
+:root[data-layout="portrait"] .player-mods { font-size: 21px; }
+/* Sideways phones are low: the button moves beside the title. */
+:root[data-layout][data-compact] .dialog-host > .mod-settings {
+  width: 960px; height: 480px; font-size: 24px;
+  & form { display: grid; grid-template: auto minmax(0, 1fr) / 1fr auto; gap: .5em 1em; align-items: center; }
+  & h2 { text-align: start; }
+  & .mod-list { grid-area: 2 / 1 / auto / -1; align-self: stretch; }
+  & .mod-settings-update { grid-area: 1 / 2; width: 260px; height: 1.6em; }
+}

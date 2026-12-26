@@ -176,7 +176,7 @@ test('advanceBotTurns isolates room failures and continues advancing subsequent 
   const rooms = new RoomService(store);
 
   // Room 1: corrupted state that throws on battle access
-  const path1 = 'modes/free/rooms/broken-room';
+  const path1 = 'modes/training/rooms/broken-room';
   store.set(path1, {
     owner: 'owner1',
     users: ['owner1'],
@@ -190,7 +190,7 @@ test('advanceBotTurns isolates room failures and continues advancing subsequent 
   });
 
   // Room 2: valid room with a bot taking a turn
-  const path2 = 'modes/free/rooms/valid-room';
+  const path2 = 'modes/training/rooms/valid-room';
   store.set(path2, {
     owner: 'owner2',
     users: ['owner2'],

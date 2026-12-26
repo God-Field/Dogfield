@@ -1,0 +1,60 @@
+/* Cards lie in a grid of cells. A card moves by getting another column and row. */
+.hand, .trade-card {
+  --u: 1px;
+  --card: 80px; --tile: 100px; --pitch-x: 82px; --pitch-y: 102px; --first-row: 88px;
+  --label-top: 78px; --label-height: 22px;
+}
+:root[data-layout="portrait"] :is(.hand, .trade-card) { --u: 1.25px; --card: 100px; --tile: 125px; --pitch-x: 108px; --pitch-y: 133px; --first-row: 0px; --label-top: 97.5px; --label-height: 27.5px; }
+
+/* A hand too large for its rows is scaled down from its first row. */
+.hand { transform-origin: 0 var(--first-row); position: absolute; z-index: 1; top: 367px; left: 10px; overflow: hidden; width: calc((var(--hand-columns) - 1) * var(--pitch-x) + var(--card)); height: calc(292px + (var(--rows) - 2) * var(--pitch-y)); pointer-events: none; }
+:root[data-layout="portrait"] .hand { position: relative; top: 0; left: 10px; flex: none; height: calc(var(--rows) * var(--pitch-y)); }
+
+.hand-card { position: relative; width: var(--card); height: var(--tile); pointer-events: auto; }
+.hand > .hand-card {
+  position: absolute; top: var(--first-row); left: 0;
+  /* Not `top` and `left`: on a zoomed stage those leave traces of the card's edge behind. */
+  translate: calc(var(--column) * var(--pitch-x)) calc(var(--row) * var(--pitch-y));
+  transition: translate var(--normal) ease-out;
+}
+/* Cards pass over empty places, and moving cards over those that stay. */
+.hand > .hand-card[data-filled] { z-index: calc(1 + var(--lift, 0)); }
+
+.hand-card { overflow: hidden; }
+/* The picture covers the upper edge of the label, and a closed gift covers both. */
+.hand-card-face { position: relative; z-index: 1; display: block; overflow: hidden; width: var(--card); height: var(--card); cursor: default; touch-action: manipulation; }
+.hand-card-face.pressable { cursor: pointer; }
+.hand-card-face:disabled { pointer-events: auto; }
+.hand-card-face:disabled::after { position: absolute; inset: 0; background: rgb(0 0 0 / 50%); content: ""; }
+.hand-card-face img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.hand-card-mask { opacity: .5; }
+.hand-card-dream { position: absolute; inset: 0; }
+.hand-card-dream[data-waking="true"] { opacity: 0; transition: opacity var(--normal) ease-in; }
+.hand-card-used { position: absolute; top: calc(2 * var(--u)); right: calc(2 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(5 * var(--u)); background: var(--page); color: var(--mint-pale); }
+.hand-card-used .icon { width: 100%; height: 100%; }
+.hand-card-chosen { position: absolute; inset: 0; border: 5px solid var(--mint-pale); }
+
+.hand-card-label { position: absolute; top: var(--label-top); left: 0; width: var(--card); height: var(--label-height); padding: calc(3 * var(--u)) var(--u) 0; border-radius: 0 0 calc(8 * var(--u)) calc(8 * var(--u)); background: var(--mint-pale); font-size: calc(18 * var(--u)); font-weight: 700; line-height: calc(21 * var(--u)); text-align: center; pointer-events: none; }
+
+.flap { position: absolute; top: 0; left: 0; width: var(--card); height: calc(var(--card) / 2); background: var(--page); }
+.flap::after { position: absolute; inset: calc(2 * var(--u)); border: var(--u) solid var(--mint-pale); content: ""; }
+.flap:last-child { top: calc(var(--card) / 2); }
+.hand-card-gift { position: absolute; z-index: 2; top: 0; left: 0; overflow: hidden; width: var(--card); height: var(--card); pointer-events: none; }
+.hand-card-gift[data-cover="opening"] > .flap:first-child { animation: flap-up var(--fast) ease-out forwards; }
+.hand-card-gift[data-cover="opening"] > .flap:last-child { animation: flap-down var(--fast) ease-out forwards; }
+@keyframes flap-up { to { translate: 0 -100%; } }
+@keyframes flap-down { to { translate: 0 100%; } }
+
+.trade-card { position: absolute; top: 367px; left: calc(2 * var(--half) - 14px); }
+:root[data-layout="portrait"] .trade-card { top: 310px; left: calc(2 * var(--half) - 129px); }
+/* The buttons of Exchange need its place. */
+:root[data-layout="portrait"] .battle:has(.exchange-controls) > .trade-card { visibility: hidden; }
+
+/* A sideways phone: two rows under the arena, and the Discard card in the corner beside it. */
+:root[data-layout][data-compact] {
+  & :is(.hand, .trade-card) { --first-row: 0px; zoom: var(--card-zoom); }
+  & .hand { height: calc(var(--rows) * var(--pitch-y)); top: calc(var(--hand-top) / var(--card-zoom)); left: calc(var(--hand-left) / var(--card-zoom)); }
+  & .trade-card { top: calc(var(--discard-top) / var(--card-zoom)); left: calc(var(--discard-left) / var(--card-zoom)); }
+  /* It has no words, and must not cover the hand where they would be. */
+  & .trade-card > .hand-card { height: var(--card); }
+}

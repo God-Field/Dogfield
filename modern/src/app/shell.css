@@ -1,0 +1,128 @@
+#app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  height: 100dvh;
+  justify-items: center;
+  padding: var(--margin);
+}
+
+.shell {
+  --bottom-bar: var(--bar);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--brand);
+  color: var(--mint);
+}
+
+.bar { position: relative; display: flex; flex: none; align-items: center; height: var(--bar); background: var(--brand); }
+.bar-title { overflow-x: clip; font-weight: 700; }
+
+.shell-body { position: relative; display: flex; flex: 1 1 auto; min-height: 0; }
+.shell-page { display: contents; }
+.stage { position: relative; flex: none; }
+
+.dialog-host { position: absolute; z-index: 2; inset: var(--bar) 0 var(--bottom-bar); display: grid; place-items: center; background: var(--dim); }
+
+/* Pages paint their picture behind the bars and the stage. */
+.backdrop { position: absolute; inset: 0 0 calc(-1 * var(--bar)); background: center / cover; pointer-events: none; }
+
+:root[data-layout="desktop"] {
+  & #app { height: min(calc(var(--stage-height) + 2 * var(--bar) + 2 * var(--margin)), 100dvh); place-items: center; }
+  & #app { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  & .shell { width: var(--stage-width); height: calc(var(--stage-height) + 2 * var(--bar)); transform: scale(var(--frame-scale)); }
+  & .shell-body { overflow: hidden; }
+  & .backdrop { bottom: 0; }
+
+  & .bar-button { width: 200px; height: 100%; padding: 3px 10px; }
+  & .bar-button-face {
+    display: flex; align-items: center; height: 100%; padding-inline: 10px 40px; gap: 6px;
+    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 20px; line-height: 24px;
+  }
+  & .bar-button .icon { width: 24px; height: 24px; }
+  & .back { width: 120px; }
+  & .back .bar-button-face { justify-content: center; padding: 0; }
+  & .back .icon { width: 30px; height: 30px; }
+  & .back .bar-button-label { display: none; }
+
+  & .bar-title { position: absolute; top: 4px; left: 130px; width: 330px; height: 24px; font-size: 22px; line-height: 24px; }
+  & .to-bible { margin-left: auto; }
+  /* What mods add comes before it. */
+  & .top-bar > :not(.back).bar-button { margin-left: auto; }
+  & .top-bar > :not(.back).bar-button ~ .bar-button { margin-left: 0; }
+  & .bar-name { position: absolute; left: 10px; width: 200px; font-size: 20px; line-height: 30px; text-align: center; }
+  & .to-settings { position: absolute; left: calc(50% - 100px); }
+  & .bottom-bar[data-page="room"] .bar-action { position: absolute; left: 210px; display: flex; }
+  & .volume-bars { margin-left: auto; margin-right: 10px; }
+}
+
+:root:not([data-layout="desktop"]) {
+  & #app { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--brand); }
+  & .shell { width: 100%; height: 100%; }
+  & .bar { z-index: 1; }
+  & .shell-body { overflow: auto; scrollbar-width: none; }
+  & .stage { display: grid; margin: auto; }
+  & .dialog-host { overflow: auto; touch-action: manipulation; }
+  & .dialog-host > * { max-width: 100%; }
+
+  & .bar-button-face { display: contents; }
+  & .bar-title { flex: 0 1 auto; width: auto; margin-inline: 10px; font-size: 31px; }
+  & .bar-action { margin-inline: auto; }
+  & .bottom-bar[data-page="room"] .bar-action { width: 100%; }
+  & .bar-name { display: none; }
+  & .top-bar > :not(.back).bar-button { margin-inline-start: auto; }
+  & .top-bar > :not(.back).bar-button ~ .bar-button { margin-inline-start: 0; }
+  & :is(.to-bible, .to-settings) { margin-inline-start: auto; }
+}
+
+:root[data-layout="portrait"] {
+  & .bar-button { display: grid; place-items: center; width: 48px; height: 48px; }
+  & .bar-button .icon { width: 32px; height: 32px; }
+  & .bar-button-label { display: none; }
+  /* These views use the whole height. */
+  & .shell:is([data-view="bible"], [data-view="training"], [data-view="matching"], [data-view="battle"]) { --bottom-bar: 0px; }
+  & .shell:is([data-view="bible"], [data-view="training"], [data-view="matching"], [data-view="battle"]) .bottom-bar { display: none; }
+}
+
+:root[data-layout="landscape"] {
+  & .bar-button {
+    display: flex; flex: none; align-items: center; justify-content: center; gap: 12px;
+    width: 230px; height: 40px; margin-inline: 10px;
+    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 28px;
+  }
+  & .bar-button .icon { position: absolute; left: 14px; width: 32px; height: 32px; }
+  & .bar-button-label { width: 160px; margin-inline: 50px 20px; }
+  & .back { width: 130px; }
+  & .back .icon { position: static; width: 40px; height: 40px; }
+  & .back .bar-button-label { display: none; }
+  & .to-bible { margin-inline-start: auto; }
+  & .to-settings { margin-inline: auto; }
+
+  /* The name appears only where it leaves room for the page's own controls. */
+  & .bottom-bar { container-type: inline-size; }
+  & .bottom-bar:not([data-page="home"], [data-page="settings"]) .bar-name {
+    @container (min-width: 1050px) {
+      position: absolute; left: 10px; display: block; width: 280px;
+      font-size: 28px; line-height: var(--bar); text-align: center;
+    }
+  }
+}
+
+/* A sideways phone: both bars become one strip of buttons on the left, and the page gets the whole height. */
+:root[data-layout][data-compact] {
+  & .shell { display: grid; grid-template: minmax(0, 1fr) auto / var(--bar) minmax(0, 1fr); }
+  & .shell-body { grid-area: 1 / 2 / 3 / 3; }
+  & .bar { position: static; flex-direction: column; gap: 4px; height: auto; padding-block: 6px; }
+  & .top-bar { grid-area: 1 / 1; }
+  & .bottom-bar { grid-area: 2 / 1; container-type: normal; }
+  & .bottom-bar:not(:has(> .bar-action, > .to-settings)) { display: none; }
+  & :is(.bar-title, .bar-name) { display: none; }
+  & .bar-action, & .bottom-bar[data-page="room"] .bar-action { width: auto; margin: 0; }
+  & .bar .bar-button { display: grid; place-items: center; width: 46px; height: 42px; margin: 0; }
+  & .bar .bar-button .icon { position: static; width: 30px; height: 30px; }
+  & .bar-button .fit { display: none; }
+  & .dialog-host { inset: 0 0 0 var(--bar); }
+  & .backdrop { bottom: 0; }
+}

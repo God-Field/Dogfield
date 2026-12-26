@@ -14,7 +14,7 @@ interface Identity {
   token: string;
 }
 /** Adapts the existing Firebase surface to the local server's HTTP/SSE API. */
-export function createLocalBridge(): FirebaseBridge {
+export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
   let identity: Identity | null = null;
   try {
     identity = JSON.parse(
@@ -24,6 +24,10 @@ export function createLocalBridge(): FirebaseBridge {
     /* First sign-in replaces invalid saved data. */
   }
 
+  const signIn = (next: Identity) => {
+    identity = next;
+    localStorage.setItem('godfield.local.identity', JSON.stringify(next));
+  };
   const getCurrentUser = (): FirebaseUser | null =>
     identity
       ? {
@@ -67,13 +71,19 @@ export function createLocalBridge(): FirebaseBridge {
         if (!response.ok) {
           throw new Error('Local sign-in failed');
         }
-        identity = (await response.json()) as Identity;
-        localStorage.setItem(
-          'godfield.local.identity',
-          JSON.stringify(identity),
-        );
+        signIn((await response.json()) as Identity);
       }
       return getCurrentUser();
+    },
+    signInWithToken: async (token) => {
+      const response = await fetch('/api/auth', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        throw new Error('The server does not know this account');
+      }
+      const { uid } = (await response.json()) as { uid: string };
+      signIn({ uid, token });
     },
     deleteUser: async () => {
       const response = await fetch('/api/auth', {
@@ -109,6 +119,12 @@ export function createLocalBridge(): FirebaseBridge {
       );
       eventSource.onmessage = (event) =>
         callback(createDocumentSnapshot(JSON.parse(event.data)));
+      let isInterrupted = false;
+      eventSource.onerror = () => { isInterrupted = true; };
+      eventSource.onopen = () => {
+        if (isInterrupted) onReconnect?.();
+        isInterrupted = false;
+      };
       return () => {
         eventSource.close();
       };

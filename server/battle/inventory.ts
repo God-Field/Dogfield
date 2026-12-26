@@ -55,9 +55,6 @@ export interface GiftDraw {
   slot: ItemAcquisition;
 }
 
-const DEVIL_CHANCE_PERCENT = 25;
-const TRICKSTER_REMOVAL_COUNT = 2;
-
 export function takeSlots(
   battle: Battle,
   player: Player,
@@ -102,15 +99,15 @@ export function addSlot(
   const items = getOccupiedItemSlots(player);
   const placeholderIndex = findPlaceholderIndex(player);
   const hasFullHandPlaceholder =
-    player.items.length >= engine.MAX_ITEM_SLOTS && placeholderIndex >= 0;
+    player.items.length >= battle.rules.maxItems && placeholderIndex >= 0;
   let itemId = 1;
   while (items.some((item) => item.id === itemId)) {
     itemId++;
   }
   let overflowItem;
-  const hasFullOccupiedHand = items.length >= engine.MAX_ITEM_SLOTS;
+  const hasFullOccupiedHand = items.length >= battle.rules.maxItems;
   const hasNoSpaceWithoutPlaceholder = !fillPlaceholder &&
-    player.items.length >= engine.MAX_ITEM_SLOTS &&
+    player.items.length >= battle.rules.maxItems &&
     !hasFullHandPlaceholder;
   if (hasFullOccupiedHand || hasNoSpaceWithoutPlaceholder) {
     // Performed miracles have the same overflow probability as every other card.
@@ -150,6 +147,7 @@ export function applyDreamDisguise(
   const fakeModelId = selectDreamDisguise(
     battle.random,
     battle.getItemDefinition(item.modelId),
+    battle.catalog,
   );
   if (fakeModelId === undefined) {
     clearItemDisguise(item);
@@ -158,8 +156,8 @@ export function applyDreamDisguise(
   item.fakeModelId = fakeModelId;
 }
 
-export function addPlaceholderSlot(player: Player): boolean {
-  if (player.items.length < engine.MAX_ITEM_SLOTS) {
+export function addPlaceholderSlot(battle: Battle, player: Player): boolean {
+  if (player.items.length < battle.rules.maxItems) {
     player.items.push({
       id: 0,
       modelId: 0,
@@ -167,6 +165,20 @@ export function addPlaceholderSlot(player: Player): boolean {
     return true;
   }
   return false;
+}
+
+export function pickGift(
+  battle: Battle,
+  player: Player,
+  devil: boolean,
+): ItemDefinition | null {
+  const rate = (definition: ItemDefinition) =>
+    devil ? definition.appearanceRate : definition.giftRate;
+  return battle.pickFromPool(
+    devil ? `devilModel:${player.id}` : `giftModel:${player.id}`,
+    battle.catalog.filter((definition) => rate(definition) > 0),
+    rate,
+  );
 }
 
 export function drawGift(
@@ -182,26 +194,12 @@ export function drawGift(
     battle.apocalypse &&
     battle.random.chance(
       `devilChance:${player.id}`,
-      DEVIL_CHANCE_PERCENT,
+      battle.rules.devilPercent,
     );
-  const drawDefinition = (devilGift: boolean) =>
-    battle.pickFromPool(
-      devilGift ? `devilModel:${player.id}` : `giftModel:${player.id}`,
-      battle.catalog.filter(
-        (itemDefinition) =>
-          (devilGift
-            ? itemDefinition.appearanceRate > 0
-            : itemDefinition.giftRate > 0),
-      ),
-      (itemDefinition) =>
-        devilGift
-          ? itemDefinition.appearanceRate
-          : itemDefinition.giftRate,
-    );
-  let definition = drawDefinition(isDevilGift);
+  let definition = battle.pickGift(player, isDevilGift);
   if (definition === null && isDevilGift) {
     isDevilGift = false;
-    definition = drawDefinition(false);
+    definition = battle.pickGift(player, false);
   }
   if (definition === null) {
     return null;
@@ -233,10 +231,12 @@ export function deliverGift(battle: Battle, player: Player, gift: GiftDraw): voi
         battle.random.pick<Stat>('devilStat', ['hp', 'mp', 'cp']),
         definition.abilityValue,
       );
+    } else if (definition.ability !== 'removeSomething') {
+      battle.applyItemEffect(player, player, definition);
     } else {
       const items = battle.random
         .shuffle('devilItems', getOccupiedItemSlots(player))
-        .slice(0, TRICKSTER_REMOVAL_COUNT);
+        .slice(0, battle.rules.tricksterItems);
       battle.emit('removeSomething', {
         items,
       });

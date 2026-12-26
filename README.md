@@ -36,6 +36,7 @@ Flash runs on the bundled Ruffle build. See [Flash](docs/FLASH.md) and [Android]
 | `ALLOWED_ORIGINS` | - | Extra allowed web origins |
 | `SERVER_PLUGIN` | - | Module with another battle engine or bot player for the rooms, see [architecture](docs/ARCHITECTURE.md) |
 | `FLASH_PORT` | `58001` | Flash Projector TCP port (`0` disables) |
+| `MODS` | - | [Mods](docs/MODDING.md) from `mods/` to load, comma-separated |
 
 ## Development
 
@@ -48,14 +49,17 @@ Browser, Flash, APK and log-replay checks are described in [Architecture](docs/A
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Browser client and shared game rules |
+| `modern/` | [Browser client](modern/README.md) |
+| `src/` | Shared game rules, data and services |
 | `server/` | Server, persistence, rooms, bots, Flash protocols |
 | `public/` | Client assets and patched Flash movies |
+| `mods/` | [Mods](docs/MODDING.md), which are not part of this repository. [Dogfield-mods](https://github.com/God-Field/Dogfield-mods) has ready ones |
 | `tools/` | Client patchers and verification tools |
 
 ## Docs
 
 - [Architecture and server API](docs/ARCHITECTURE.md)
+- [Mods](docs/MODDING.md)
 - [Behavior accuracy and known gaps](docs/BEHAVIOR.md)
 - [Flash clients](docs/FLASH.md) · [Flash assets](docs/FLASH-ASSETS.md)
 - [Android app](docs/APK.md)

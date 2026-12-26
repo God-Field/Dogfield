@@ -9,10 +9,13 @@ import type {
   StartUser,
   DyingAttack,
 } from '../types.ts';
+import type { RoomChoice } from '../../src/domain/mod-content.ts';
 import type { ItemDefinition } from '../../src/domain/models.ts';
+import { defaultRules, type Rules } from '../../src/domain/rules.ts';
 import { engine, itemCatalog } from '../engine.ts';
 import { Random } from '../random.ts';
 import { requireValue } from '../errors.ts';
+import { generateAiNames } from '../rooms/bot-names.ts';
 import * as botAI from './bots.ts';
 import * as itemEffects from './item-effects.ts';
 import * as inventory from './inventory.ts';
@@ -34,20 +37,12 @@ import {
 import { pruneWireFields } from './wire.ts';
 
 const cloneState = structuredClone;
-const diseaseCurses = ['cold', 'fever', 'hell', 'heaven'];
 
-const GUARDIAN_LEAVE_PERCENT = 10;
-const GUARDIAN_ACTION_PERCENT = 25;
-const DISEASE_WORSEN_PERCENT = 5;
-const MP_TO_ATTACK_MULTIPLIER = 2;
-const ATTACK_TWICE_STRIKE_COUNT = 2;
-const COUNTERATTACK_MULTIPLIER = 2;
-const HEAVEN_HEAL_AMOUNT = 5;
-const DISEASE_DAMAGE: Record<string, number> = {
-  cold: 1,
-  fever: 2,
-  hell: 5,
-};
+/** As many as clients have room for. */
+const MOST_PLAYERS = 16;
+
+// Taken before mods add to the list, because only some battles have those.
+const originalGuardians = engine.allGuardians.map((guardian) => guardian.key);
 
 type AttackTargeting =
   | { readonly kind: 'none' }
@@ -109,7 +104,13 @@ function getAttackTargeting(
 
 export class Battle {
 
-  private playedThisSubmit = new Set<number>();
+  /** The mode key of the room. Unset when a battle runs outside a room. */
+  readonly mode?: string;
+  readonly rules: Readonly<Rules> = defaultRules;
+  /** The mods that are on and their settings. */
+  readonly setup: RoomChoice = { mods: [], settings: {} };
+  protected playedThisSubmit = new Set<number>();
+  private shownPlayerId?: number;
 
   constructor(
     readonly game: Game,
@@ -130,11 +131,20 @@ export class Battle {
     }
   }
 
+  private get diseaseKeys(): string[] {
+    return this.rules.diseases.map((disease) => disease.id);
+  }
+
+  /** Cards that give one of the original diseases do nothing once the rules leave it out. */
+  isRemovedDisease(curse: string): boolean {
+    return !this.diseaseKeys.includes(curse) && defaultRules.diseases.some((disease) => disease.id === curse);
+  }
+
   get alive() {
     return this.game.players.filter((player) => !player.dead);
   }
 
-  get catalog() {
+  get catalog(): engine.ItemCatalog {
     return itemCatalog;
   }
 
@@ -150,7 +160,7 @@ export class Battle {
     return this.getItemDefinition(itemSlot.fakeModelId || itemSlot.modelId);
   }
 
-  private getCatalogItem(
+  protected getCatalogItem(
     description: string,
     predicate: (definition: ItemDefinition) => boolean,
   ): ItemDefinition {
@@ -220,9 +230,33 @@ export class Battle {
     }
   }
 
+  /**
+   * Makes `change` affect this player, wherever the attack is. The original events
+   * leave out whom they are about when that is the player who has to respond.
+   */
+  forPlayer(player: Player, change: () => void): void {
+    const previous = this.shownPlayerId;
+    this.shownPlayerId = player.id;
+    try {
+      change();
+    } finally {
+      this.shownPlayerId = previous;
+    }
+  }
+
+  /**
+   * Shows clients a player as they are now, for changes that no original event describes.
+   * `itemModelId` is a card that the player was given.
+   */
+  syncPlayer(player: Player, itemModelId = 0): void {
+    const { id, hp, mp, cp, items, curses, guardian, confusionCount, team, dead } = player;
+    this.emit('syncPlayer', { itemModelId, player: { id, hp, mp, cp, items, curses, guardian, confusionCount, team, dead } });
+  }
+
   emit(action: string, fields: Omit<GameEvent, 'action'> = {}) {
     const event: GameEvent = {
       action,
+      ...(this.shownPlayerId ? { shownPlayerId: this.shownPlayerId } : {}),
       ...cloneState(fields),
     };
     pruneWireFields(event, new Set(['action']));
@@ -274,15 +308,15 @@ export class Battle {
   applyStatChange(player: Player, field: Stat, amount: number) {
     switch (field) {
       case 'hp':
-        Object.assign(player, engine.changeHp(player.hp, amount));
+        Object.assign(player, engine.changeHp(player.hp, amount, this.rules));
         break;
       case 'mp':
-        Object.assign(player, engine.changeMp(player.hp, player.mp, amount));
+        Object.assign(player, engine.changeMp(player.hp, player.mp, amount, this.rules));
         break;
       case 'cp':
         Object.assign(
           player,
-          engine.changeCp(player.hp, player.mp, player.cp, amount),
+          engine.changeCp(player.hp, player.mp, player.cp, amount, this.rules),
         );
         break;
     }
@@ -334,7 +368,84 @@ export class Battle {
   }
 
   addPlaceholderSlot(player: Player): boolean {
-    return inventory.addPlaceholderSlot(player);
+    return inventory.addPlaceholderSlot(this, player);
+  }
+
+  /** Runs after the opening hands are dealt and before the first turn. */
+  onStart(): void {}
+
+  /**
+   * Runs once per turn after its commands and diseases, before guardians act and cards are dealt.
+   * Does not run once a side has won.
+   */
+  onTurnEnd(_player: Player): void {}
+
+  /** Runs when only one side is left. The battle goes on if this adds somebody from another one. */
+  onSideWon(): void {}
+
+  /**
+   * Lets somebody join a battle that has started, with the usual values unless `player` has others.
+   * Their first turn comes when the round gets to them. Dead bots make room when there is none left,
+   * and otherwise this returns null.
+   */
+  addPlayer(player: Partial<Omit<Player, 'id' | 'items'>>, cardCount = this.rules.initialItems): Player | null {
+    const { game, rules } = this, { players } = game;
+    if (players.length >= MOST_PLAYERS && !players.some((other) => !other.userId && this.removePlayer(other))) return null;
+    const added: Player = {
+      hp: rules.startingHp, mp: rules.startingMp, cp: rules.startingCp,
+      ...player,
+      // Never one that clients knew somebody else by.
+      id: game.lastPlayerId = Math.max(game.lastPlayerId ?? 0, ...players.map(({ id }) => id)) + 1,
+      name: player.name ?? generateAiNames(1, players.map(({ name }) => name), 'en', this.random)[0],
+      items: [],
+    };
+    players.push(added);
+    // Clients do not know them yet, so the event that tells about them has their cards too.
+    const { events } = game;
+    game.events = [];
+    for (let count = 0; count < cardCount; count++) this.resolveGift(added, false);
+    game.events = events;
+    this.emit('join', { player: added });
+    return added;
+  }
+
+  /** Takes a dead player off the list. Returns false for one who still matters for the current turn. */
+  removePlayer(player: Player): boolean {
+    const { game } = this, { id } = player;
+    const isNeeded = game.attackTurnPlayerId === id
+      || game.attacks?.some(({ playerId, targetPlayerId }) => playerId === id || targetPlayerId === id)
+      || game.serverTurn?.dyingAttacks?.some(({ playerId }) => playerId === id);
+    if (!player.dead || isNeeded) return false;
+    game.players.splice(game.players.indexOf(player), 1);
+    for (const list of [game.guardianPlayerIds, game.dyingPlayerIds]) if (list?.includes(id)) list.splice(list.indexOf(id), 1);
+    this.emit('leave', { playerId: id });
+    return true;
+  }
+
+  /** Runs after an attack takes HP and before anyone is declared dead. */
+  onDamageDealt(
+    _attacker: Player,
+    _defender: Player,
+    _definitions: readonly ItemDefinition[],
+    _damage: number,
+  ): void {}
+
+  /** Runs after a defense. `damage` is what got through. */
+  onDefended(
+    _defender: Player,
+    _attacker: Player,
+    _definitions: readonly ItemDefinition[],
+    _damage: number,
+  ): void {}
+
+  /** The guardians that cards can summon. */
+  guardianPool(): string[] {
+    return originalGuardians;
+  }
+
+  /** Picks the next dealt card, or a devil after the Apocalypse. */
+  pickGift(player: Player, devil: boolean): ItemDefinition | null {
+    return inventory.pickGift(this, player, devil);
   }
 
   drawGift(player: Player, allowDevil = true): inventory.GiftDraw | null {
@@ -372,7 +483,7 @@ export class Battle {
   checkGuardianLeave(player: Player) {
     if (
       player.guardian &&
-      this.random.chance('guardianLeave', GUARDIAN_LEAVE_PERCENT)
+      this.random.chance('guardianLeave', this.rules.guardianLeavePercent)
     ) {
       this.emit('removeGuardian', {
         playerId: player.id,
@@ -386,9 +497,9 @@ export class Battle {
       return;
     }
     player.curses ??= [];
-    if (diseaseCurses.includes(curse)) {
+    if (this.diseaseKeys.includes(curse)) {
       player.curses = player.curses.filter(
-        (curseName) => !diseaseCurses.includes(curseName),
+        (curseName) => !this.diseaseKeys.includes(curseName),
       );
     }
     if (!player.curses.includes(curse)) {
@@ -398,7 +509,7 @@ export class Battle {
 
   applyDisease(player: Player, incomingCurse: string | null, natural = false) {
     const existingDisease = player.curses?.find((curseName) =>
-      diseaseCurses.includes(curseName),
+      this.diseaseKeys.includes(curseName),
     );
     if (!existingDisease) {
       if (incomingCurse === null) {
@@ -411,16 +522,17 @@ export class Battle {
       player.curses.push(incomingCurse);
       return incomingCurse;
     }
-    const existingLevel = diseaseCurses.indexOf(existingDisease);
+    const existingLevel = this.diseaseKeys.indexOf(existingDisease);
     const incomingLevel =
       incomingCurse === null
         ? existingLevel
-        : diseaseCurses.indexOf(incomingCurse);
+        : this.diseaseKeys.indexOf(incomingCurse);
     const nextLevel =
       incomingLevel > existingLevel ? incomingLevel : existingLevel + 1;
-    if (nextLevel >= diseaseCurses.length) {
+    if (nextLevel >= this.diseaseKeys.length) {
       this.emit('upgradeHeaven', {
         playerId: player.id,
+        ...(existingDisease === 'heaven' ? {} : { curse: existingDisease }),
         ...(natural
           ? {
               natural: true,
@@ -430,7 +542,7 @@ export class Battle {
       this.applyDamage(player, player.hp, true);
       return null;
     }
-    const nextCurse = diseaseCurses[nextLevel];
+    const nextCurse = this.diseaseKeys[nextLevel];
     if (incomingLevel > existingLevel) {
       this.emit('addCurse', {
         curse: nextCurse,
@@ -447,17 +559,17 @@ export class Battle {
       });
     }
     player.curses = player.curses!.filter(
-      (curseName) => !diseaseCurses.includes(curseName),
+      (curseName) => !this.diseaseKeys.includes(curseName),
     );
     player.curses.push(nextCurse);
     return nextCurse;
   }
 
   addCurse(player: Player, curse: string | undefined, reportDuplicate = false) {
-    if (!curse) {
+    if (!curse || this.isRemovedDisease(curse)) {
       return;
     }
-    if (diseaseCurses.includes(curse)) {
+    if (this.diseaseKeys.includes(curse)) {
       this.applyDisease(player, curse, false);
       return;
     }
@@ -540,7 +652,7 @@ export class Battle {
     }
   }
 
-  private resolvePlayerDeath(player: Player): void {
+  protected resolvePlayerDeath(player: Player): void {
     const amulets = getOccupiedItemSlots(player).filter(
       (itemSlot) => this.getItemDefinition(itemSlot.modelId).ability === 'revive',
     );
@@ -587,11 +699,11 @@ export class Battle {
     }
   }
 
-  private endGameIfWon(): boolean {
+  protected endGameIfWon(): boolean {
     if (
       this.game.dyingPlayerIds?.length ||
       this.game.serverTurn?.dyingAttacks?.length ||
-      !this.hasWinningSide()
+      !this.isWon()
     ) {
       return false;
     }
@@ -630,6 +742,12 @@ export class Battle {
       (player) => player.team === remainingTeam,
     );
     return survivingPlayers.length <= 1 || hasOneTeam;
+  }
+
+  /** Whether only one side is left, after mods could add another. */
+  private isWon(): boolean {
+    if (this.hasWinningSide()) this.onSideWon();
+    return this.hasWinningSide();
   }
 
   selectCommandItems(player: Player, command: Command, defense: boolean) {
@@ -817,7 +935,7 @@ export class Battle {
     return this.game;
   }
 
-  private applyCommand(
+  protected applyCommand(
     player: Player,
     command: Command,
     pendingAttack: Attack | undefined,
@@ -831,7 +949,7 @@ export class Battle {
     }
   }
 
-  private validatePlayCommand(
+  protected validatePlayCommand(
     player: Player,
     command: Command,
     itemDefinitions: readonly ItemDefinition[],
@@ -858,14 +976,14 @@ export class Battle {
           Number.isInteger(command.mp) &&
           Number.isInteger(command.cp) &&
           command.mp >= 0 &&
-          command.mp <= engine.MAX_STAT &&
+          command.mp <= this.rules.maxMp &&
           command.cp >= 0 &&
-          command.cp <= engine.MAX_STAT,
+          command.cp <= this.rules.maxCp,
       );
       const remainingHealth =
         player.hp + player.mp + player.cp - command.mp - command.cp;
       requireValue(
-        remainingHealth >= 0 && remainingHealth <= engine.MAX_STAT,
+        remainingHealth >= 0 && remainingHealth <= this.rules.maxHp,
       );
     }
   }
@@ -929,14 +1047,14 @@ export class Battle {
     if (this.resolveItemAttack(player, attack, itemDefinitions, command)) {
       return;
     }
-    if (this.applyItemEffect(player, player, firstDefinition, attack)) {
+    if (this.applyItemEffects(player, player, itemDefinitions, attack)) {
       return;
     }
     delete this.game.attacks;
     this.finishTurn();
   }
 
-  private convertMPToAttack(
+  protected convertMPToAttack(
     player: Player,
     attack: Attack,
     definition: ItemDefinition,
@@ -944,7 +1062,7 @@ export class Battle {
     if (definition.ability !== 'atkBy2xMP') {
       return false;
     }
-    const attackValue = MP_TO_ATTACK_MULTIPLIER * player.mp;
+    const attackValue = this.rules.mpAttackMultiplier * player.mp;
     if (attackValue !== 0) {
       attack.atk = attackValue;
     }
@@ -953,9 +1071,9 @@ export class Battle {
     return true;
   }
 
-  private resolvePrayer(player: Player): void {
+  protected resolvePrayer(player: Player): void {
     const hasPlaceholder = player.items.some(isPlaceholderSlot);
-    const hasRoom = player.items.length < engine.MAX_ITEM_SLOTS;
+    const hasRoom = player.items.length < this.rules.maxItems;
     let overflowItem: Slot | undefined;
     if (!hasPlaceholder && !hasRoom) {
       overflowItem = this.random.pick('overflowItem', getOccupiedItemSlots(player));
@@ -966,7 +1084,7 @@ export class Battle {
     this.finishTurn();
   }
 
-  private resolveItemAttack(
+  protected resolveItemAttack(
     player: Player,
     attack: Attack,
     itemDefinitions: readonly ItemDefinition[],
@@ -1019,7 +1137,7 @@ export class Battle {
     this.game.attacks = createAttackQueue(attack, targets, this.random, {
       cycleCount: targeting.kind === 'enemies' ? targeting.cycles : 1,
       strikesPerTarget: firstDefinition.ability === 'attackTwice'
-        ? ATTACK_TWICE_STRIKE_COUNT
+        ? this.rules.doubleAttackStrikes
         : 1,
     });
     this.resolveAttackTarget();
@@ -1120,23 +1238,23 @@ export class Battle {
   }
 
   spreadStatTotal(totalStats: number) {
+    const { maxHp, maxMp, maxCp } = this.rules;
     requireValue(
       Number.isInteger(totalStats) &&
         totalStats >= 0 &&
-        totalStats <= engine.MAX_STAT * 3,
+        totalStats <= maxHp + maxMp + maxCp,
     );
 
-    const maximumStat = engine.MAX_STAT;
-    const minimumHp = Math.max(0, totalStats - maximumStat * 2);
-    const maximumHp = Math.min(maximumStat, totalStats);
+    const minimumHp = Math.max(0, totalStats - maxMp - maxCp);
+    const maximumHp = Math.min(maxHp, totalStats);
     const hp =
       minimumHp +
       Math.floor(
         this.random.value('guardianExchangeHp') *
           (maximumHp - minimumHp + 1),
       );
-    const minimumMp = Math.max(0, totalStats - hp - maximumStat);
-    const maximumMp = Math.min(maximumStat, totalStats - hp);
+    const minimumMp = Math.max(0, totalStats - hp - maxCp);
+    const maximumMp = Math.min(maxMp, totalStats - hp);
     const mp =
       minimumMp +
       Math.floor(
@@ -1163,6 +1281,23 @@ export class Battle {
       definition,
       attack,
     );
+  }
+
+  /** What cards that are no attack do: the first one, and those that mods let players add to it. */
+  applyItemEffects(
+    attacker: Player,
+    target: Player,
+    [first, ...added]: readonly ItemDefinition[],
+    attack: Partial<Attack>,
+  ): boolean | void {
+    if (this.applyItemEffect(attacker, target, first, attack)) {
+      return true;
+    }
+    for (const definition of added) {
+      if (definition.combinesWith && engine.goesAlong(first, definition)) {
+        this.applyItemEffect(attacker, target, definition, attack);
+      }
+    }
   }
 
   resolveRedraw(player: Player) {
@@ -1218,10 +1353,10 @@ export class Battle {
       attack.atk = Math.max(0, damage);
     }
     if (definition.ability === 'counter2xAtk') {
-      attack.atk = damage * COUNTERATTACK_MULTIPLIER;
+      attack.atk = damage * this.rules.counterMultiplier;
     }
     if (definition.ability === 'counterBoost2xMP') {
-      attack.mp = damage * COUNTERATTACK_MULTIPLIER;
+      attack.mp = damage * this.rules.counterMultiplier;
       attack.targetPlayerId = player.id;
     }
     if (definition.ability === 'counterTakeCP') {
@@ -1329,8 +1464,8 @@ export class Battle {
       const attack: Attack = {
         playerId: player.id,
         itemModelIds: [item.modelId],
-        atk: 30,
-        hitRate: 75,
+        atk: this.rules.dyingAttack,
+        hitRate: this.rules.dyingHitRate,
       };
 
       this.emit('attackDyingly', {
@@ -1380,29 +1515,30 @@ export class Battle {
     return guardians.selectGuardianAction(this, player);
   }
 
-  private applyTurnDisease(player: Player): void {
+  protected applyTurnDisease(player: Player): void {
     let curse: string | null | undefined = player.curses?.find((curseName) =>
-      diseaseCurses.includes(curseName),
+      this.diseaseKeys.includes(curseName),
     );
     if (!curse) {
       return;
     }
     this.emit('disease', { playerId: player.id });
-    if (this.random.chance('upgradeDisease', DISEASE_WORSEN_PERCENT)) {
+    if (this.random.chance('upgradeDisease', this.rules.diseaseWorsenPercent)) {
       curse = this.applyDisease(player, null, true);
     }
     const hasLivingTarget = player.hp > 0;
     if (!curse || !hasLivingTarget) {
       return;
     }
-    if (curse === 'heaven') {
-      this.applyStatBoost(player, 'hp', HEAVEN_HEAL_AMOUNT, true);
-    } else {
-      this.applyDamage(player, DISEASE_DAMAGE[curse], true);
+    const { damage } = this.rules.diseases.find((disease) => disease.id === curse)!;
+    if (damage < 0) {
+      this.applyStatBoost(player, 'hp', -damage, true);
+    } else if (damage > 0) {
+      this.applyDamage(player, damage, true);
     }
   }
 
-  private resolveTurnDisease(
+  protected resolveTurnDisease(
     actingPlayer: Player,
     turnProgress: NonNullable<Game['serverTurn']>,
   ): void {
@@ -1410,15 +1546,21 @@ export class Battle {
     const diseasePlayer = this.requirePlayer(
       this.game.diseasePlayerId ?? actingPlayer.id,
     );
-    if (!turnProgress.diseaseDone && !diseasePlayer.dead) {
-      this.applyTurnDisease(diseasePlayer);
+    if (!turnProgress.diseaseDone) {
+      if (!diseasePlayer.dead) {
+        this.applyTurnDisease(diseasePlayer);
+      }
+      turnProgress.diseaseDone = true;
+      this.resolveDeaths(false);
+      if (!this.hasWinningSide()) {
+        this.onTurnEnd(actingPlayer);
+      }
     }
-    turnProgress.diseaseDone = true;
     delete this.game.diseasePlayerId;
   }
 
   /** Returns true when a guardian attack suspends turn completion for a response. */
-  private resolveTurnGuardians(
+  protected resolveTurnGuardians(
     actingPlayer: Player,
     turnProgress: NonNullable<Game['serverTurn']>,
   ): boolean {
@@ -1434,7 +1576,7 @@ export class Battle {
         continue;
       }
       turnProgress.guardians.push(player.id);
-      if (!this.random.chance('guardianAttack', GUARDIAN_ACTION_PERCENT)) {
+      if (!this.random.chance('guardianAttack', this.rules.guardianActionPercent)) {
         continue;
       }
       const definitions = this.selectGuardianAction(player);
@@ -1462,7 +1604,7 @@ export class Battle {
     return false;
   }
 
-  private resolvePendingDeaths(allowGameEnd = false): boolean {
+  protected resolvePendingDeaths(allowGameEnd = false): boolean {
     this.resolveDeaths(false);
     if (this.resolveDying()) {
       return true;
@@ -1470,14 +1612,17 @@ export class Battle {
     return allowGameEnd && this.resolveDeaths();
   }
 
-  private finishWinningTurn(actingPlayer: Player, gift: boolean): void {
+  protected finishWinningTurn(actingPlayer: Player, gift: boolean): void {
     if (gift && this.apocalypse) {
       this.refillConsumedSlots(actingPlayer);
     }
     if (this.resolveDying()) {
       return;
     }
-    this.resolveDeaths();
+    // Somebody may have joined another side since.
+    if (!this.resolveDeaths() && !this.hasWinningSide()) {
+      this.advanceTurn();
+    }
   }
 
   finishTurn({ gift = true } = {}): void {
@@ -1492,7 +1637,7 @@ export class Battle {
     if (this.resolvePendingDeaths()) {
       return;
     }
-    if (this.hasWinningSide()) {
+    if (this.isWon()) {
       this.finishWinningTurn(actingPlayer, gift);
       return;
     }
@@ -1633,25 +1778,19 @@ export function startBattle(
     random = new Random(),
     tiebreakGF = null,
     stepBots = false,
-    open = openBattle,
+    BattleClass = Battle,
+    open = (game, random) => new BattleClass(game, random),
   }: {
     random?: Random;
     tiebreakGF?: number | null;
     stepBots?: boolean;
-    /** Another engine for the bots' first turns. */
+    BattleClass?: typeof Battle;
+    /** Another engine, with the rules of `BattleClass`. */
     open?: BattleOpener;
   } = {},
 ) {
-  const players = random.shuffle('playerOrder', users).map((user, index) => ({
-    id: index + 1,
-    ...user,
-    hp: engine.STARTING_HP,
-    mp: engine.STARTING_MP,
-    cp: engine.STARTING_CP,
-    items: [],
-  }));
   const game: Game = {
-    players,
+    players: [],
     gf: 0,
     attackTurnPlayerId: 1,
     updateCount: 1,
@@ -1661,24 +1800,33 @@ export function startBattle(
       },
     ],
     diseasePlayerId: 1,
-    guardianPlayerIds: random
-      .shuffle('guardianOrder', players.slice(1))
-      .map((player) => player.id),
   };
+  // Engines open games that have players, whose first values come from the rules.
+  const { rules } = new BattleClass(structuredClone(game), random);
+  const players = random.shuffle('playerOrder', users).map((user, index) => ({
+    id: index + 1,
+    ...user,
+    hp: rules.startingHp,
+    mp: rules.startingMp,
+    cp: rules.startingCp,
+    items: [],
+  }));
+  game.players = players;
+  game.guardianPlayerIds = random
+    .shuffle('guardianOrder', players.slice(1))
+    .map((player) => player.id);
   if (tiebreakGF != null) {
     game.tiebreakGF = tiebreakGF;
   }
 
   const battle = open(game, random);
-  for (
-    let slotIndex = 0;
-    slotIndex < engine.INITIAL_ITEM_COUNT;
-    slotIndex++
-  ) {
+  for (let slotIndex = 0; slotIndex < rules.initialItems; slotIndex++) {
     for (const player of players) {
       battle.resolveGift(player, false);
     }
   }
+  battle.onStart();
+  describeUnusualStart(game, rules);
   game.gf = 1;
   battle.emit('advanceGF', {
     playerId: 1,
@@ -1687,4 +1835,20 @@ export function startBattle(
     battle.stepBots();
   }
   return game;
+}
+
+/** Clients draw the usual starting state themselves, so only tell them about a different one. */
+function describeUnusualStart(game: Game, rules: Readonly<Rules>): void {
+  const [startGame] = game.events;
+  if (rules.initialItems !== defaultRules.initialItems) {
+    startGame.itemCount = rules.initialItems;
+  }
+  const isUsual = (player: Player) =>
+    player.hp === defaultRules.startingHp &&
+    player.mp === defaultRules.startingMp &&
+    player.cp === defaultRules.startingCp &&
+    !player.curses?.length && !player.guardian && !player.confusionCount;
+  if (!game.players.every(isUsual)) {
+    startGame.players = game.players.map(({ items, ...player }) => cloneState(player));
+  }
 }

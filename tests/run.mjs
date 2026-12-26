@@ -1,16 +1,9 @@
 import './engine.test.mjs';
 import './centralization.test.mjs';
-import './elements.test.mjs';
 import './decode.test.mjs';
 import './i18n.test.mjs';
-import './game-page.test.mjs';
-import './mobile-ui.test.mjs';
-import './user-count.test.mjs';
-import './room-page.test.mjs';
-import './turn-timer.test.mjs';
+import './client.test.mjs';
 import './local-bridge.test.mjs';
-import './turn-action-queue.test.mjs';
-import './command-state.test.mjs';
 import './live-driver.test.mjs';
 import './exchange-analysis.test.mjs';
 

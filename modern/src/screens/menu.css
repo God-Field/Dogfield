@@ -1,0 +1,43 @@
+.menu { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 20px; }
+
+/* More modes than the original three fill two columns, and scroll when there are too many. */
+:root:not([data-layout="portrait"]) .menu[data-crowded="true"] {
+  display: grid; grid-template-columns: repeat(2, 500px); place-content: safe center; gap: 10px 20px;
+  overflow: hidden auto; scrollbar-width: none;
+  & > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; }
+}
+
+.mode-card {
+  --ground: var(--lavender);
+  --ink-tone: var(--brand-blue);
+  --frame-color: var(--ink-tone);
+  --frame-inset: 0px; --frame-radius: 40px; --frame-width: 4px;
+  display: flex; flex: none; flex-direction: column;
+  width: 500px; height: 200px; padding: 15px 10px 0; border-radius: 40px;
+  background: var(--ground);
+  color: var(--ink-tone);
+}
+.mode-card[data-mode="private"] { --ground: var(--brand); --ink-tone: var(--mint); --frame-inset: 4px; --frame-width: 2px; }
+.mode-card[data-mode="duel"] { --ground: var(--rose-whisper); --ink-tone: var(--pink); }
+.mode-name { width: 470px; margin: 0 5px 5px; font-size: 70px; font-weight: 700; line-height: 80px; }
+.mode-players { padding-inline: 20px; background: var(--ink-tone); color: var(--ground); font-size: 30px; line-height: 50px; text-align: end; }
+.mode-about { margin-top: 8px; font-size: 22px; line-height: 30px; }
+
+.password-form { --field-width: 420px; position: relative; width: 480px; height: 300px; padding: 40px 0 0; border-radius: var(--radius-l); background: var(--mint); }
+.password-form .text-field { margin: 0 30px 35px; gap: 10px; }
+.password-form .text-field input { --edge-color: var(--brand); height: 35px; }
+.password-form .text-submit { width: 440px; height: 100px; margin-left: 20px; }
+
+:root[data-layout="desktop"] .menu[data-crowded="true"] { height: 100%; padding-bottom: 20px; }
+:root[data-layout="portrait"] {
+  & .menu { align-self: center; gap: 50px; padding: 10px 0; }
+  & .mode-card { zoom: 1.2; }
+}
+
+:root[data-layout][data-compact] {
+  & .menu { flex-direction: row; justify-content: center; gap: 20px; padding: 0; }
+  & .menu[data-crowded="true"] { display: flex; flex-flow: wrap; align-content: safe center; width: 1035px; height: 100%; margin: auto; gap: 15px; }
+  & .menu[data-crowded="true"] .mode-card { height: 185px; padding-top: 10px; }
+  & .mode-card { width: 335px; height: 200px; }
+  & .mode-name { width: 100%; margin-inline: 0; }
+}

@@ -15,6 +15,17 @@ async function identity(server) {
   assert.match(account.uid, /^[A-Za-z0-9]{28}$/);
   return account;
 }
+test('a token tells whose account it is', async () => {
+  const { server } = await createServer({ botInterval: 0 });
+  try {
+    const { uid, token } = await identity(server);
+    const ask = (authorization) => server.inject({ url: '/api/auth', headers: { authorization } });
+    assert.deepEqual((await ask(`Bearer ${token}`)).json(), { uid });
+    for (const wrong of ['', 'Bearer wrong', `Bearer ${uid}`]) assert.equal((await ask(wrong)).statusCode, 403);
+  } finally {
+    await server.close();
+  }
+});
 test('native clients can read minimum-version status without widening document access', async () => {
   const { server, store } = await createServer({
     botInterval: 0,
@@ -286,7 +297,7 @@ test('the static asset route serves files and HEAD requests without exposing ser
     const index = await server.inject('/');
     assert.equal(index.statusCode, 200);
     assert.match(index.body, /godfieldLocalServer/);
-    assert.equal((await server.inject('/main.dart.js')).statusCode, 200);
+    assert.equal((await server.inject('/main.js')).statusCode, 200);
     for (const path of [
       '/server/start.ts',
       '/package.json',

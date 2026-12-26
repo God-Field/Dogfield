@@ -1,0 +1,135 @@
+/* Pictures over the board. The durations come from timing.ts. */
+.effects { position: absolute; top: 0; left: 0; overflow: hidden; width: calc(2 * var(--half)); height: var(--board-height); pointer-events: none; }
+:root[data-layout="portrait"] .effects { left: -10px; }
+.effect { position: absolute; inset: 0; }
+
+.effect > * { position: absolute; --side-x: 0px; }
+.effect > [data-side="1"] { --side-x: var(--half); }
+/* Cards that move look like cards that lie still. */
+.effect .fit:where(:not(.bubble *)) { text-align: center; font-weight: 700; }
+
+/* A panel of 280 pixels in the middle of its side. */
+.fx-outcome, .fx-word, .fx-damage, .fx-stat, .fx-curse, .fx-disease, .fx-disease-worse, .fx-heaven, .fx-curses-removed, .fx-confusion, .fx-redraw {
+  left: calc(30px + var(--side-x)); width: 280px; height: 150px; border-radius: 25px;
+}
+
+/* What moves gets a layer of its own. Otherwise a zoomed stage keeps traces of its edges. */
+.fx-outcome > div, .fx-word, .fx-damage > div, .fx-stat, .moving, .fx-removal-window > .bubble, .curse-card, .fx-disease,
+.fx-heaven-half, .fx-curses-removed > div, .fx-guardian > img, .fx-confusion, .fx-death > div { will-change: transform; }
+
+@keyframes from-top { from { top: var(--start); } }
+@keyframes to-top { to { top: var(--end); } }
+
+.fx-outcome { top: 55px; left: calc(30px + var(--half)); overflow: hidden; height: 100px; }
+.fx-outcome > div { --start: -50px; position: absolute; inset: 0; height: 100px; padding: 0 10px; border: 0 solid; border-radius: 25px; font-size: 70px; line-height: 100px; animation: from-top var(--fast) ease-out; }
+.fx-outcome [data-outcome="hit"] { background: #ffcccc; color: var(--red-dark); }
+.fx-outcome [data-outcome="miss"] { --start: 50px; background: var(--yellow-whisper); color: var(--text); }
+.fx-outcome [data-outcome="darkcloud"] { background: #aa55cc; color: #ffeeff; }
+.fx-outcome > :not([data-outcome="darkcloud"]) { --line: 2px; box-shadow: inset 0 0 0 var(--line) currentColor; }
+
+.fx-word { --start: 180px; top: 130px; padding: 0 10px; font-size: 80px; line-height: 150px; animation: from-top var(--fast) ease-out; }
+.fx-word[data-word="pray"] { background: #008888; color: #ddeeee; }
+.fx-word[data-word="safe"] { background: var(--mint); color: var(--green); box-shadow: inset 0 0 0 var(--line) currentColor; }
+.fx-word[data-word="poor"] { --start: 150px; top: 200px; background: var(--cream); color: var(--rose); box-shadow: inset 0 0 0 var(--line) currentColor; }
+.fx-word { --line: 5px; }
+
+.fx-damage { top: 130px; overflow: hidden; border-radius: 0; }
+.fx-damage > div { --start: -150px; position: absolute; top: 0; width: 280px; height: 150px; border-radius: 25px; background: var(--text); color: var(--red-dark); animation: from-top ease-out; }
+.fx-damage .fit { position: absolute; }
+.fx-damage-amount { font-size: 100px; line-height: 120px; }
+.fx-damage .fx-damage-caption { top: 100px; left: 20px; width: 240px; font-size: 32px; line-height: 50px; text-align: right; }
+.fx-damage, .fx-redraw, .fx-confusion, .fx-death { --outline: 1px; }
+.fx-damage .fit, .fx-redraw .fit, .fx-confusion .fit, .fx-death .fit {
+  --o: var(--outline); --m: calc(-1 * var(--outline));
+  text-shadow: var(--m) var(--m) var(--outline-color), var(--m) 0 var(--outline-color), var(--m) var(--o) var(--outline-color), 0 var(--m) var(--outline-color),
+    0 var(--o) var(--outline-color), var(--o) var(--m) var(--outline-color), var(--o) 0 var(--outline-color), var(--o) var(--o) var(--outline-color);
+}
+.fx-damage { --outline-color: var(--neutral); }
+
+.fx-stat { --start: 130px; top: 80px; padding: 0 10px; font-size: 80px; line-height: 150px; animation: from-top var(--long) ease-out; }
+.fx-stat[data-stat="hp"] { background: var(--green-bright); color: var(--mint); }
+.fx-stat[data-stat="mp"] { background: var(--periwinkle); color: var(--lavender); }
+.fx-stat[data-stat="cp"] { padding: 0 60px; }
+
+.coins { width: 160px; height: 160px; padding: 0 5px; border-radius: 80px; background: var(--yellow-pale); box-shadow: inset 0 0 0 4px var(--khaki); color: var(--text); font-size: 70px; line-height: 160px; }
+
+.fx-exchange { top: 180px; left: 200px; width: 440px; height: 170px; }
+.fx-exchange > .icon { position: absolute; top: 50px; left: 150px; width: 140px; height: 70px; color: var(--olive-bright); }
+.fx-exchange > .stat-bar { position: absolute; }
+.fx-exchange > .stat-bar:last-child:not(:first-child) { top: 120px; }
+
+.fx-purchase { top: 60px; left: calc(20px + var(--side-x)); width: 300px; height: 290px; }
+
+/* Things that change hands. Without another prophet they only move up or down. */
+.moving { --to-x: 0px; left: calc(var(--place) + var(--to-x)); animation: change-hands var(--slow) ease-out; }
+.moving[data-to="1"] { --to-x: var(--half); }
+.moving[data-from="0"] { --from-x: 0px; }
+.moving[data-from="1"] { --from-x: var(--half); }
+@keyframes change-hands { from { top: var(--start); left: calc(var(--place) + var(--from-x)); } }
+.fx-coins { --place: 90px; --start: 125px; top: 125px; }
+.fx-coins[data-item="true"] { --start: 225px; top: 225px; }
+.fx-coins[data-item="true"]:is([data-from="0"][data-to="0"], [data-from="1"][data-to="1"]) { top: 100px; }
+.fx-item { --place: 20px; --start: 160px; top: 160px; }
+.fx-item[data-alone="true"] { --start: 260px; top: 260px; }
+.fx-item:is([data-from="0"][data-to="0"], [data-from="1"][data-to="1"]) { top: 260px; }
+.fx-item[data-alone="true"]:is([data-from="0"][data-to="0"], [data-from="1"][data-to="1"]) { top: 160px; }
+
+.fx-removal { top: 60px; left: calc(20px + var(--side-x)); overflow: hidden; width: 300px; height: 290px; }
+.fx-removal-window { position: absolute; overflow: hidden; width: 300px; height: 90px; }
+.fx-removal-window > .bubble { --end: 90px; position: absolute; top: 0; animation: to-top var(--normal) ease-in forwards; }
+.fx-removal[data-offering="true"] .bubble { --end: -90px; }
+
+.curse-card { position: absolute; top: 0; width: 280px; height: 150px; padding: 60px 10px 0; border-radius: 25px; color: var(--text); font-size: 60px; line-height: 80px; }
+.curse-card > img { position: absolute; top: 20px; left: 110px; }
+.curse-card .fit {
+  text-shadow: -1px -1px var(--neutral), -1px 0 var(--neutral), -1px 1px var(--neutral), 0 -1px var(--neutral), 0 1px var(--neutral), 1px -1px var(--neutral), 1px 0 var(--neutral), 1px 1px var(--neutral);
+}
+.fx-curse { top: 80px; overflow: hidden; height: 200px; border-radius: 0; }
+.fx-curse > .curse-card { animation: curse-lands calc(var(--normal) + var(--fast)); }
+@keyframes curse-lands {
+  from { top: -150px; animation-timing-function: ease-out; }
+  66.667% { top: 50px; animation-timing-function: ease-in; }
+  to { top: 0; }
+}
+.fx-disease { --start: 80px; top: 130px; animation: from-top var(--slow) ease-in; }
+.fx-disease-worse, .fx-heaven { top: 130px; overflow: hidden; border-radius: 0; }
+.fx-disease-worse > .curse-card { transition: top var(--normal) ease-out; }
+.fx-disease-worse > .curse-card:last-child { top: -150px; }
+.fx-disease-worse[data-moving="true"] > .curse-card { top: 150px; }
+.fx-disease-worse[data-moving="true"] > .curse-card:last-child { top: 0; }
+
+.fx-heaven-word { position: absolute; inset: 2px; padding: 0 10px; border-radius: 25px; background: var(--red-bright); color: var(--rose-whisper); font-size: 80px; line-height: 150px; }
+.fx-heaven-half { position: absolute; overflow: hidden; top: 0; width: 280px; height: 75px; transition: top var(--slow) linear; }
+.fx-heaven-half:last-child { top: 75px; }
+.fx-heaven-half:last-child > .curse-card { top: -75px; }
+.fx-heaven[data-open="true"] .fx-heaven-half:not(:last-child) { top: -75px; }
+.fx-heaven[data-open="true"] .fx-heaven-half:last-child { top: 150px; }
+
+.fx-curses-removed { top: 55px; overflow: hidden; height: 280px; border-radius: 0; }
+.fx-curses-removed > div { --end: -150px; position: absolute; top: 280px; animation: curse-leaves var(--display) ease-in; }
+@keyframes curse-leaves { from { top: 130px; } to { top: -150px; } }
+
+.fx-guardian { top: 55px; left: calc(20px + var(--side-x)); overflow: hidden; width: 300px; height: 300px; }
+.fx-guardian > img { position: absolute; top: 0; left: 0; width: 300px; height: 300px; }
+.fx-guardian[data-move="arrives"] > img { --start: 300px; animation: from-top var(--message) ease-out; }
+.fx-guardian[data-move="attacks"] > img { animation: guardian-attacks var(--normal) ease-out; }
+.fx-guardian[data-move="leaves"] > img { --end: 300px; animation: to-top var(--long) ease-in forwards; }
+@keyframes guardian-attacks { from { left: -300px; } }
+
+.fx-confusion { --outline-color: var(--peach); top: 130px; overflow: hidden; background: var(--orange); color: var(--text); font-size: 80px; line-height: 150px; animation: sway var(--long); }
+.fx-confusion > i { --inset: 10px; position: absolute; inset: var(--inset); border: 10px solid var(--peach); border-radius: 15px; }
+.fx-confusion > i:nth-child(2) { --inset: 30px; border-radius: 10px; }
+.fx-confusion > i:nth-child(3) { --inset: 50px; border-radius: 5px; }
+.fx-confusion > .fit { position: absolute; left: 10px; width: 260px; }
+@keyframes sway {
+  0%, 50% { top: 130px; animation-timing-function: ease-out; }
+  25% { top: 60px; animation-timing-function: ease-in; }
+  75% { top: 200px; animation-timing-function: ease-in; }
+  100% { top: 130px; }
+}
+
+.fx-redraw { --outline-color: var(--orange); top: 105px; height: 200px; padding: 0 10px; background: var(--peach); box-shadow: inset 0 0 0 10px var(--orange); color: var(--cream); font-size: 60px; line-height: 200px; animation: open-up var(--long) ease-in; }
+@keyframes open-up { from { clip-path: inset(50% 0); } to { clip-path: inset(0); } }
+
+.fx-death { --outline-color: var(--text); top: 55px; left: calc(20px + var(--side-x)); overflow: hidden; width: 300px; height: 300px; }
+.fx-death > div { --end: -200px; position: absolute; top: 100px; width: 300px; height: 200px; padding: 0 10px; border-radius: 25px; background: var(--red-bright); color: var(--rose-whisper); font-size: 100px; line-height: 200px; animation: to-top var(--death) ease-in forwards; }
