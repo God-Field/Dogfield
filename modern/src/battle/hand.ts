@@ -31,7 +31,8 @@ export class HandCard {
   entry: Place | null = null;
 
   constructor(slot?: ItemSlot) {
-    if (!slot || slot.modelId === 0) return;
+    // The server hides the cards of others, whose number is below zero then. They look like covered places.
+    if (!slot || slot.modelId <= 0) return;
     this.fill(slot);
     this.cover.value = null;
   }

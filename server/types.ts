@@ -52,6 +52,8 @@ export interface Attack {
 }
 export interface GameEvent {
   action: string;
+  /** Only whoever can see the hand of this player gets the event. */
+  secretOf?: number;
   [field: string]: unknown;
 }
 export interface DyingAttack {

@@ -345,6 +345,60 @@ test('a devil runs its own ability', () => withMods({
   assert.deepEqual(game.events.slice(-2).map((event) => event.action), ['useDevilItem', 'boostMP']);
 }));
 
+test('players only get their own cards, and what mods let them see', (t) => withMods({
+  'open/mod.json': {},
+  'open/server.ts': `export default { extendBattle: (Base) => class extends Base {
+    canSeeHand(viewer, owner) { return !viewer || viewer.team === owner.team; }
+  } }`,
+}, async (directory) => {
+  const { server, rooms, store } = await serve(t, { mods: await loadMods(findMods(directory)) });
+  const base = await server.listen({ host: '127.0.0.1', port: 0 });
+  const [a, b, c, watcher, stranger] = await Promise.all(Array.from({ length: 5 }, async () => (await fetch(`${base}/api/auth`, { method: 'POST' })).json()));
+  const { roomId } = rooms.invoke('create-room', a.uid, { mode: 'private', userName: 'a', password: 'x' }), room = { mode: 'private', roomId };
+  [b, c, watcher].forEach(({ uid }, index) => rooms.invoke('join-room', uid, { ...room, userName: `guest ${index}` }));
+  [[a, 1], [b, 1], [c, 2]].forEach(([{ uid }, team]) => rooms.invoke('make-entry', uid, { ...room, team }));
+  rooms.invoke('start-game', a.uid, room);
+  const path = rooms.path('private', roomId), seatOf = ({ uid }) => store.get(path).game.players.find(({ userId }) => userId === uid)?.id;
+  /** Whose cards somebody can read, in the hands and in the events, on both routes. */
+  const readable = async ({ token }) => {
+    const { body } = await fetch(`${base}/api/watch?path=${path}&token=${token}`), reader = body.getReader();
+    const watched = JSON.parse(new TextDecoder().decode((await reader.read()).value).split('\n\n')[0].slice('data: '.length));
+    await reader.cancel();
+    assert.deepEqual(await (await fetch(`${base}/api/doc?path=${path}`, { headers: { authorization: `Bearer ${token}` } })).json(), watched);
+    const { players, events } = watched.game, isKnown = ({ modelId }) => modelId > 0;
+    assert.ok(players.every(({ items }) => items.length === 9));
+    const inHands = players.filter(({ items }) => items.some(isKnown)).map(({ id }) => id);
+    const inEvents = new Set(events.flatMap(({ playerId, player, item, items = player?.items ?? [item] }) => items.some((slot) => slot && isKnown(slot)) ? player?.id ?? playerId : []));
+    assert.deepEqual([...inEvents].sort(), inHands);
+    assert.equal(events.filter(({ action }) => action === 'secret').length, inHands.length);
+    assert.equal(events.length, store.get(path).game.events.length);
+    return inHands;
+  };
+  const publish = (mods, change = () => {}) => {
+    const stored = store.getRoomForUpdate(path), { game } = stored;
+    stored.setup = rooms.mods.variant('private', { mods }).setup;
+    game.events = game.players.flatMap((player) => [
+      { action: 'gift', playerId: player.id, item: player.items[0] }, { action: 'replaceItems', playerId: player.id, items: player.items },
+      { action: 'syncPlayer', player }, { action: 'secret', secretOf: player.id },
+    ]);
+    change(game);
+    store.set(path, stored);
+  };
+  const see = (...people) => people.map(seatOf).sort();
+  publish([]);
+  for (const one of [a, b, c]) assert.deepEqual(await readable(one), see(one));
+  for (const one of [watcher, stranger]) assert.deepEqual(await readable(one), []);
+  publish(['open']);
+  for (const one of [a, b]) assert.deepEqual(await readable(one), see(a, b));
+  assert.deepEqual(await readable(c), see(c));
+  assert.deepEqual(await readable(watcher), see(a, b, c));
+  assert.deepEqual(await readable(stranger), [], 'whoever is not in the room');
+  // Everybody sees used miracles, and the order of hidden cards says nothing.
+  publish([], ({ players }) => { for (const { items } of players) { items.reverse(); items[0].used = true; } });
+  const { game } = await (await fetch(`${base}/api/doc?path=${path}`, { headers: { authorization: `Bearer ${stranger.token}` } })).json();
+  for (const { items } of game.players) assert.deepEqual(items.map(({ id, modelId }) => [id, modelId > 0]), [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => [id, id === 9]));
+}));
+
 test('room data depends on which cards a mode has', () => withMods({
   'm/mod.json': {},
   'm/server.ts': `export default { patches: { 'weapons/saver-rod': { modes: ['duel'] } } };`,

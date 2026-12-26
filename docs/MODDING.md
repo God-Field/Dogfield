@@ -292,6 +292,7 @@ If both files exist, code applies after data, and neither can add what the other
 - Outside an attack, or for anyone but its target, wrap changes in `forPlayer(player, () => …)`, so clients show them on the right player.
 - Use `this.random` instead of `Math.random`, so tests can control it.
 - Keep what a mod remembers in `game.mods` or `room.mods` under its ID. It is saved with the room, and every player in the room can read it. `game.secrets` is the same for what nobody may read, such as cards to come. `room.mods.value` in `client.tsx` has what is in `room.mods`.
+- The server only sends players their own cards. Those of others have the `modelId` -1, except for used miracles. To show more, override `canSeeHand(viewer, owner)`, where `viewer` is undefined for people in the room who do not play. An event with `secretOf: player.id` only reaches whoever can see the hand of that player. Everybody can read all other events of mods.
 - [`RepeatableLuck`](../server/mods/repeatable-luck.ts) gives the same numbers again for the same seed, for example to play a battle twice.
 
 **Joining a battle.** `addPlayer(player, cardCount)` lets somebody in at any moment, also in `onStart`. Everything about them is optional: without a `name` they get one like other bots, and without `hp` and so on the values of the rules. Their turn comes when the round gets to them. A person needs `userId` and `name`, for example those of the `member` in an action, and everybody else `isBot: true`.
