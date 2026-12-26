@@ -14,6 +14,6 @@ export function ModScreen() {
   const {mod, screen, props} = current, View = screenOf(mod, screen);
   return <>
     <div class="backdrop" style={{backgroundImage: `url(${screenImage('menu')})`}}/>
-    <Stage page="lobby">{View && <Guard key={visit} mod={mod}><View {...props}/></Guard>}</Stage>
+    <Stage>{View && <Guard key={visit} mod={mod}><View {...props}/></Guard>}</Stage>
   </>;
 }

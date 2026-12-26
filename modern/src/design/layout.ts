@@ -12,26 +12,15 @@ export const profiles = {
   landscape: {stageWidth: 1080, stageHeight: 660, bar: 56, margin: 0, maxScale: Infinity, handColumns: 9, handRows: 2},
   /** A phone held upright: a narrow stage that fills the width and may scroll. */
   portrait: {stageWidth: 660, stageHeight: 0, bar: 56, margin: 0, maxScale: Infinity, handColumns: 6, handRows: 2},
-  /** The same on a phone, where height is scarce: one strip of buttons on the left, and stages that fill all the rest. */
+  /**
+   * The same on a phone, where height is scarce: one strip of buttons on the left, and stages that fill all the rest.
+   * They need at least this much room, and grow beyond it to the shape of the screen. So everything has the same scale.
+   */
   compact: {stageWidth: 1080, stageHeight: 540, bar: 56, margin: 0, maxScale: Infinity, handColumns: 9, handRows: 2},
 } as const;
 
 /** Sideways screens lower than this many screen pixels are phones and get the compact arrangement. */
 const compactBelow = 500;
-/**
- * The least room each page needs in the compact arrangement, in design pixels: [width, height].
- * Smaller numbers make a page larger. A stage grows beyond them to the shape of the screen.
- */
-export const compactStages = {
-  battle: [1080, 540],
-  bible: [1080, 500],
-  duel: [1080, 420],
-  home: [1080, 460],
-  lobby: [1080, 480],
-  menu: [1080, 400],
-  training: [1080, 540],
-} as const;
-export type CompactStage = keyof typeof compactStages;
 
 export type Layout = Exclude<keyof typeof profiles, 'compact'>;
 
@@ -50,9 +39,9 @@ export const profile = computed(() => profiles[isCompact.value ? 'compact' : lay
 export const bodySize = signal({width: 0, height: 0});
 
 /** The zoom of a page in the compact arrangement, and the size of its stage in design pixels. */
-export function compactStage(name: CompactStage): {scale: number; width: number; height: number} {
-  const {width, height} = bodySize.value, [leastWidth, leastHeight] = compactStages[name];
-  const scale = Math.min(width / leastWidth, height / leastHeight) || 1;
+export function compactStage(): {scale: number; width: number; height: number} {
+  const {width, height} = bodySize.value, {stageWidth, stageHeight} = profiles.compact;
+  const scale = Math.min(width / stageWidth, height / stageHeight) || 1;
   return {scale, width: Math.floor(width / scale), height: Math.floor(height / scale)};
 }
 /** Changes when fonts arrive, so that fitted text is measured again. */

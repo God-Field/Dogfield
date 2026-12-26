@@ -81,7 +81,7 @@ export function BattlePage({room, battle}: {room: Room; battle: Battle}) {
   }, [battle]);
   const isOver = battle.isOver.value;
   useEffect(() => { if (isOver && isTouch.value) preview.value = null; }, [isOver]);
-  return <Stage class="battle" page="battle" vars={isCompact.value ? compactVars(battle.fighters.all.length) : undefined}>
+  return <Stage class="battle" vars={isCompact.value ? compactVars(battle.fighters.all.length) : undefined}>
     <div class="battle-arena">
       <BoardView battle={battle}/>
       <EffectsView battle={battle}/>

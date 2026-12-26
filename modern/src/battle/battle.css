@@ -64,7 +64,7 @@
   & .battle-arena { --board-width: 690px; --half: 345px; --board-height: 412px; position: absolute; top: 0; left: calc(var(--arena-left) / var(--arena-zoom)); display: block; width: var(--board-width); height: 424px; zoom: var(--arena-zoom); }
   & .gauge { top: 412px; height: 12px; }
   /* Above the finger that holds the card. */
-  & .battle-preview { top: auto; bottom: calc(var(--stage-height) - var(--hand-top) + 6px); left: calc(var(--discard-left) / 2 - 225px); transform: scale(1.5); transform-origin: bottom left; }
+  & .battle-preview { top: auto; bottom: calc(var(--stage-height) - var(--hand-top) + 6px); left: calc((var(--hand-left) + var(--discard-left)) / 2 - 230px); transform: scale(1.5); transform-origin: bottom left; }
 
   /* As wide as the buttons, with a line each for the name, the turn and its limit, all as large as fits. */
   & .doom-counter, & .doom-counter[data-limited="true"] {

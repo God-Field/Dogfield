@@ -44,7 +44,7 @@ export function Training({room}: {room: Room}) {
   const {minPlayers, maxPlayers, tiebreakValues} = state.rules;
   const count = Math.min(maxPlayers, Math.max(minPlayers, settings.trainingPlayerCount ?? 0));
   const tiebreak = tiebreakValues.find(value => value === settings.trainingTiebreakGF) ?? null;
-  return <Stage page="training">
+  return <Stage>
     <section class="training">
       <Button class="training-count" action={() => openDialog({
         label: texts.getTrainingText('players'), keepUnderBible: true, content: () => <CountPicker/>,

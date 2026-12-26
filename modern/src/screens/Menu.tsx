@@ -92,7 +92,7 @@ export function Menu() {
   };
   return <>
     <div class="backdrop" style={{backgroundImage: `url(${screenImage('menu')})`}}/>
-    <Stage fitHeight={modes.length <= 3} page="menu">
+    <Stage fitHeight={modes.length <= 3}>
       <div class="menu" data-crowded={modes.length > 3}>{modes.map(mode => <ModeCard key={mode.key} mode={mode} players={players(mode)}/>)}</div>
     </Stage>
   </>;

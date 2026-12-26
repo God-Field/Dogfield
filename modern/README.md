@@ -24,7 +24,7 @@ looks, sounds and behaves the same apart from the [differences](#differences-fro
 | To change | Edit |
 | --- | --- |
 | Stage size, bar height, largest desktop zoom, cards in a row of the hand, when the phone layout is used | `src/design/layout.ts` |
-| How large each page is on a sideways phone, and from which height on | `compactStages`, `compactBelow` in `src/design/layout.ts` |
+| How large each page is on a sideways phone, and from which height on | `profiles.compact`, `compactBelow` in `src/design/layout.ts` |
 | How arena, hand and roster share a sideways phone | `src/battle/compact.ts` |
 | How a page is arranged on a sideways phone | the `[data-compact]` rules at the end of the CSS file beside it |
 | How long anything in a battle takes | `src/battle/timing.ts` |

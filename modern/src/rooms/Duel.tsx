@@ -93,7 +93,7 @@ export function Duel() {
   const showRanking = roomView.value === 'ranking' && !bibleOpen.value;
   return <>
     <div class="backdrop" style={{backgroundImage: `url(${screenImage('menu')})`}}/>
-    <Stage page="duel" class={showRanking ? 'behind-ranking' : ''}>
+    <Stage class={showRanking ? 'behind-ranking' : ''}>
       <section class="duel">
         <Button class="main-action" style={{visibility: searching && !isTouch.value ? 'hidden' : 'visible'}} action={async () => {
           setSearching(true);

@@ -55,6 +55,6 @@
 :root[data-layout][data-compact] {
   & .menu { flex-direction: row; justify-content: center; gap: 20px; padding: 0; }
   & .menu[data-crowded="true"] { display: flex; flex-flow: wrap; align-content: safe center; width: 1035px; height: 100%; margin: auto; gap: 15px; }
-  & .mode-card { justify-content: center; gap: 12px; width: 335px; height: 290px; padding: 0 10px; font-size: 34px; }
+  & .mode-card { justify-content: center; gap: 12px; width: 335px; height: 250px; padding: 0 10px; font-size: 34px; }
   & .mode-players { line-height: 55px; }
 }

@@ -171,6 +171,7 @@ test('a sideways phone gives the page its whole height and the cards room for a 
     for (const [index, box] of cards.entries()) assert.ok(box.y >= arena.bottom && box.right < roster.x && Math.abs(box.x - cards[index % 9].x) < 1, JSON.stringify([box, arena, roster]));
     assert.ok(Math.abs(discard.x - cards[8].x) < 1, 'the Discard card lies above the ninth');
     assert.ok(Math.abs(discard.right - discard.x - first.right + first.x) < 1, 'the Discard card is as large as the others');
+    for (const row of await boxes(page, '.fighter')) assert.ok(row.right - row.x < 6.2 * (first.right - first.x), 'a prophet is a giant beside the cards');
     // Holding a card shows it above the finger.
     const [card] = await boxes(page, '.hand > .hand-card');
     const touch = await page.context().newCDPSession(page);

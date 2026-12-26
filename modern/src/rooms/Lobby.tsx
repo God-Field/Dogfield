@@ -39,7 +39,7 @@ export function Lobby({room, lobby}: {room: Room; lobby: RoomState}) {
   const owner = room.isOwner;
   const touch = isTouch.value;
   const teams = lobbyTeams(), hasTeams = teams.length > 0;
-  return <Stage page="lobby">
+  return <Stage>
     <section class="lobby" hidden={touch && roomView.value === 'log'}>
       <div class="lobby-teams">
         <div class="lobby-side">

@@ -64,7 +64,7 @@ export function Bible() {
     if (portrait) menu.current?.querySelector<HTMLElement>(target)?.focus({preventScroll: true});
   }, [selected.value, portrait]);
 
-  return <Stage class="bible" page="bible">
+  return <Stage class="bible">
     <div ref={menu} class="bible-frame">
       {(!portrait || selected.value === null) && <nav class="bible-index" aria-label={state.translations.getReferenceText('reference')}>
         {list.map((page, index) => <CategoryButton key={page.key} page={page} index={index} select={() => select(index)}/>)}

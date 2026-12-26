@@ -68,7 +68,7 @@ export function Home() {
   }
   return <>
     <div class="backdrop" style={{backgroundImage: `url(${screenImage('home')})`}}/>
-    <Stage fitHeight maxScale={1} page="home">
+    <Stage fitHeight maxScale={1}>
       <div class="home">
         <img class="home-logo" src="/images/logo.webp" width="590" height="190" alt={texts.getAppText('title')} draggable={false}/>
         <TextForm class="home-form" caption={texts.getHomeText('userName')} action={texts.getHomeText('setUserName')}

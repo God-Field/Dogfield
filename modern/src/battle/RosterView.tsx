@@ -99,7 +99,7 @@ const line = {width: 390, height: 40}, stacked = {width: 270, height: 74}, listH
 /** What the button under the rows needs on a sideways phone. */
 const buttonRoom = 56;
 
-/** How large the rows are, and the space around each. Up to nine keep their size, and more share the same height. On a sideways phone they fill the width. */
+/** How large the rows are, and the space around each. Up to nine keep their size, and more share the same height. On a sideways phone they follow the width. */
 function rowsFor(count: number): {unit: number; gap: number; isStacked: boolean} {
   const {rosterWidth, height, isStacked} = isCompact.value ? compactBattle(count) : {rosterWidth: line.width, height: listHeight + buttonRoom, isStacked: false};
   const row = isStacked ? stacked : line, room = height - buttonRoom;
