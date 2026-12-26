@@ -15,6 +15,8 @@ The server imports the shared engine through `server/engine-entry.ts`. The build
 
 The browser client sends actions to `POST /api/functions/<action>` with a local bearer token. It reads documents through `GET /api/doc` and subscribes to updates through `GET /api/watch` (SSE). The routes retain the document paths and wire fields the client expects.
 
+Unlike the official service, both only send players their own cards ([`hidden-hands.ts`](../server/http/hidden-hands.ts)). Still readable are the real cards behind the own Dream, and the values of players hidden by Fog.
+
 The server saves accounts, rooms, chat, bans, and Duel records to `.local-server/state.json`. This JSON store and local bearer accounts replace Firestore and Firebase Auth. They do not share production accounts or data.
 
 `SERVER_PLUGIN` names a module whose default export may have `openBattle`, another engine with the same rules for the rooms, and `botPlayer`, which moves the computer players of the games it wants (`BotPlayer` in `server/rooms/service.ts`). When the bot player fails or chooses an illegal move, the built-in bot moves. Rooms with [mods](MODDING.md) use neither, because both know only the original cards and rules.

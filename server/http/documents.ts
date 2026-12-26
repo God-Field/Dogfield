@@ -5,6 +5,7 @@ import type { Presence } from '../rooms/presence.ts';
 import type { Store } from '../store.ts';
 import type { Room, StoredDocument } from '../types.ts';
 import { requireValue } from '../errors.ts';
+import { roomFor } from './hidden-hands.ts';
 
 const originalModes = new ModRegistry();
 const roomDocument = /^modes\/[^/]+\/rooms\/[^/]+$/;
@@ -72,6 +73,9 @@ export function registerDocumentRoutes(
   presence: Presence,
   reopenInterval: number,
 ): void {
+  const documentFor = (userId: string, path: string, value: StoredDocument | null) =>
+    value && roomDocument.test(path) ? roomFor(userId, value as Room, path.split('/')[1], mods) : value;
+
   function getAuthorizedDocument(request: FastifyRequest): {
     path: string;
     userId: string;
@@ -109,8 +113,8 @@ export function registerDocumentRoutes(
   }
 
   server.get('/api/doc', async (request, reply) => {
-    const { path } = getAuthorizedDocument(request);
-    return reply.send(store.get(path));
+    const { path, userId } = getAuthorizedDocument(request);
+    return reply.send(documentFor(userId, path, store.get(path)));
   });
   server.get(
     '/api/watch',
@@ -127,7 +131,7 @@ export function registerDocumentRoutes(
         }
         void reply.sse
           .send({
-            data: value,
+            data: documentFor(userId, path, value),
           })
           .catch(() => reply.sse.close());
       };

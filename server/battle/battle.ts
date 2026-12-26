@@ -371,6 +371,14 @@ export class Battle {
     return inventory.addPlaceholderSlot(this, player);
   }
 
+  /**
+   * Whether somebody in the room can see the cards of another player. Everybody sees their own.
+   * `viewer` is undefined for people who do not play.
+   */
+  canSeeHand(_viewer: Player | undefined, _owner: Player): boolean {
+    return false;
+  }
+
   /** Runs after the opening hands are dealt and before the first turn. */
   onStart(): void {}
 
