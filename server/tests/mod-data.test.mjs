@@ -14,7 +14,7 @@ import { playOut } from './mod-fixtures.mjs';
 function load(mods) {
   const registry = new ModRegistry();
   for (const [id, { data, code }] of Object.entries(mods)) {
-    registry.add({ id, name: id, description: '', isDefault: true, requires: [], directory: '/nowhere' }, {
+    registry.add({ id, name: id, description: '', isDefault: true, isListed: true, requires: [], directory: '/nowhere' }, {
       ...(data && { 'data.json': data }), ...(code && { 'server.ts': code }),
     });
   }

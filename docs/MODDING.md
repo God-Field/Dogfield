@@ -4,7 +4,7 @@ A mod is a folder in `mods/`. It can add cards, curses, elements, guardians, cat
 
 | Path | Purpose |
 | --- | --- |
-| `mod.json` | Required, may be `{}`. Fields: `name`, `description`, `enabled`, `requires` (mod IDs that load first), `onlyInOwnModes` |
+| `mod.json` | Required, may be `{}`. Fields: `name`, `description`, `listed`, `requires` (mod IDs that load first), `onlyInOwnModes` |
 | `data.json` | Content without code |
 | `server.ts` | The same content in TypeScript, plus code for what data cannot do |
 | `style.css` | Colors and layout of the [interface](../modern/README.md) |
@@ -20,12 +20,12 @@ The folder name is the mod's ID (`a-z`, `0-9`, `-`). Every file but `mod.json` i
 
 ```sh
 git clone https://github.com/God-Field/Dogfield-mods mods
-MODS=poison,storm,tournament npm run server
+npm run server
 ```
 
-Then open http://localhost:8787. Your own mods go into the same folder, also without Dogfield-mods.
+Then open http://localhost:8787. Most of them start [off](#where-a-mod-is-on): turn them on with the Mods button of a room, or in Settings. Your own mods go into the same folder, also without Dogfield-mods.
 
-`MODS=a,b` loads exactly those mods and the ones they require, and `MODS=` loads none. Without `MODS`, every folder is loaded unless its `mod.json` has `"enabled": false`. Rooms start without them; to change that, put the mod in [`mods/_default/`](#where-a-mod-is-on). Restart the server after a change.
+Every folder is loaded. `MODS=a,b` loads exactly those mods and the ones they require, and `MODS=` loads none. Restart the server after a change.
 
 Mistakes stop the server at startup and name the mod, the file and the problem:
 
@@ -186,7 +186,7 @@ The first card decides the kind of the command. Attacks only go with attacks, an
 
 Rules reach the server, bots, clients and the Bible. A mode's own `rules` apply after those of mods. Original texts such as "2xMP" are fixed, so replace them under `abilities` in `i18n/` if a rule makes them wrong.
 
-**Settings.** The default decides the kind: a whole number, a switch, or one of `options`. Numbers go from 0 to 99 unless `min` and `max` say otherwise. In a Royal Duel, settings keep their defaults.
+**Settings.** The default decides the kind: a whole number, a switch, or one of `options`. Numbers go from 0 to 99 unless `min` and `max` say otherwise. In a Royal Duel, settings keep their defaults. Whoever runs the server can [change those](#where-a-mod-is-on).
 
 **Curses.** `mild` ones are removed by whatever removes Cold, Fever, Fog and Flash. To make a curse an illness that gets worse, list it in the rule `diseases`, from mild to severe. A player has one of these at most, past the last one they die, and negative `damage` heals. Cards that give an original illness do nothing when it is not in the list.
 
@@ -216,9 +216,17 @@ Whoever runs the server decides which mods are on by default, by the folder they
 | Folder | Effect |
 | --- | --- |
 | `mods/<id>` | Off, until a player turns it on. Its modes are not in the menu |
-| `mods/_default/<id>` | On, until a player turns it off. Its modes are in the menu of everybody. `"enabled": false` does not count here |
+| `mods/_default/<id>` | On, until a player turns it off. Its modes are in the menu of everybody |
 
 Move the folder, or link it: `ln -s ../storm mods/_default/storm`. If a mod is in both places, the one in `_default` counts. With `MODS`, those that it names are loaded, and the folder still decides whether they are on.
+
+**Mods without a switch.** With `"listed": false` in `mod.json`, no menu has the mod or its modes, and players cannot change it: in `mods/_default/` it is always on, and in `mods/` only where another mod requires it.
+
+**Settings of the server.** `mods/settings.json` changes what settings start with, also in Royal Duel. Players can still change those that they see in a menu:
+
+```json
+{ "house-rules": { "startingHp": 50 } }
+```
 
 **Modes in Settings.** Players add the other modes to their own menu there, and hide those they do not want. The browser remembers it. It only changes the menu: a room of a hidden mode still works.
 

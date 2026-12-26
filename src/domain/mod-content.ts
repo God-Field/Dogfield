@@ -74,6 +74,8 @@ export interface ModInfo {
   chosenBy: 'room' | 'player' | 'nobody' | 'mode';
   /** Whether it is on until somebody turns it off. */
   isDefault: boolean;
+  /** Otherwise no menu has it, and nobody can turn it on or off or change its settings. */
+  isListed: boolean;
   requires: string[];
   settings: Record<string, ModSetting>;
 }
@@ -118,7 +120,7 @@ export const emptyModContent = (): ModContent =>
 /** The mods that are on in a room, with the ones they need. `wanted` is the choice of its owner. */
 export function enabledMods(mods: readonly ModInfo[], modeMod?: string, wanted?: readonly string[]): string[] {
   const enabled = new Set([modeMod, ...mods
-    .filter(({id, chosenBy, isDefault}) => chosenBy === 'room' && (wanted?.includes(id) ?? isDefault)).map(({id}) => id)]);
+    .filter(({id, chosenBy, isDefault, isListed}) => chosenBy === 'room' && (isListed && wanted ? wanted.includes(id) : isDefault)).map(({id}) => id)]);
   // Mods load after the ones they require.
   for (const {id, chosenBy, requires} of [...mods].reverse()) {
     if (chosenBy === 'nobody' || enabled.has(id)) [id, ...requires].forEach(id => enabled.add(id));
@@ -132,9 +134,9 @@ export const isAllowed = ({default: initial, min = 0, max = 99, options}: ModSet
 
 /** Every setting of these mods. Changes that are not allowed count as not made. */
 export const settingValues = (mods: readonly ModInfo[], changes: SettingValues = {}): SettingValues =>
-  Object.fromEntries(mods.map(({id, settings}) => [id, Object.fromEntries(Object.entries(settings).map(([name, setting]) => {
+  Object.fromEntries(mods.map(({id, settings, isListed}) => [id, Object.fromEntries(Object.entries(settings).map(([name, setting]) => {
     const value = changes[id]?.[name];
-    return [name, isAllowed(setting, value) ? value : setting.default];
+    return [name, isListed && isAllowed(setting, value) ? value : setting.default];
   }))]));
 
 /** How a choice differs from the defaults. Browsers keep only that, so that mods and defaults that change still count. */
@@ -154,7 +156,7 @@ export function changesOf(mods: readonly ModInfo[], defaults: readonly string[],
   };
 }
 export const withChanges = (mods: readonly ModInfo[], defaults: readonly string[], changes: ModChanges | null): RoomChoice => ({
-  mods: mods.map(({id}) => id).filter(id => changes?.mods?.[id] ?? defaults.includes(id)),
+  mods: mods.filter(({id, isListed}) => (isListed ? changes?.mods?.[id] : undefined) ?? defaults.includes(id)).map(({id}) => id),
   settings: settingValues(mods, changes?.settings),
 });
 

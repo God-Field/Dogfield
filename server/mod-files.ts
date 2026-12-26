@@ -9,9 +9,11 @@ import { manifestSchema } from './mods/schema.ts';
 export interface ModFiles extends Omit<ModInfo, 'settings' | 'chosenBy'> {
   directory: string;
   onlyInOwnModes: boolean;
+  /** Values of its settings from `mods/settings.json`. */
+  settings?: Record<string, unknown>;
 }
 
-type Manifest = Partial<Pick<ModInfo, 'name' | 'description' | 'requires'>> & { enabled?: boolean; onlyInOwnModes?: boolean };
+type Manifest = Partial<Pick<ModInfo, 'name' | 'description' | 'requires'>> & { listed?: boolean; onlyInOwnModes?: boolean };
 
 export const readJson = (path: string): any => {
   try {
@@ -59,7 +61,7 @@ const foldersIn = (directory: string): string[] => existsSync(directory)
 
 /**
  * The mods to load, each after the ones it requires. `MODS=a,b` picks them, and `MODS=` picks none.
- * Without it, every folder counts unless its `mod.json` has `"enabled": false`, which does not matter in `mods/_default`.
+ * Without it, every folder counts.
  */
 export function findMods(directory = fileURLToPath(new URL('../mods', import.meta.url)), selection = process.env.MODS): ModFiles[] {
   const defaults = foldersIn(join(directory, defaultFolder));
@@ -68,7 +70,11 @@ export function findMods(directory = fileURLToPath(new URL('../mods', import.met
   const manifests = new Map<string, Manifest>();
   const manifest = (id: string) => manifests.get(id) ?? manifests.set(id, readManifest(folder(id), id)).get(id)!;
   const wanted = selection?.split(',').map((id) => id.trim()).filter(Boolean)
-    ?? [...defaults, ...others.filter((id) => manifest(id).enabled !== false)].sort();
+    ?? [...defaults, ...others].sort();
+  const settingsFile = join(directory, 'settings.json');
+  const settings: Record<string, Record<string, unknown>> = existsSync(settingsFile) ? readJson(settingsFile) : {};
+  const stranger = Object.keys(settings).find((id) => !defaults.includes(id) && !others.includes(id));
+  if (stranger) throw new Error(`mods/settings.json: ${unknown('mod', stranger, [...defaults, ...others])}`);
   const found = new Map<string, ModFiles>();
   const add = (id: string, path: string[]) => {
     const chain = [...path, id].join(' → ');
@@ -77,10 +83,10 @@ export function findMods(directory = fileURLToPath(new URL('../mods', import.met
     if (!defaults.includes(id) && !others.includes(id)) {
       throw new Error(path.length > 0 ? `mods/${path.at(-1)}/mod.json: requires "${id}", which is not in ${directory}` : `Mod "${id}" is not in ${directory}`);
     }
-    const { name = id, description = '', requires = [], onlyInOwnModes = false } = manifest(id);
+    const { name = id, description = '', requires = [], onlyInOwnModes = false, listed: isListed = true } = manifest(id);
     requires.forEach((required) => add(required, [...path, id]));
     if (found.has(id)) return;
-    found.set(id, { id, directory: resolve(folder(id)), isDefault: defaults.includes(id), name, description, requires, onlyInOwnModes });
+    found.set(id, { id, directory: resolve(folder(id)), isDefault: defaults.includes(id), isListed, name, description, requires, onlyInOwnModes, settings: settings[id] });
     checkFiles(found.get(id)!);
   };
   wanted.forEach((id) => add(id, []));

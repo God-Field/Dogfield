@@ -337,6 +337,32 @@ describe('interfaces of mods', {concurrency: 4}, () => {
       assert.deepEqual(app.errors, []);
     }
   });
+  test('no menu has a mod that is not listed', async t => {
+    const manifest = '{"listed": false}', mode = '{"modes": {"MODE": {"name": "MODE", "base": "private"}}}';
+    const app = await open(t, desktop, {mods: await loadMods(await folder(t, {
+      '_default/look/mod.json': manifest, '_default/look/style.css': ':root { --brand: red; }',
+      '_default/rules/mod.json': manifest, '_default/rules/data.json': '{"rules": {"startingHp": 50}}',
+      '_default/shown/mod.json': manifest, '_default/shown/data.json': mode.replaceAll('MODE', 'shown'),
+      'hidden/mod.json': manifest, 'hidden/data.json': mode.replaceAll('MODE', 'hidden'),
+      'off/mod.json': manifest, 'off/style.css': ':root { --page: blue; }',
+      'helper/mod.json': manifest, 'helper/style.css': ':root { --mint: red; }',
+      'user/mod.json': '{"requires": ["helper"]}', 'user/style.css': '',
+    }))}), {page} = app;
+    const tokens = () => page.evaluate(() => ['--brand', '--page', '--mint'].map(name => getComputedStyle(document.documentElement).getPropertyValue(name)));
+    assert.equal(await page.locator('.mode-card').count(), 4, 'the mode in mods/_default is in the menu');
+    await page.goto(page.url());
+    await page.locator('.to-settings').click();
+    assert.deepEqual(await page.locator('.mod').evaluateAll(all => all.map(({dataset}) => dataset.mod)), ['user']);
+    const [, pageColor, mint] = await tokens();
+    assert.deepEqual([pageColor === 'blue', mint === 'red'], [false, false]);
+    await page.locator('[data-mod="user"] input').check();
+    await becomes(tokens, ['red', pageColor, 'red']);
+    await page.goto(page.url());
+    await page.locator('input:visible').first().press('Enter');
+    await enterRoom(app, 'training');
+    assert.equal(await page.locator('.mods-button').count(), 0);
+    assert.deepEqual(app.errors, []);
+  });
   test('the menu has the modes of mods that are on by default, and those that the player adds', async t => {
     const added = ['Thunderstorm', 'Storm Royale'];
     for (const size of [desktop, phone]) for (const isDefault of [true, false]) {

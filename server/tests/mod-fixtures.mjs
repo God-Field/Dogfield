@@ -32,7 +32,7 @@ export const shownOperations = {
 /** Those cards, and battles that start in an unusual way. */
 export async function loadShown() {
   const registry = new ModRegistry();
-  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, requires: [], directory: '/nowhere' }, { 'data.json': {
+  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, isListed: true, requires: [], directory: '/nowhere' }, { 'data.json': {
     effects: { start: [{ setHp: 33 }, { setGuardian: 'mars' }, { giveCard: 'weapons/god-sword' }] },
     cards: Object.fromEntries(Object.values(shownOperations).flatMap((group) => Object.entries(group)).map(([id, use]) =>
       [id, { category: 'sundries', imageName: '/images/items/sundries/smile-dew.webp', effects: { use } }])),
@@ -96,7 +96,7 @@ export function battleWith(mods, mode, handA, handB = []) {
 /** Cards that attack, answer and save their owner in the course of a battle. */
 export async function loadLively(registry = new ModRegistry()) {
   const imageName = '/images/items/sundries/smile-dew.webp';
-  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, requires: [], directory: '/nowhere' }, { 'data.json': {
+  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, isListed: true, requires: [], directory: '/nowhere' }, { 'data.json': {
     curses: { itch: { mild: true, effects: { turnEnd: { damage: 2 }, damageTaken: 'damage + 1' } } },
     cards: {
       trap: { category: 'sundries', imageName, giftRate: 400, effects: { use: { attackWith: 'm/dart', atk: 9 } } },
@@ -117,7 +117,7 @@ export async function loadLively(registry = new ModRegistry()) {
 
 /** Meteors that go together, a card that only answers sales, and quick battles. */
 export async function loadTogether(registry = new ModRegistry()) {
-  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, requires: [], directory: '/nowhere' }, { 'data.json': {
+  registry.add({ id: 'm', name: 'M', description: '', isDefault: true, isListed: true, requires: [], directory: '/nowhere' }, { 'data.json': {
     cards: { refund: {
       category: 'armor', imageName: '/images/items/armor/god-shield.webp', defendsAgainst: ['trade/sell'], effects: { defend: { addCp: 5, to: 'self' } },
     } },

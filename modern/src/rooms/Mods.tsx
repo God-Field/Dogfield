@@ -14,8 +14,8 @@ import {rememberMods} from './training-mods';
 import './mods.css';
 
 /** The mods that the owner of a room chooses, and the one that the mode belongs to if it has settings. */
-const listedMods = ({mode}: Room): ModInfo[] => loadedMods().filter(({id, chosenBy, settings}) => chosenBy === 'room'
-  || chosenBy === 'mode' && id === modOfMode(mode.key) && Object.keys(settings).length > 0);
+const listedMods = ({mode}: Room): ModInfo[] => loadedMods().filter(({id, chosenBy, isListed, settings}) => isListed && (chosenBy === 'room'
+  || chosenBy === 'mode' && id === modOfMode(mode.key) && Object.keys(settings).length > 0));
 
 export function ModsButton({room}: {room: Room}) {
   const mods = listedMods(room), on = currentSetup().mods;
@@ -90,7 +90,7 @@ export function ModList({mods, choice, required = [], isFixed, change}: {
 
 /** The mods that only change the interface. Each player has an own choice, which counts at once. */
 export function PlayerMods() {
-  const mods = loadedMods().filter(({chosenBy}) => chosenBy === 'player');
+  const mods = loadedMods().filter(({chosenBy, isListed}) => isListed && chosenBy === 'player');
   return mods.length > 0 && <section class="mod-settings player-mods" aria-label="Mods"><div>
     <h2>Mods</h2>
     <ModList mods={mods} choice={playerChoice()} change={choosePlayerMods}/>

@@ -201,7 +201,7 @@ export class ModRegistry {
 
   /** `parts` are the contents of `data.json` and `server.ts`, by file. */
   add(files: ModFiles, parts: Record<string, ServerMod>): void {
-    const { directory, onlyInOwnModes, ...info } = files;
+    const { directory, onlyInOwnModes, settings: chosen = {}, ...info } = files;
     const { id } = info, { content } = this, texts: Record<string, Record<string, string>> = {};
     const inPart = (file: string, run: () => void) => inFile(`mods/${id}/${file}`, run);
     const entries = Object.entries(parts);
@@ -215,6 +215,12 @@ export class ModRegistry {
         this.addSettings(mod, part.settings ?? {}, id, texts);
       });
     }
+    inFile(`mods/settings.json: ${id}`, () => Object.entries(chosen).forEach(([name, value]) => {
+      const setting = mod.settings[name];
+      if (!setting) throw new Error(unknown('setting', name, Object.keys(mod.settings)));
+      if (!isAllowed(setting, value)) throw new Error(`${name} cannot be ${JSON.stringify(value)}`);
+      setting.default = value as ModSetting['default'];
+    }));
     // Formulas of one file can read the settings of the other.
     const defaults = Object.fromEntries(Object.entries(mod.settings).map(([name, setting]) => [name, setting.default]));
     for (const [file, part] of entries) inPart(file, () => this.addPart(id, mod, part, { place: `mods/${id}/${file}`, settings: defaults, rules: defaultRules, refer: this.lookUp }, texts));
@@ -250,7 +256,7 @@ export class ModRegistry {
     for (const [name, { name: title, ...setting }] of Object.entries(settings)) {
       if (Object.hasOwn(mod.settings, name)) throw new Error(`settings.${name}: exists in both files`);
       if (!isAllowed(setting, setting.default)) throw new Error(`settings.${name}: the default is not one of the allowed values`);
-      mod.settings[name] = setting;
+      mod.settings[name] = { ...setting };
       if (title) (texts[`mod:${id}`] ??= {})[`settings.${name}`] = title;
     }
   }

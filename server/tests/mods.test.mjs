@@ -26,9 +26,9 @@ async function serve(t, options) {
 }
 
 test('without mods/_default nothing is on, and MODS picks what is loaded', async () => {
-  await withMods({ 'one/mod.json': {}, 'one/data.json': {}, 'two/mod.json': { enabled: false }, 'two/data.json': {}, '_default/three/mod.json': {}, '_default/three/data.json': {}, '.git/config': '' }, (directory) => {
+  await withMods({ 'one/mod.json': {}, 'one/data.json': {}, 'two/mod.json': {}, 'two/data.json': {}, '_default/three/mod.json': {}, '_default/three/data.json': {}, '.git/config': '' }, (directory) => {
     const found = (selection) => findMods(directory, selection).map(({ id, isDefault }) => [id, isDefault]);
-    assert.deepEqual(found(), [['one', false], ['three', true]]);
+    assert.deepEqual(found(), [['one', false], ['three', true], ['two', false]]);
     assert.deepEqual(found('two'), [['two', false]]);
     assert.deepEqual(found(''), []);
     assert.throws(() => found('nope'), /"nope" is not in/);
@@ -37,19 +37,19 @@ test('without mods/_default nothing is on, and MODS picks what is loaded', async
 });
 
 test('rooms start with the mods in mods/_default, and only with those', () => withMods({
-  '_default/a/mod.json': { enabled: false }, '_default/a/data.json': { rules: { startingHp: 50 } },
+  '_default/a/mod.json': {}, '_default/a/data.json': { rules: { startingHp: 50 } },
   '_default/both/mod.json': { name: 'The one in _default' }, '_default/both/data.json': { rules: { startingMp: 20 } },
   '_default/README.md': '',
   'both/mod.json': {}, 'both/data.json': { rules: { startingMp: 30 } },
   'off/mod.json': {}, 'off/data.json': { rules: { startingCp: 1 } },
-  'hidden/mod.json': { enabled: false }, 'hidden/data.json': { rules: { maxTeams: 3 } },
+  '.hidden/mod.json': {}, '.hidden/data.json': { rules: { maxTeams: 3 } },
   'theme/mod.json': {}, 'theme/style.css': '',
   'needs/mod.json': { requires: ['off'] }, 'needs/style.css': '',
   '_default/look/mod.json': {}, '_default/look/style.css': '', '_default/look/data.json': { settings: { size: { default: 3 } } },
   'words/mod.json': {}, 'words/i18n/en.json': { home: { userName: 'Hero' } },
   'mode/mod.json': {}, 'mode/server.ts': "export default { modes: { friends: { base: 'private' } }, queries: { ask: () => ({}) } };",
 }, async (directory) => {
-  await symlink('../hidden', join(directory, '_default/linked'));
+  await symlink('../.hidden', join(directory, '_default/linked'));
   await symlink('../gone', join(directory, '_default/broken'));
   const on = (mods, mode = 'private') => mods.variant(mode).setup.mods;
   const mods = await loadMods(findMods(directory, undefined));
@@ -63,15 +63,37 @@ test('rooms start with the mods in mods/_default, and only with those', () => wi
   assert.deepEqual(on(await loadMods(findMods(directory, 'a,off'))), ['a'], 'MODS picks what is loaded, not what is on');
 }));
 
+test('nobody can change a mod that is not listed', () => withMods({
+  '_default/always/mod.json': { listed: false }, '_default/always/data.json': { settings: { hp: { default: 50 } }, rules: { startingHp: 'settings.hp' } },
+  'helper/mod.json': { listed: false }, 'helper/data.json': { rules: { startingMp: 20 } },
+  'user/mod.json': { requires: ['helper'] }, 'user/data.json': { rules: { startingCp: 1 } },
+}, async (directory) => {
+  const mods = await loadMods(findMods(directory, undefined)), on = (choice) => mods.variant('private', choice).setup;
+  assert.deepEqual(on().mods, ['always']);
+  assert.deepEqual(on({ mods: ['helper'], settings: { always: { hp: 60 } } }), on());
+  assert.deepEqual(on({ mods: ['user'] }).mods, ['always', 'helper', 'user'], 'another mod brings it');
+}));
+
+test('mods/settings.json changes what settings start with', async () => {
+  const files = { 'm/mod.json': {}, 'm/data.json': { settings: { hp: { default: 50 }, isOn: { default: true } }, rules: { startingHp: 'settings.hp' } }, '_default/link/mod.json': { requires: ['m'] }, '_default/link/data.json': { rules: {} } };
+  const load = (settings) => withMods({ ...files, 'settings.json': settings }, async (directory) => loadMods(findMods(directory, undefined)));
+  const mods = await load({ m: { hp: 70 } }), hp = (mode, choice) => mods.variant(mode, choice).setup.rules.startingHp;
+  assert.equal(hp('duel'), 70);
+  assert.equal(hp('private', { mods: ['m'], settings: { m: { hp: 60 } } }), 60, 'owners of rooms can still change it');
+  await assert.rejects(load({ n: {} }), /mods\/settings.json: unknown mod "n"/);
+  await assert.rejects(load({ m: { hq: 1 } }), /mods\/settings.json: m: unknown setting "hq" \(did you mean "hp"\?\)/);
+  await assert.rejects(load({ m: { hp: 'many' } }), /mods\/settings.json: m: hp cannot be "many"/);
+});
+
 test('required mods load first, and cycles are reported', () => withMods({
   'a/mod.json': { requires: ['b'] },
-  'b/mod.json': { enabled: false },
+  'b/mod.json': {},
   'c/mod.json': {},
-  'x/mod.json': { enabled: false, requires: ['y'] },
-  'y/mod.json': { enabled: false, requires: ['x'] },
+  'x/mod.json': { requires: ['y'] },
+  'y/mod.json': { requires: ['x'] },
   ...Object.fromEntries(['a', 'b', 'c'].map((id) => [`${id}/data.json`, {}])),
 }, (directory) => {
-  assert.deepEqual(findMods(directory, undefined).map(({ id }) => id), ['b', 'a', 'c']);
+  assert.deepEqual(findMods(directory, 'a,b,c').map(({ id }) => id), ['b', 'a', 'c']);
   assert.throws(() => findMods(directory, 'x'), /mods\/x\/mod.json: requires itself: x → y → x/);
 }));
 
@@ -326,7 +348,7 @@ test('a devil runs its own ability', () => withMods({
 test('room data depends on which cards a mode has', () => withMods({
   'm/mod.json': {},
   'm/server.ts': `export default { patches: { 'weapons/saver-rod': { modes: ['duel'] } } };`,
-  'n/mod.json': { enabled: false },
+  'n/mod.json': {},
   'n/server.ts': `export default { patches: { 'weapons/saver-rod': { atk: 20 } } };`,
 }, async (directory) => {
   assert.notEqual((await loadDefaults(directory, 'm')).contentKey, '');
@@ -340,10 +362,10 @@ test('added elements decide what defends against them and what they defend', () 
     void: { color: '#222222', defendedBy: [] },
     mist: { color: '#dddddd' },
   } };`,
-  'bad/mod.json': { enabled: false },
+  'bad/mod.json': {},
   'bad/server.ts': "export default { elements: { fire: { color: '#000000' } } };",
 }, async (directory) => {
-  await loadDefaults(directory, undefined);
+  await loadDefaults(directory, 'm');
   const element = (key) => engine.allItemElements.find((value) => value.key === key) ?? null;
   const defends = (card, attack) => {
     const definition = Object.assign(Object.create(Object.getPrototypeOf(itemCatalog.models[0])), { element: element(card) });
@@ -512,7 +534,7 @@ test('clients learn which cards each mode lacks', () => withMods({
   assert.ok(!setups.rods.hiddenCards.some((key) => key === 'weapons/saver-rod' || key.startsWith('guardians/')));
 }));
 
-const always = { id: 'global', name: 'Global', description: '', isDefault: false, requires: [], directory: '/nowhere' };
+const always = { id: 'global', name: 'Global', description: '', isDefault: false, isListed: true, requires: [], directory: '/nowhere' };
 const all = async () => {
   const mods = await loadSamples('sample', 'numbers', [always]);
   mods.mods.get('sample').actions = {};
@@ -756,11 +778,11 @@ test('added categories follow the rules of their base', () => withMods({
     categories: { tools: { base: 'weapons' } },
     cards: { hammer: { category: 'tools', atk: 12, giftRate: 1 } },
   };`,
-  'bad/mod.json': { enabled: false },
+  'bad/mod.json': {},
   'bad/server.ts': "export default { categories: { x: { base: 'typo' } } };",
 }, async (directory) => {
   await assert.rejects(loadDefaults(directory, 'bad'), /categories.x.base: unknown category "typo"/);
-  const mods = await loadDefaults(directory, undefined);
+  const mods = await loadDefaults(directory, 'm');
   const { battle, attacker, defender } = battleWith(mods, 'training', ['m/hammer']);
   const card = battle.catalog.find(({ key }) => key === 'm/hammer');
   assert.equal(card.category.key, 'weapons');
