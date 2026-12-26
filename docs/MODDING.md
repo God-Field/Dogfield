@@ -42,7 +42,7 @@ For suggestions and warnings while you type, begin `data.json` with `"$schema": 
 ```json
 {
   "$schema": "../../dist/schemas/data.schema.json",
-  "settings": { "strength": { "name": "HP that Poison takes", "default": 3, "min": 1, "max": 20 } },
+  "settings": { "strength": { "name": "Poison damage", "default": 3, "min": 1, "max": 20 } },
   "curses": {
     "poison": {
       "name": "Poison", "text": "Lose HP each turn", "color": "#558800", "mild": true,
