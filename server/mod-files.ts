@@ -51,7 +51,7 @@ function checkFiles({ directory, id }: ModFiles): void {
 }
 
 /** The mods in here are on by default. Only whoever runs the server decides that, by where they put a mod. */
-const defaultFolder = 'default';
+const defaultFolder = '_default';
 
 /** The folders in a directory, also linked ones. Those that start with a dot are for tools like Git. */
 const foldersIn = (directory: string): string[] => existsSync(directory)
@@ -59,7 +59,7 @@ const foldersIn = (directory: string): string[] => existsSync(directory)
 
 /**
  * The mods to load, each after the ones it requires. `MODS=a,b` picks them, and `MODS=` picks none.
- * Without it, every folder counts unless its `mod.json` has `"enabled": false`, which does not matter in `mods/default`.
+ * Without it, every folder counts unless its `mod.json` has `"enabled": false`, which does not matter in `mods/_default`.
  */
 export function findMods(directory = fileURLToPath(new URL('../mods', import.meta.url)), selection = process.env.MODS): ModFiles[] {
   const defaults = foldersIn(join(directory, defaultFolder));

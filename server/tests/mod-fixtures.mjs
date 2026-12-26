@@ -10,7 +10,7 @@ import { findMods } from '../mod-files.ts';
 import { ModRegistry, loadMods } from '../mods.ts';
 import { Random } from '../random.ts';
 
-/** Loads mods as if their folders were in `mods/default`, so rooms start with them. */
+/** Loads mods as if their folders were in `mods/_default`, so rooms start with them. */
 export const loadDefaults = (...choice) => loadMods(findMods(...choice).map((mod) => ({ ...mod, isDefault: true })));
 
 /** A card for each operation, all for everybody, so other players and the hand of the own one change too. */

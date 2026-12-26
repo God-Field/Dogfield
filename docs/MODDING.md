@@ -25,7 +25,7 @@ MODS=poison,storm,tournament npm run server
 
 Then open http://localhost:8787. Your own mods go into the same folder, also without Dogfield-mods.
 
-`MODS=a,b` loads exactly those mods and the ones they require, and `MODS=` loads none. Without `MODS`, every folder is loaded unless its `mod.json` has `"enabled": false`. Rooms start without them; to change that, put the mod in [`mods/default/`](#where-a-mod-is-on). Restart the server after a change.
+`MODS=a,b` loads exactly those mods and the ones they require, and `MODS=` loads none. Without `MODS`, every folder is loaded unless its `mod.json` has `"enabled": false`. Rooms start without them; to change that, put the mod in [`mods/_default/`](#where-a-mod-is-on). Restart the server after a change.
 
 Mistakes stop the server at startup and name the mod, the file and the problem:
 
@@ -216,9 +216,9 @@ Whoever runs the server decides which mods are on by default, by the folder they
 | Folder | Effect |
 | --- | --- |
 | `mods/<id>` | Off, until a player turns it on. Its modes are not in the menu |
-| `mods/default/<id>` | On, until a player turns it off. Its modes are in the menu of everybody. `"enabled": false` does not count here |
+| `mods/_default/<id>` | On, until a player turns it off. Its modes are in the menu of everybody. `"enabled": false` does not count here |
 
-Move the folder, or link it: `ln -s ../storm mods/default/storm`. If a mod is in both places, the one in `default` counts. With `MODS`, those that it names are loaded, and the folder still decides whether they are on.
+Move the folder, or link it: `ln -s ../storm mods/_default/storm`. If a mod is in both places, the one in `_default` counts. With `MODS`, those that it names are loaded, and the folder still decides whether they are on.
 
 **Modes in Settings.** Players add the other modes to their own menu there, and hide those they do not want. The browser remembers it. It only changes the menu: a room of a hidden mode still works.
 

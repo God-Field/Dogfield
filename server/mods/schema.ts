@@ -215,7 +215,7 @@ export const manifestSchema = forFile('mod.json of a Dogfield mod', object('What
   $schema: text('This file'),
   name: text('Its name in English'),
   description: text('What it does, in English'),
-  enabled: { type: 'boolean', description: 'False leaves it out unless MODS names it or it is in mods/default' },
+  enabled: { type: 'boolean', description: 'False leaves it out unless MODS names it or it is in mods/_default' },
   requires: list({ type: 'string' }, 'IDs of mods that have to load first'),
   onlyInOwnModes: { type: 'boolean', description: 'True for a mod that does nothing outside the modes it adds, so that other rooms do not list it' },
 }));

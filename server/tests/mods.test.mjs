@@ -25,8 +25,8 @@ async function serve(t, options) {
   return created;
 }
 
-test('without mods/default nothing is on, and MODS picks what is loaded', async () => {
-  await withMods({ 'one/mod.json': {}, 'one/data.json': {}, 'two/mod.json': { enabled: false }, 'two/data.json': {}, 'default/three/mod.json': {}, 'default/three/data.json': {}, '.git/config': '' }, (directory) => {
+test('without mods/_default nothing is on, and MODS picks what is loaded', async () => {
+  await withMods({ 'one/mod.json': {}, 'one/data.json': {}, 'two/mod.json': { enabled: false }, 'two/data.json': {}, '_default/three/mod.json': {}, '_default/three/data.json': {}, '.git/config': '' }, (directory) => {
     const found = (selection) => findMods(directory, selection).map(({ id, isDefault }) => [id, isDefault]);
     assert.deepEqual(found(), [['one', false], ['three', true]]);
     assert.deepEqual(found('two'), [['two', false]]);
@@ -36,28 +36,28 @@ test('without mods/default nothing is on, and MODS picks what is loaded', async 
   assert.deepEqual(findMods('/nowhere', undefined), [], 'the folder may be missing');
 });
 
-test('rooms start with the mods in mods/default, and only with those', () => withMods({
-  'default/a/mod.json': { enabled: false }, 'default/a/data.json': { rules: { startingHp: 50 } },
-  'default/both/mod.json': { name: 'The one in default' }, 'default/both/data.json': { rules: { startingMp: 20 } },
-  'default/README.md': '',
+test('rooms start with the mods in mods/_default, and only with those', () => withMods({
+  '_default/a/mod.json': { enabled: false }, '_default/a/data.json': { rules: { startingHp: 50 } },
+  '_default/both/mod.json': { name: 'The one in _default' }, '_default/both/data.json': { rules: { startingMp: 20 } },
+  '_default/README.md': '',
   'both/mod.json': {}, 'both/data.json': { rules: { startingMp: 30 } },
   'off/mod.json': {}, 'off/data.json': { rules: { startingCp: 1 } },
   'hidden/mod.json': { enabled: false }, 'hidden/data.json': { rules: { maxTeams: 3 } },
   'theme/mod.json': {}, 'theme/style.css': '',
   'needs/mod.json': { requires: ['off'] }, 'needs/style.css': '',
-  'default/look/mod.json': {}, 'default/look/style.css': '', 'default/look/data.json': { settings: { size: { default: 3 } } },
+  '_default/look/mod.json': {}, '_default/look/style.css': '', '_default/look/data.json': { settings: { size: { default: 3 } } },
   'words/mod.json': {}, 'words/i18n/en.json': { home: { userName: 'Hero' } },
   'mode/mod.json': {}, 'mode/server.ts': "export default { modes: { friends: { base: 'private' } }, queries: { ask: () => ({}) } };",
 }, async (directory) => {
-  await symlink('../hidden', join(directory, 'default/linked'));
-  await symlink('../gone', join(directory, 'default/broken'));
+  await symlink('../hidden', join(directory, '_default/linked'));
+  await symlink('../gone', join(directory, '_default/broken'));
   const on = (mods, mode = 'private') => mods.variant(mode).setup.mods;
   const mods = await loadMods(findMods(directory, undefined));
   assert.deepEqual(mods.content.mods.map(({ id, chosenBy, isDefault }) => [id, chosenBy, isDefault]), [
     ['a', 'room', true], ['both', 'room', true], ['linked', 'room', true], ['look', 'player', true], ['mode', 'nobody', false],
     ['off', 'room', false], ['needs', 'player', false], ['theme', 'player', false], ['words', 'player', false],
   ]);
-  assert.equal(mods.content.mods.find(({ id }) => id === 'both').name, 'The one in default');
+  assert.equal(mods.content.mods.find(({ id }) => id === 'both').name, 'The one in _default');
   for (const mode of ['training', 'private', 'duel']) assert.deepEqual(on(mods, mode), ['a', 'both', 'linked', 'mode']);
   assert.deepEqual(mods.variant('private', { mods: ['theme', 'off'] }).setup.mods, ['mode', 'off'], 'a room cannot choose for the players');
   assert.deepEqual(on(await loadMods(findMods(directory, 'a,off'))), ['a'], 'MODS picks what is loaded, not what is on');

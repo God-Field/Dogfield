@@ -291,7 +291,7 @@ describe('interfaces of mods', {concurrency: 4}, () => {
   });
   test('players choose the mods of their interface in Settings', async t => {
     const mods = await loadMods(await folder(t, {
-      'default/plain/mod.json': '{}', 'default/plain/style.css': '.store-badges { display: none; }',
+      '_default/plain/mod.json': '{}', '_default/plain/style.css': '.store-badges { display: none; }',
       'night/mod.json': '{}', 'night/style.css': ':root { --brand: #4fb598; }',
       'tint/mod.json': '{"name": "Tint"}',
       'tint/data.json': '{"settings": {"strong": {"name": "Strong", "default": false}, "tone": {"default": "red", "options": ["red", "blue"]}}}',
@@ -311,7 +311,7 @@ describe('interfaces of mods', {concurrency: 4}, () => {
       };
       const isOn = id => page.locator(`[data-mod="${id}"] > fieldset input`);
       await home();
-      assert.equal(await page.locator('.store-badges:visible').count(), 0, 'a mod in mods/default is on');
+      assert.equal(await page.locator('.store-badges:visible').count(), 0, 'a mod in mods/_default is on');
       assert.equal(await token('--brand'), '#008f6f', 'the others are off');
       await page.locator('.to-settings').click();
       assert.equal(await page.locator('.tint').count(), 0);
