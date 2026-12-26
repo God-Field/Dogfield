@@ -1,12 +1,12 @@
 import {
+  allCurses,
   Curse,
   CurseCold,
   CurseFever,
   CurseFlash,
   CurseFog,
-  CurseHeaven,
-  CurseHell,
 } from '../domain/enums';
+import {defaultRules, type Disease} from '../domain/rules';
 
 /** Curses removable by mild curse removal effects. */
 export const mildCurses: ReadonlySet<Curse> = new Set([
@@ -21,18 +21,17 @@ const mildCurseKeys: ReadonlySet<string> = new Set(
 );
 
 export function isMildCurse(curseName: string): boolean {
-  return mildCurseKeys.has(curseName);
+  return mildCurseKeys.has(curseName)
+    || allCurses.some((curse) => curse.mild && curse.key === curseName);
 }
 
-/** Curses that share the single visible status slot in the original UI. */
-const visibleStatusEffects: ReadonlySet<Curse> = new Set([CurseCold, CurseFever, CurseHell, CurseHeaven]);
-
-export function isVisibleStatusEffect(curse: Curse): boolean {
-  return visibleStatusEffects.has(curse);
+/** Diseases share the single visible status slot in the original UI. */
+export function isVisibleStatusEffect(curse: Curse, diseases: readonly Disease[] = defaultRules.diseases): boolean {
+  return diseases.some(disease => disease.id === curse.key);
 }
 
-export function findVisibleStatusEffect(curses: Iterable<Curse>): Curse | null {
-  for (const curse of curses) if (visibleStatusEffects.has(curse)) return curse;
+export function findVisibleStatusEffect(curses: Iterable<Curse>, diseases?: readonly Disease[]): Curse | null {
+  for (const curse of curses) if (isVisibleStatusEffect(curse, diseases)) return curse;
   return null;
 }
 

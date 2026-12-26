@@ -23,7 +23,6 @@ export interface FirebaseBridge {
 }
 declare global {
   interface Window { firebase: FirebaseBridge; }
-  var dartMainRunner: undefined | ((main: (args?: string[]) => void, args: string[]) => void);
 }
 export class CloudFunctionError extends Error {
   constructor(public readonly status: number | null = null, message?: string) {
@@ -41,8 +40,8 @@ export function closeNetworkRequests(): void {
   for (const controller of activeRequests) controller.abort();
   activeRequests.clear();
 }
-export async function initializeFirebase(): Promise<void> {
-  if (window.godfieldLocalServer) window.firebase = createLocalBridge();
+export async function initializeFirebase(onReconnect?: () => void): Promise<void> {
+  if (window.godfieldLocalServer) window.firebase = createLocalBridge(onReconnect);
   const firebase = window.firebase;
   const app = firebase.initializeApp({
     apiKey: 'AIzaSyCBvMvZkHymK04BfEaERtbmELhyL8-mtAg',

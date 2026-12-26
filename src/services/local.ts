@@ -14,7 +14,7 @@ interface Identity {
   token: string;
 }
 /** Adapts the existing Firebase surface to the local server's HTTP/SSE API. */
-export function createLocalBridge(): FirebaseBridge {
+export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
   let identity: Identity | null = null;
   try {
     identity = JSON.parse(
@@ -104,13 +104,48 @@ export function createLocalBridge(): FirebaseBridge {
       return createDocumentSnapshot(await response.json());
     },
     onSnapshot: (reference, callback) => {
-      const eventSource = new EventSource(
-        `/api/watch?path=${encodeURIComponent(String(reference))}&token=${encodeURIComponent(identity?.token ?? '')}`,
-      );
-      eventSource.onmessage = (event) =>
-        callback(createDocumentSnapshot(JSON.parse(event.data)));
+      const path = String(reference);
+      let current: EventSource | undefined, next: EventSource | undefined;
+      let last: string | undefined;
+      let isInterrupted = false;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      const open = () => {
+        next?.close();
+        const source = next = new EventSource(
+          `/api/watch?path=${encodeURIComponent(path)}&token=${encodeURIComponent(identity?.token ?? '')}`,
+        );
+        source.onmessage = ({ data }) => {
+          // Every connection starts with the document, which may be the same as before.
+          if (data === last) return;
+          last = data;
+          callback(createDocumentSnapshot(JSON.parse(data)));
+        };
+        source.onopen = () => {
+          if (source === next) {
+            current?.close();
+            current = source;
+            next = undefined;
+          }
+          if (isInterrupted) onReconnect?.();
+          isInterrupted = false;
+        };
+        source.onerror = () => {
+          isInterrupted = true;
+          // Browsers give up on some errors, for example those of a proxy while the server starts again,
+          // or of a chat until the player is back in the room.
+          if (source.readyState !== 2) return;
+          clearTimeout(retry);
+          retry = setTimeout(open, 3000);
+        };
+        // The server drops players whose page does not do this. The old connection stays until the new
+        // one is open, so that no update is missed.
+        source.addEventListener('reopen', open);
+      };
+      open();
       return () => {
-        eventSource.close();
+        clearTimeout(retry);
+        current?.close();
+        next?.close();
       };
     },
   };

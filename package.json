@@ -3,13 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#modern-tests/*": "./modern/tests/*",
+    "#modern/*": "./modern/src/*",
+    "#server/*": "./server/*",
+    "#src/*": "./src/*"
+  },
   "scripts": {
     "ai:benchmark": "node --import tsx ai/benchmark.mjs",
     "ai:test": "node --import tsx --test ai/tests/environment.test.mjs && python3 -m unittest discover -s ai/tests -p 'test_*.py'",
-    "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json",
-    "test": "node --import tsx tests/run.mjs",
-    "test:browser": "npm run build && node --import tsx server/tests/browser.mjs",
+    "build": "node --import tsx scripts/build.mjs",
+    "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json && tsc -p modern/tsconfig.json",
+    "test": "node --import tsx tests/run.mjs && node --import tsx --test server/tests/mods.test.mjs server/tests/mod-data.test.mjs",
+    "test:browser": "npm run build && node --import tsx --test modern/tests/browser.mjs modern/tests/behavior.mjs modern/tests/mods.mjs",
+    "mods:check": "tsc -p mods && node --import tsx --test \"mods/**/*.test.mjs\"",
+    "mods:check:browser": "npm run build && node --import tsx --test \"mods/**/*.browser.mjs\"",
     "server": "npm run build && tsx server/start.ts",
     "live:game": "node tools/live-games/play-game.mjs",
     "live:parallel": "node tools/live-games/run-parallel.mjs",
@@ -38,16 +46,15 @@
     "test:flash:parity": "node --import tsx tools/flash/parity.mjs",
     "test:flash:patches": "node --test tools/flash/scripts.test.mjs",
     "test:flash:audio": "node --import tsx tools/flash/audio-smoke.mjs",
-    "apk:setup": "python3 tools/apk/patch.py --setup",
-    "apk:patch": "python3 tools/apk/patch.py",
-    "test:apk": "python3 tools/apk/test.py",
     "test:flash:memory": "node --import tsx tools/flash/memory-smoke.mjs"
   },
   "devDependencies": {
+    "@preact/signals": "2.12.0",
     "@types/node": "22.20.5",
     "@types/ws": "8.18.2",
     "esbuild": "0.28.1",
     "playwright": "1.61.1",
+    "preact": "11.3.0",
     "typescript": "5.9.3"
   },
   "dependencies": {

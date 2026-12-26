@@ -1,29 +1,44 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { ModRegistry } from '../mods.ts';
+import { playerDataPath } from '../rooms/duel.ts';
+import type { Presence } from '../rooms/presence.ts';
 import type { Store } from '../store.ts';
 import type { Room, StoredDocument } from '../types.ts';
 import { requireValue } from '../errors.ts';
+
+const originalModes = new ModRegistry();
+const roomDocument = /^modes\/[^/]+\/rooms\/[^/]+$/;
 
 export function canReadDocument(
   store: Store,
   path: string,
   userId: string,
+  mods = originalModes,
 ): boolean {
   if (
     path === 'status/user_count' ||
-    path === 'status/min_version' ||
-    path === 'rankings/duel' ||
     path === `records/${userId}`
   ) {
     return true;
   }
+  if (mods.content.mods.some(({ id }) => path === playerDataPath(id, userId))) {
+    return true;
+  }
+  const [collection, rankedMode, ...rest] = path.split('/');
+  if (collection === 'rankings' && rest.length === 0) {
+    return mods.isRated(rankedMode);
+  }
   const documentMatch =
-    /^modes\/(training|private|duel)\/rooms\/([^/]+)(?:\/messages\/(all|team[1-4]))?$/.exec(
+    /^modes\/([^/]+)\/rooms\/([^/]+)(?:\/messages\/(all|team[1-8]))?$/.exec(
       path,
     );
   if (!documentMatch) {
     return false;
   }
   const [, mode, roomId, channel] = documentMatch;
+  if (!mods.hasMode(mode)) {
+    return false;
+  }
   // The official client subscribes before joining. Actions and chat require membership.
   if (!channel) {
     return true;
@@ -53,6 +68,9 @@ export function registerDocumentRoutes(
   server: FastifyInstance,
   store: Store,
   authenticateRequest: (request: FastifyRequest) => string,
+  mods: ModRegistry,
+  presence: Presence,
+  reopenInterval: number,
 ): void {
   function getAuthorizedDocument(request: FastifyRequest): {
     path: string;
@@ -62,10 +80,31 @@ export function registerDocumentRoutes(
     const path = new URL(request.url, 'http://localhost').searchParams.get(
       'path',
     );
-    requireValue(path && canReadDocument(store, path, userId), 403);
+    requireValue(path && canReadDocument(store, path, userId, mods), 403);
     return {
       path,
       userId,
+    };
+  }
+
+  /** Counts whoever watches a room as present. Their page has to replace its connection regularly, or it ends. */
+  function followVisit(path: string, userId: string, reply: FastifyReply): () => void {
+    const disconnect = presence.connect(path, userId);
+    let isAsked = false;
+    const timer = setInterval(() => {
+      if (isAsked) {
+        // Closing can take long when nobody is there, and their absence begins now.
+        disconnect();
+        reply.sse.close();
+      } else {
+        isAsked = true;
+        void reply.sse.send({ event: 'reopen', data: null }).catch(() => {});
+      }
+    }, reopenInterval);
+    timer.unref();
+    return () => {
+      clearInterval(timer);
+      disconnect();
     };
   }
 
@@ -82,7 +121,7 @@ export function registerDocumentRoutes(
       const { path, userId } = getAuthorizedDocument(request);
       reply.sse.keepAlive();
       const sendSnapshot = (value: StoredDocument | null) => {
-        if (!canReadDocument(store, path, userId)) {
+        if (!canReadDocument(store, path, userId, mods)) {
           reply.sse.close();
           return;
         }
@@ -96,7 +135,7 @@ export function registerDocumentRoutes(
         ? path.split('/messages/')[0]
         : null;
       const closeIfAccessRevoked = () => {
-        if (!canReadDocument(store, path, userId)) {
+        if (!canReadDocument(store, path, userId, mods)) {
           reply.sse.close();
         }
       };
@@ -104,7 +143,9 @@ export function registerDocumentRoutes(
       if (roomPath) {
         store.on(roomPath, closeIfAccessRevoked);
       }
+      const endVisit = roomDocument.test(path) ? followVisit(path, userId, reply) : null;
       reply.sse.onClose(() => {
+        endVisit?.();
         store.off(path, sendSnapshot);
         if (roomPath) {
           store.off(roomPath, closeIfAccessRevoked);

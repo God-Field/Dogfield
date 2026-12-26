@@ -2,10 +2,11 @@ import {allLanguages as allLanguages} from '../domain/enums';
 import {decodeItemModel} from '../domain/decode';
 import {asMap, decodeJson} from '../shared/collections';
 import {state} from '../app/state';
-import {getSettings} from '../app/runtime';
-import {Translations} from './translations';
+import {getSettings} from '../app/settings';
+import {fetchModContent, startWithMods} from '../mods';
 
 export async function loadTranslations(): Promise<null> {
+  await fetchModContent();
   const requestedCode = new URLSearchParams(window.location.search).get('lang');
   const requested = allLanguages.find(language=>language.key===requestedCode) ?? null;
   let preferred = null;
@@ -21,10 +22,12 @@ export async function loadTranslations(): Promise<null> {
     window.history.replaceState(window.history.state, '', url);
   }
   state.language = requested ?? fallback;
-  const response = await window.fetch(`/i18n/${state.language.key}.json`);
+  let response = await window.fetch(`/i18n/${state.language.key}.json`);
+  // A language added by a mod may only translate part of the game.
+  if (response.status === 404) response = await window.fetch('/i18n/en.json');
   const data = asMap(decodeJson(await response.json()));
-  state.translations = Translations.fromData(asMap(data.get('texts')));
   const items = data.get('items');
   decodeItemModel(Array.isArray(items) ? items : []);
+  startWithMods(asMap(data.get('texts')));
   return null;
 }

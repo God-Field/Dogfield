@@ -1,0 +1,38 @@
+.home { display: flex; flex-direction: column; align-items: center; padding-top: 90px; }
+.home-logo { margin-right: 10px; }
+.home-form { --field-width: 360px; --frame-inset: 4px; width: 480px; height: 190px; margin-top: 20px; }
+.home-form .text-field { margin: 0 auto 26px 50px; gap: 10px; }
+.home-form .text-caption {
+  text-shadow: -1px -1px var(--yellow-whisper), -1px 0 var(--yellow-whisper), -1px 1px var(--yellow-whisper), 0 -1px var(--yellow-whisper),
+    0 1px var(--yellow-whisper), 1px -1px var(--yellow-whisper), 1px 0 var(--yellow-whisper), 1px 1px var(--yellow-whisper);
+}
+.home-form .text-submit { width: 480px; height: 90px; padding: 0 10px; }
+.store-badges { display: flex; width: 440px; gap: 60px; margin-top: 50px; }
+.store-badges a { height: 70px; overflow: hidden; }
+.store-badges img { display: block; }
+
+:root:not([data-layout="desktop"]) {
+  & .home-logo { height: auto; margin: 0; }
+  & .home-form { display: flex; flex-direction: column; align-items: center; height: auto; margin: 0; }
+  & .home-form .text-field { width: 600px; margin: 0; }
+  & .home-form .text-submit { height: 150px; padding: 0 20px; }
+}
+:root[data-layout="portrait"] {
+  & .home { align-self: center; padding: 0 20px 100px; }
+  & .home-logo { width: 100%; }
+  & .home-form { gap: 80px; width: 600px; margin-top: 100px; }
+  & .home-form .text-submit { width: 500px; }
+}
+:root[data-layout="landscape"] {
+  & .home { gap: 35px; padding-top: 60px; }
+  & .home-logo { width: 700px; }
+  & .home-form { gap: 60px; width: 700px; zoom: .89; }
+  & .home-form .text-submit { width: 700px; }
+}
+
+/* On a sideways phone they are side by side, so that both can be large. */
+:root[data-layout][data-compact] {
+  & .home { flex-direction: row; justify-content: center; gap: 20px; height: 100%; padding: 0; }
+  & .home-logo { width: 540px; }
+  & .home-form { zoom: .686; }
+}

@@ -5,7 +5,10 @@ import type { StoredDocument, Room, DuelRecord, Game } from './types.ts';
 interface RoomMetadata {
   owner: string;
   banned: string[];
-  duelQueueLanguage?: string;
+  /** Languages of players who wait for a match, by user ID. */
+  queueLanguages?: Record<string, string>;
+  /** When the first of them came, in milliseconds. */
+  queuedSince?: number;
 }
 
 interface SavedState {
@@ -18,6 +21,8 @@ interface SavedState {
   ][];
   rooms: [string, RoomMetadata][];
   gameStates?: [string, Game['serverTurn']][];
+  gameSecrets?: [string, Game['secrets']][];
+  contentKey?: string;
 }
 
 const isRoomPath = (path: string) =>
@@ -30,8 +35,12 @@ export class Store extends EventEmitter {
       uid: string;
     }
   >();
+  /** Since the server started. Their seats in rooms can outlive them. */
+  readonly deletedUsers = new Set<string>();
   rooms = new Map<string, RoomMetadata>();
   private gameStates = new Map<string, Game['serverTurn']>();
+  private gameSecrets = new Map<string, Game['secrets']>();
+  private contentKey = '';
   constructor(readonly file: string | null = null) {
     super();
     if (file) {
@@ -41,6 +50,8 @@ export class Store extends EventEmitter {
         this.accounts = new Map(data.accounts);
         this.rooms = new Map(data.rooms);
         this.gameStates = new Map(data.gameStates ?? []);
+        this.gameSecrets = new Map(data.gameSecrets ?? []);
+        this.contentKey = data.contentKey ?? '';
       } catch (error) {
         if (!(
           error instanceof Error &&
@@ -71,6 +82,12 @@ export class Store extends EventEmitter {
         this.gameStates.set(path, structuredClone(room.game.serverTurn));
         delete room.game.serverTurn;
       }
+      if (room.game?.secrets === undefined) {
+        this.gameSecrets.delete(path);
+      } else {
+        this.gameSecrets.set(path, room.game.secrets);
+        delete room.game.secrets;
+      }
       if (room.game?.attacks) {
         for (const attack of room.game.attacks) {
           delete (attack as { serverTurn?: unknown }).serverTurn;
@@ -91,6 +108,10 @@ export class Store extends EventEmitter {
     if (room.game && gameState !== undefined) {
       room.game.serverTurn = gameState;
     }
+    const secrets = this.gameSecrets.get(path);
+    if (room.game && secrets !== undefined) {
+      room.game.secrets = structuredClone(secrets);
+    }
     return room;
   }
 
@@ -100,9 +121,45 @@ export class Store extends EventEmitter {
   }
 
   delete(path: string) {
+    this.gameSecrets.delete(path);
     this.gameStates.delete(path);
     this.docs.delete(path);
     this.emit(path, null);
+  }
+
+  /** Closes rooms saved under other mod content, because their card IDs no longer match. */
+  useContent(contentKey: string) {
+    if (this.contentKey === contentKey) {
+      return;
+    }
+    this.contentKey = contentKey;
+    this.rooms.clear();
+    for (const path of [...this.docs.keys()]) {
+      if (path.startsWith('modes/')) {
+        this.delete(path);
+      }
+    }
+    this.save();
+  }
+
+  /** Removes a room with its chat. */
+  deleteRoom(path: string) {
+    this.rooms.delete(path);
+    for (const document of [...this.docs.keys()]) {
+      if (document.startsWith(`${path}/`)) {
+        this.delete(document);
+      }
+    }
+    this.delete(path);
+  }
+
+  /** The stored rooms themselves, for frequent checks that change nothing. */
+  *readRooms(): Generator<[string, Readonly<Room>]> {
+    for (const [path, value] of this.docs) {
+      if (isRoomPath(path)) {
+        yield [path, value as Room];
+      }
+    }
   }
 
   *roomDocuments(): Generator<[string, Room]> {
@@ -113,9 +170,9 @@ export class Store extends EventEmitter {
     }
   }
 
-  *recordDocuments(): Generator<[string, DuelRecord]> {
+  *recordDocuments(prefix = 'records/'): Generator<[string, DuelRecord]> {
     for (const [path, value] of this.docs) {
-      if (path.startsWith('records/')) {
+      if (path.startsWith(prefix)) {
         yield [path, structuredClone(value) as DuelRecord];
       }
     }
@@ -135,6 +192,8 @@ export class Store extends EventEmitter {
         accounts: [...this.accounts],
         rooms: [...this.rooms],
         gameStates: [...this.gameStates],
+        ...(this.gameSecrets.size > 0 ? { gameSecrets: [...this.gameSecrets] } : {}),
+        ...(this.contentKey ? { contentKey: this.contentKey } : {}),
       }),
       {
         mode: 0o600,

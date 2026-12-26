@@ -28,7 +28,7 @@ This page summarizes how closely Dogfield follows the HTML5 client and server. T
 
 - Bot card selection and defense choices approximate observed decisions. Targeting adds a measured status/group preference to the empirical distribution; the private official strength formula and exact probabilities remain unknown.
 - Undocumented random choices and timing boundaries use the current local model; they are not established by Bible text or client code alone.
-- Player-count expiry and inactivity handling follow observed windows, but are not a complete recreation of the production presence system.
+- Player-count expiry follows observed windows.
 
 ## Unknown
 
@@ -40,6 +40,19 @@ This page summarizes how closely Dogfield follows the HTML5 client and server. T
 
 - Local JSON persistence and bearer accounts replace Firestore and Firebase Auth.
 - The browser client watches player-count updates, so counts refresh while the page is open.
+- Players who close the game or lose the connection are dropped, and can come back:
+
+  | Where | What happens |
+  | --- | --- |
+  | Anywhere in a room | Shown as away after 3 seconds. A battle that begins leaves them out |
+  | Lobby, or watching | Dropped after 60 seconds. The next player owns the room |
+  | Queue | Nobody is matched with them. Dropped after 5 seconds |
+  | Battle | A bot takes over after 30 seconds, or once their turn is over |
+  | Room without players | Deleted after 10 minutes, with its password, chat and bans |
+  | Training | Deleted after 30 minutes |
+
+  The page joins again by itself when it is back, also in a locked room, and takes the seat back from the bot. It only does so when the server lists the player in `droppedUserIds`, which the official server never does. The times are in `server/rooms/presence.ts`.
+- The server ends turns that no page reports, 30 seconds late or at once for players who are away.
 - Player lists update immediately when room snapshots change instead of waiting for a later turn.
 
 `npm test` verifies local implementation behavior. Official parity claims require the relevant recorded transition; the log corpus is not included in this repository. Implementation entry points are in `src/engine/`, `server/battle/`, and `server/rooms/`.

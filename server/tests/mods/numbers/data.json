@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../dist/schemas/data.schema.json",
+  "settings": {
+    "startingHp": { "name": "Starting HP", "default": 40, "min": 1, "max": 999 },
+    "maxStats": { "name": "Highest HP, MP and money", "default": 99, "min": 10, "max": 999 },
+    "initialItems": { "name": "Starting items", "default": 9, "min": 1, "max": 36 },
+    "maxItems": { "name": "Most items", "default": 18, "min": 9, "max": 36 },
+    "maxPlayers": { "name": "Most players", "default": 9, "min": 2, "max": 16 },
+    "maxTeams": { "name": "Teams", "default": 4, "min": 2, "max": 8 },
+    "turnSeconds": { "name": "Seconds per turn", "default": 60, "min": 10, "max": 300 },
+    "illness": { "name": "Illness", "default": "usual", "options": ["usual", "deadly", "harmless"] },
+    "busyGuardians": { "name": "Busy guardians", "default": false }
+  },
+  "rules": [
+    {
+      "startingHp": "settings.startingHp",
+      "maxHp": "settings.maxStats",
+      "maxMp": "settings.maxStats",
+      "maxCp": "settings.maxStats",
+      "initialItems": "settings.initialItems",
+      "maxItems": "settings.maxItems",
+      "maxPlayers": "settings.maxPlayers",
+      "maxTeams": "settings.maxTeams",
+      "turnSeconds": "settings.turnSeconds",
+      "guardianActionPercent": "settings.busyGuardians ? 75 : rules.guardianActionPercent"
+    },
+    {
+      "if": "settings.illness == 'deadly'",
+      "diseases": [{ "id": "cold", "damage": 2 }, { "id": "fever", "damage": 4 }, { "id": "hell", "damage": 10 }]
+    },
+    {
+      "if": "settings.illness == 'harmless'",
+      "diseases": [
+        { "id": "cold", "damage": 0 }, { "id": "fever", "damage": 0 }, { "id": "hell", "damage": 0 }, { "id": "heaven", "damage": -5 }
+      ]
+    }
+  ]
+}

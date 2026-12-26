@@ -22,87 +22,45 @@ import { getOccupiedItemSlots } from './inventory.ts';
  * Calm bots fill HP to 30 before Apocalypse and 50 during Apocalypse, then
  * MP to 30 and CP to 15. Remaining points fill HP to 50, then MP and CP.
  */
-function allocateBotExchange(totalStats: number, apocalypse = false) {
+function allocateBotExchange(
+  totalStats: number,
+  apocalypse: boolean,
+  { maxHp, maxMp, maxCp }: engine.StatLimits,
+) {
   let remaining = totalStats;
-  const allocation = {
-    hp: Math.min(remaining, apocalypse ? 50 : 30),
-    mp: 0,
-    cp: 0,
-  };
-  remaining -= allocation.hp;
-  allocation.mp = Math.min(remaining, 30);
-  remaining -= allocation.mp;
-  allocation.cp = Math.min(remaining, 15);
-  remaining -= allocation.cp;
-
-  const hpAddition = Math.min(remaining, 50 - allocation.hp);
-  allocation.hp += hpAddition;
-  remaining -= hpAddition;
-  const mpAddition = Math.min(remaining, engine.MAX_STAT - allocation.mp);
-  allocation.mp += mpAddition;
-  remaining -= mpAddition;
-  const cpAddition = Math.min(remaining, engine.MAX_STAT - allocation.cp);
-  allocation.cp += cpAddition;
-  remaining -= cpAddition;
-
-  for (const stat of ['hp', 'mp', 'cp'] as Stat[]) {
-    if (remaining === 0) {
-      break;
-    }
-    const addition = Math.min(remaining, engine.MAX_STAT - allocation[stat]);
+  const allocation = { hp: 0, mp: 0, cp: 0 };
+  const fill = (stat: Stat, target: number, maximum: number) => {
+    const addition = Math.max(0, Math.min(remaining, Math.min(target, maximum) - allocation[stat]));
     allocation[stat] += addition;
     remaining -= addition;
-  }
+  };
+  fill('hp', apocalypse ? 50 : 30, maxHp);
+  fill('mp', 30, maxMp);
+  fill('cp', 15, maxCp);
+  fill('hp', 50, maxHp);
+  fill('mp', maxMp, maxMp);
+  fill('cp', maxCp, maxCp);
+  fill('hp', maxHp, maxHp);
   return allocation;
 }
 
-const confusedExchangeDistributions = new Map<number, {
-  minimumHp: number;
-  cumulativeCounts: number[];
-}>();
-
-function confusedExchangeDistribution(totalStats: number) {
-  const cached = confusedExchangeDistributions.get(totalStats);
-  if (cached) {
-    return cached;
-  }
-  const maximumStat = engine.MAX_STAT;
-  const minimumHp = Math.max(0, totalStats - maximumStat * 2);
-  const maximumHp = Math.min(maximumStat, totalStats);
-  const cumulativeCounts = [];
+/** Every split of the total within the limits is equally likely. */
+function allocateConfusedExchange(battle: Battle, totalStats: number) {
+  const { maxHp, maxMp, maxCp } = battle.rules;
+  const minimumHp = Math.max(0, totalStats - maxMp - maxCp);
+  const maximumHp = Math.min(maxHp, totalStats);
+  const cumulativeCounts: number[] = [];
   let partitionCount = 0;
   for (let hp = minimumHp; hp <= maximumHp; hp++) {
     const remaining = totalStats - hp;
-    const minimumMp = Math.max(0, remaining - maximumStat);
-    const maximumMp = Math.min(maximumStat, remaining);
-    partitionCount += maximumMp - minimumMp + 1;
+    partitionCount += Math.min(maxMp, remaining) - Math.max(0, remaining - maxCp) + 1;
     cumulativeCounts.push(partitionCount);
   }
-  const distribution = { minimumHp, cumulativeCounts };
-  confusedExchangeDistributions.set(totalStats, distribution);
-  return distribution;
-}
-
-function allocateConfusedExchange(battle: Battle, totalStats: number) {
-  // Cache the weights for each total (0..297), then find the selected HP
-  // bucket without building options or scanning them on every Exchange.
-  const { minimumHp, cumulativeCounts } = confusedExchangeDistribution(totalStats);
-  const partitionCount = cumulativeCounts[cumulativeCounts.length - 1];
   const position = battle.random.value('confusionExchangeHp') * partitionCount;
-  let lowerIndex = 0;
-  let upperIndex = cumulativeCounts.length - 1;
-  while (lowerIndex < upperIndex) {
-    const middleIndex = Math.floor((lowerIndex + upperIndex) / 2);
-    if (position < cumulativeCounts[middleIndex]) {
-      upperIndex = middleIndex;
-    } else {
-      lowerIndex = middleIndex + 1;
-    }
-  }
-  const hp = minimumHp + lowerIndex;
+  const hp = minimumHp + cumulativeCounts.findIndex((count) => position < count);
   const remaining = totalStats - hp;
-  const minimumMp = Math.max(0, remaining - engine.MAX_STAT);
-  const maximumMp = Math.min(engine.MAX_STAT, remaining);
+  const minimumMp = Math.max(0, remaining - maxCp);
+  const maximumMp = Math.min(maxMp, remaining);
   const mp = minimumMp + Math.floor(
     battle.random.value('confusionExchangeMp') * (maximumMp - minimumMp + 1),
   );
@@ -245,6 +203,7 @@ export function chooseBotTarget(
     players: battle.alive,
     targets: rankedEnemies,
     attackMpCost,
+    diseases: battle.rules.diseases,
     drawExactTieBoundary: () => battle.random.chance('botTargetTie', BOT_TARGET_EXACT_TIE_PERCENT),
   };
   const probabilities = botTargetProbabilities(
@@ -597,6 +556,7 @@ export function buildBotAttackCommand(
     const allocation = allocateBotExchange(
       player.hp + player.mp + player.cp,
       battle.apocalypse,
+      battle.rules,
     );
     command.mp = allocation.mp;
     command.cp = allocation.cp;

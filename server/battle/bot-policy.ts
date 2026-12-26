@@ -1,3 +1,4 @@
+import { defaultRules, type Disease } from '../../src/domain/rules.ts';
 import type { Player } from '../types.ts';
 
 /**
@@ -30,6 +31,7 @@ export interface BotTargetContext {
   targets: readonly BotTargetPlayer[];
   drawExactTieBoundary?: () => boolean;
   attackMpCost?: number;
+  diseases?: readonly Disease[];
 }
 
 // The best held-out hard-boundary fit is close to this simple integer ratio.
@@ -48,9 +50,12 @@ export function sameTargetStats(first: BotTargetPlayer, second: BotTargetPlayer)
     (first.guardian || '') === (second.guardian || '');
 }
 
-export function botPlayerStrength(player: BotTargetPlayer): number {
+export function botPlayerStrength(
+  player: BotTargetPlayer,
+  diseases: readonly Disease[] = defaultRules.diseases,
+): number {
   const diseaseCurseCount = (player.curses ?? []).filter((curse) =>
-    ['cold', 'fever', 'hell', 'heaven'].includes(curse),
+    diseases.some((disease) => disease.id === curse),
   ).length;
   return (
     player.hp * TARGET_HP_STRENGTH_WEIGHT +
@@ -90,12 +95,13 @@ function applyTargetGroupBoundary(
   if (livingPlayers.length < 2) {
     return probabilities;
   }
+  const strength = (player: BotTargetPlayer) => botPlayerStrength(player, context.diseases);
   const attackMp = ability === 'atkBy2xMP' ? 0
     : Math.max(0, context.actor.mp - (context.attackMpCost ?? 0));
   const actor = { ...context.actor, mp: attackMp };
-  const scores = livingPlayers.map((player) => botPlayerStrength(player.id === actor.id ? actor : player));
+  const scores = livingPlayers.map((player) => strength(player.id === actor.id ? actor : player));
   const scoreSum = scores.reduce((sum, score) => sum + score, 0);
-  const actorScore = botPlayerStrength(actor);
+  const actorScore = strength(actor);
   if (ability === 'addCurse' && livingPlayers.length >= 4) {
     if (scores.every((score) => score === actorScore)) {
       return probabilities.map(() => 1 / probabilities.length);
@@ -107,7 +113,7 @@ function applyTargetGroupBoundary(
     );
     const weights = probabilities.map((probability, targetIndex) => {
       const target = context.targets[targetIndex];
-      return groupSide(botPlayerStrength(target), target.id) === 1 ? probability : 0;
+      return groupSide(strength(target), target.id) === 1 ? probability : 0;
     });
     const totalWeight = weights.reduce((total, weight) => total + weight, 0);
     return totalWeight === 0 ? weights : weights.map((weight) => weight / totalWeight);
@@ -123,7 +129,7 @@ function applyTargetGroupBoundary(
     let tiesAreEligible: boolean | undefined;
     const weights = probabilities.map((probability, targetIndex) => {
       const target = context.targets[targetIndex];
-      const targetScore = botPlayerStrength(target);
+      const targetScore = strength(target);
       const isOppositeGroup = actorIsInHighestGroup
         ? targetScore < highestScore
         : targetScore === highestScore;
@@ -150,7 +156,7 @@ function applyTargetGroupBoundary(
   const actorSide = groupSide(actorScore, actor.id);
   const weights = probabilities.map((probability, targetIndex) => {
     const target = context.targets[targetIndex];
-    return groupSide(botPlayerStrength(target), target.id) !== actorSide ? probability : 0;
+    return groupSide(strength(target), target.id) !== actorSide ? probability : 0;
   });
   const totalWeight = weights.reduce((total, weight) => total + weight, 0);
   if (totalWeight === 0) {

@@ -2,7 +2,6 @@ import {
   Category, ItemElement, Curse, Guardian, Team, GameMode,
   allCategories as allCategories, allItemElements as allItemElements, allCurses as allCurses,
   allGuardians as allGuardians, allTeams as allTeams, allGameModes as allGameModes,
-  CategoryMiracles, ItemElementDarkness, ItemElementLight
 } from './enums';
 import { BattleEvent, AttackCommand, GameState, ItemSlot, ItemDefinition, PlayerStatus, RoomState, RoomUser, RoomPlayer } from './models';
 import { asMap } from '../shared/collections';
@@ -38,23 +37,31 @@ export function decodeItemModel(rows: Iterable<unknown>, catalog: ItemCatalog = 
     const guardianAttackRate =
       integer(data.get('guardianAttackRate'))
       || integer(data.get('guardianActionRate'));
+    const category = parseCategory(data.get('category'));
     const definition = new ItemDefinition(
       catalog.length + 1, text(data.get('name')), text(data.get('imageName')),
-      parseCategory(data.get('category')), parseItemElement(data.get('element')),
-      integer(data.get('atk')), data.get('isPlusAtk') != null, integer(data.get('hitRate')),
+      category.base ?? category, parseItemElement(data.get('element')),
+      integer(data.get('atk')), data.get('isPlusAtk') != null && data.get('isPlusAtk') !== false, integer(data.get('hitRate')),
       integer(data.get('def')), text(data.get('ability')), integer(data.get('abilityValue')),
       parseCurse(data.get('curse')), parseGuardian(data.get('guardian')),
       integer(data.get('price')), integer(data.get('cost')), giftRate,
       integer(data.get('appearanceRate')), guardianAttackRate
     );
+    definition.setAbility(definition.ability);
+    if (category.base) definition.group = category;
+    if (data.get('targeted') === true) definition.targeted = true;
+    decodePartners(definition, data);
     catalog.add(definition);
   }
+}
+function decodePartners(definition: ItemDefinition, data: Data): void {
+  for (const field of ['combinesWith', 'defendsAgainst'] as const) if (data.has(field)) definition[field] = list(data.get(field)).map(value => text(value));
 }
 /** Applies only the fields present in `data`, preserving the current card. */
 export function applyItemOverride(definition: ItemDefinition, data: Data): void {
   if (data.has('name')) definition.name = text(data.get('name'));
   if (data.has('imageName')) definition.imageName = text(data.get('imageName'));
-  if (data.has('category')) definition.category = parseCategory(data.get('category'));
+  if (data.has('category')) definition.setCategory(parseCategory(data.get('category')));
   if (data.has('element')) definition.element = parseItemElement(data.get('element'));
   if (data.has('atk')) definition.attack = integer(data.get('atk'));
   if (data.has('isPlusAtk')) {
@@ -63,7 +70,7 @@ export function applyItemOverride(definition: ItemDefinition, data: Data): void 
   }
   if (data.has('hitRate')) definition.hitRate = integer(data.get('hitRate'));
   if (data.has('def')) definition.defense = integer(data.get('def'));
-  if (data.has('ability')) definition.ability = text(data.get('ability'));
+  if (data.has('ability')) definition.setAbility(text(data.get('ability')));
   if (data.has('abilityValue')) definition.abilityValue = integer(data.get('abilityValue'));
   if (data.has('curse')) definition.curse = parseCurse(data.get('curse'));
   if (data.has('guardian')) definition.guardian = parseGuardian(data.get('guardian'));
@@ -78,6 +85,8 @@ export function applyItemOverride(definition: ItemDefinition, data: Data): void 
   } else if (data.has('guardianActionRate')) {
     definition.guardianAttackRate = integer(data.get('guardianActionRate'));
   }
+  if (data.has('targeted')) definition.targeted = data.get('targeted') === true;
+  decodePartners(definition, data);
 }
 export function decodeItemSlot(data: Data): ItemSlot {
   return new ItemSlot(integer(data.get('id')), integer(data.get('modelId')), integer(data.get('fakeModelId')), data.get('used') === true);
@@ -109,7 +118,7 @@ export function decodePlayerStatus(data: Data): PlayerStatus {
 }
 export function decodeBattleEvent(data: Data): BattleEvent {
   const attack = data.get('attack'), item = data.get('item'), overflow = data.get('overflowItem');
-  return new BattleEvent(
+  const event = new BattleEvent(
     text(data.get('action')), integer(data.get('playerId')),
     attack == null ? null : decodeCommandPayload(asMap(attack)), integer(data.get('damage')),
     integer(data.get('hp')), integer(data.get('mp')), integer(data.get('cp')), parseCurse(data.get('curse')),
@@ -119,6 +128,8 @@ export function decodeBattleEvent(data: Data): BattleEvent {
     overflow == null ? null : decodeItemSlot(asMap(overflow)), integer(data.get('index')),
     data.get('bought') === true, data.get('natural') === true
   );
+  event.data = data;
+  return event;
 }
 export function decodeGameState(data: Data): GameState {
   const attacks = list(data.get('attacks'));
@@ -140,7 +151,7 @@ export function decodeLobbyState(data: Data): RoomState {
   return new RoomState(
     list(data.get('users')).map(value => {
       const user = asMap(value);
-      return new RoomUser(text(user.get('id')), text(user.get('name')));
+      return new RoomUser(text(user.get('id')), text(user.get('name')), user.get('away') === true);
     }),
     data.get('isLocked') === true, list(data.get('entries')).map(decodeRoomPlayer()),
     nullableInteger(data.get('tiebreakGF')), game == null ? null : decodeGameState(asMap(game)),

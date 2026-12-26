@@ -139,12 +139,13 @@ export function getDreamBucket(definition: ItemDefinitionType): string | null {
 
 export function getDreamDisguisePool(
   definition: ItemDefinitionType,
+  catalog: engine.ItemCatalog = itemCatalog,
 ): ItemDefinitionType[] {
   const bucket = getDreamBucket(definition);
   if (bucket === null) {
     return [];
   }
-  return itemCatalog.filter(
+  return catalog.filter(
     (candidate) =>
       candidate.giftRate > 0 && getDreamBucket(candidate) === bucket,
   );
@@ -162,8 +163,9 @@ export function getDreamDisguisePool(
 export function selectDreamDisguise(
   random: Random,
   definition: ItemDefinitionType,
+  catalog: engine.ItemCatalog = itemCatalog,
 ): number | undefined {
-  const pool = getDreamDisguisePool(definition);
+  const pool = getDreamDisguisePool(definition, catalog);
   if (pool.length === 0) {
     return undefined;
   }

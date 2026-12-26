@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../dist/schemas/data.schema.json",
+  "settings": {
+    "staticDamage": { "name": "Damage added by Static", "default": 2, "max": 20 }
+  },
+  "elements": {
+    "thunder": {
+      "name": "Thunder",
+      "text": "Attacks of {{thunder}} can only be defended by {{stone}}.",
+      "color": "#3377dd",
+      "defendedBy": ["stone"]
+    }
+  },
+  "curses": {
+    "static": {
+      "name": "Static",
+      "text": "Take more damage",
+      "color": "#3377dd",
+      "mild": true,
+      "effects": { "damageTaken": "damage + settings.staticDamage" }
+    }
+  },
+  "guardians": { "raijin": { "name": "Raijin", "text": "Governs Thunder", "color": "#3377dd" } },
+  "categories": { "gadgets": { "name": "Gadgets", "base": "sundries" } },
+  "abilities": {
+    "stormShock": { "text": "Static on damage", "effects": { "hit": { "addCurse": "static" } } }
+  },
+  "cards": {
+    "thunder-rod": {
+      "name": "Thunder Rod", "category": "weapons", "element": "thunder", "atk": 6, "ability": "stormShock", "price": 15, "giftRate": 3
+    },
+    "lightning-jar": {
+      "name": "Lightning Jar", "category": "gadgets", "targeted": true, "abilityValue": 8, "price": 10, "giftRate": 3,
+      "text": "{{value}} damage, then half<br>to another enemy",
+      "effects": { "use": [{ "damage": "value" }, { "damage": "value / 2", "to": "otherEnemies", "pick": 1 }] }
+    },
+    "rubber-boots": {
+      "name": "Rubber Boots", "category": "armor", "element": "stone", "def": 4, "price": 5, "giftRate": 3,
+      "text": "Cures Static",
+      "effects": { "defend": { "removeCurse": "static", "to": "self" } }
+    },
+    "spark": {
+      "name": "Spark", "category": "guardians", "guardian": "raijin", "element": "thunder", "atk": 4, "hitRate": 75, "guardianAttackRate": 10
+    },
+    "thunderclap": {
+      "name": "Thunderclap", "category": "guardians", "guardian": "raijin", "element": "thunder", "atk": 8, "hitRate": 50, "guardianAttackRate": 6
+    },
+    "static-field": {
+      "name": "Static Field", "category": "guardians", "guardian": "raijin", "element": "thunder", "atk": 2, "hitRate": 75,
+      "ability": "stormShock", "guardianAttackRate": 4
+    }
+  },
+  "modes": {
+    "thunderstorm": {
+      "name": "Thunderstorm", "base": "training", "rules": { "startingHp": 60, "initialItems": 12 }
+    },
+    "storm-royale": {
+      "name": "Storm Royale", "text": "Ranked, 3 players", "base": "duel",
+      "matchmaking": { "players": 3, "botsAfterSeconds": 8, "tiebreakGF": 60 },
+      "rules": { "devilPercent": 50, "guardianActionPercent": 40 }
+    }
+  }
+}

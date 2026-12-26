@@ -19,12 +19,13 @@ export const roomAction = {
   setRoomLocked: 'set-room-locked',
   submitCommand: 'submit-command',
   postMessage: 'post-message',
+  setMods: 'set-mods',
 } as const;
 
 export const firestoreDocument = {
   userCount: 'status/user_count',
-  duelRankings: 'rankings/duel',
+  rankings: (mode: string): string => `rankings/${mode}`,
   records: (userId: string): string => `records/${userId}`,
   room: (mode: string, roomId: string): string => `modes/${mode}/rooms/${roomId}`,
-  roomMessages: (roomId: string, audience: string): string => `modes/private/rooms/${roomId}/messages/${audience}`,
+  roomMessages: (mode: string, roomId: string, audience: string): string => `modes/${mode}/rooms/${roomId}/messages/${audience}`,
 } as const;

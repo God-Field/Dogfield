@@ -4,10 +4,10 @@ dist/
 .local-flash/
 .local-apk/
 original/apk/
-*.apk.idsig
 logs/
 artifacts/
 *.log
 .DS_Store
 tools/live-games/.build/
 tools/live-games/.cache/
+/mods/
