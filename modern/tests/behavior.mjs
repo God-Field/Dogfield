@@ -378,6 +378,8 @@ const checks = {
     await page.locator('.lobby-entry').filter({hasText: 'Stranger'}).waitFor();
     await press(page, 'Start Battle');
     for (const one of [page, ...others]) await one.locator('.hand-card').first().waitFor();
+    // Every page ignores messages to its team at first, since they could be old ones.
+    await page.waitForTimeout(2_000);
     const toTeam = button(page, 'Oracle to Team');
     await press(page, 'Oracle');
     await toTeam.click();
