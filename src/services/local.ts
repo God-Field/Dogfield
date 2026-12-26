@@ -143,7 +143,9 @@ export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
           isInterrupted = true;
           // Browsers give up on some errors, for example those of a proxy while the server starts again,
           // or of a chat until the player is back in the room.
-          if (source.readyState === 2) retry = setTimeout(open, 3000);
+          if (source.readyState !== 2) return;
+          clearTimeout(retry);
+          retry = setTimeout(open, 3000);
         };
         // The server drops players whose page does not do this. The old connection stays until the new
         // one is open, so that no update is missed.
