@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalBridge } from '../src/services/local.ts';
 
-test('local document watchers consume snapshots without a presence API', async () => {
+test('local document watchers consume snapshots, and answer that they are still there', async () => {
   const originalEventSource = globalThis.EventSource;
   const originalStorage = globalThis.localStorage;
   const originalFetch = globalThis.fetch;
@@ -42,6 +42,10 @@ test('local document watchers consume snapshots without a presence API', async (
     subscription.onmessage({ data: JSON.stringify({ users: [{ id: 'owner' }] }) });
     assert.deepEqual(snapshots, [{ users: [{ id: 'owner' }] }]);
     assert.equal(requests.length, 0);
+    subscription.listeners.get('ping')({ data: 'visit' });
+    assert.deepEqual(requests.map(({ url, options }) => [url, options.body, options.headers.Authorization]), [
+      ['/api/watch/answer', '{"id":"visit"}', 'Bearer owner-token'],
+    ]);
     unsubscribe();
     assert.equal(subscription.isClosed, true);
   } finally {

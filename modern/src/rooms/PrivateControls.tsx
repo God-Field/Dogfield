@@ -42,8 +42,8 @@ export function UserList({room}: {room: Room}) {
   return <div class="room-users">
     {columns.map((column, index) => <div key={index}>
       {column.map(user => room.canKick(user)
-        ? <Button key={user.userId} class="room-user" action={() => openKickDialog(room, user)}><Fit>{user.displayName}</Fit></Button>
-        : <span key={user.userId} class="room-user"><Fit>{user.displayName}</Fit></span>)}
+        ? <Button key={user.userId} class="room-user" data-away={user.isAway} action={() => openKickDialog(room, user)}><Fit>{user.displayName}</Fit></Button>
+        : <span key={user.userId} class="room-user" data-away={user.isAway}><Fit>{user.displayName}</Fit></span>)}
     </div>)}
   </div>;
 }
@@ -87,7 +87,7 @@ export function UserSheet({room}: {room: Room}) {
   const chat = room.chat!;
   const locked = room.isLocked.value;
   return <section class="user-sheet">
-    {room.users.value.map(user => <Button key={user.userId} class="user-sheet-name" disabled={!room.canKick(user)}
+    {room.users.value.map(user => <Button key={user.userId} class="user-sheet-name" data-away={user.isAway} disabled={!room.canKick(user)}
       action={() => openKickDialog(room, user)}><Fit>{user.displayName}</Fit></Button>)}
     <div class="user-sheet-actions">
       <Button aria-label={texts.getPrivateText('chat')} aria-pressed={chat.isHidden.value}

@@ -28,7 +28,8 @@ Static files under `/images/` and `/audio/` use `Cache-Control: max-age=2592000`
 | `DELETE /api/auth` | Delete the caller's local account |
 | `POST /api/functions/<action>` | Run a room or game action |
 | `GET /api/doc?path=...` | Read an authorized document |
-| `GET /api/watch?path=...` | Subscribe to document snapshots |
+| `GET /api/watch?path=...` | Subscribe to document snapshots. Whoever watches a room counts as present in it, and gets a `ping` event every 15 seconds |
+| `POST /api/watch/answer` | Answer a ping with its `id`. A connection that misses two of them is closed |
 
 ## Checks
 

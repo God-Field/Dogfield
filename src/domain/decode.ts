@@ -151,7 +151,7 @@ export function decodeLobbyState(data: Data): RoomState {
   return new RoomState(
     list(data.get('users')).map(value => {
       const user = asMap(value);
-      return new RoomUser(text(user.get('id')), text(user.get('name')));
+      return new RoomUser(text(user.get('id')), text(user.get('name')), user.get('away') === true);
     }),
     data.get('isLocked') === true, list(data.get('entries')).map(decodeRoomPlayer()),
     nullableInteger(data.get('tiebreakGF')), game == null ? null : decodeGameState(asMap(game)),

@@ -142,6 +142,26 @@ export class Store extends EventEmitter {
     this.save();
   }
 
+  /** Removes a room with its chat. */
+  deleteRoom(path: string) {
+    this.rooms.delete(path);
+    for (const document of [...this.docs.keys()]) {
+      if (document.startsWith(`${path}/`)) {
+        this.delete(document);
+      }
+    }
+    this.delete(path);
+  }
+
+  /** The stored rooms themselves, for frequent checks that change nothing. */
+  *readRooms(): Generator<[string, Readonly<Room>]> {
+    for (const [path, value] of this.docs) {
+      if (isRoomPath(path)) {
+        yield [path, value as Room];
+      }
+    }
+  }
+
   *roomDocuments(): Generator<[string, Room]> {
     for (const [path, value] of this.docs) {
       if (isRoomPath(path)) {

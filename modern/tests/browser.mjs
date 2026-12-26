@@ -192,8 +192,6 @@ test('the cards of a sideways phone keep their size, however many there are', {c
     for (const count of [1, 9, 10, 12, 18, 11]) {
       const items = Array.from({length: count}, (_, i) => i === 10 ? slot(0, 0) : slot(i + 1, 14 + i));
       put(app, path, {players: [person(1, 'Prophet', {isBot: false, items}), person(2, 'Mia')]});
-      // A battle that jumps ahead starts the page again.
-      if (sizes.length) await page.locator('input:visible').first().press('Enter');
       await page.waitForFunction(count => document.querySelectorAll('.hand > .hand-card').length === count, count);
       await rest(page);
       const [discard] = await boxes(page, '.trade-card > .hand-card'), cards = await boxes(page, '.hand > .hand-card');

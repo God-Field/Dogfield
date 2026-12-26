@@ -1,11 +1,16 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ModRegistry } from '../mods.ts';
 import { playerDataPath } from '../rooms/duel.ts';
+import type { Presence } from '../rooms/presence.ts';
 import type { Store } from '../store.ts';
 import type { Room, StoredDocument } from '../types.ts';
 import { requireValue } from '../errors.ts';
+import { createRandomId } from '../ids.ts';
 
 const originalModes = new ModRegistry();
+/** A page that does not answer this many pings in a row is gone, even if its connection still looks open. */
+const MISSED_PINGS = 2;
+const roomDocument = /^modes\/[^/]+\/rooms\/[^/]+$/;
 
 export function canReadDocument(
   store: Store,
@@ -67,8 +72,13 @@ export function registerDocumentRoutes(
   server: FastifyInstance,
   store: Store,
   authenticateRequest: (request: FastifyRequest) => string,
-  mods = originalModes,
+  mods: ModRegistry,
+  presence: Presence,
+  pingInterval: number,
 ): void {
+  /** What to call when the page of a connection answers, by the ID in its pings. */
+  const pings = new Map<string, { userId: string; answer: () => void }>();
+
   function getAuthorizedDocument(request: FastifyRequest): {
     path: string;
     userId: string;
@@ -84,9 +94,39 @@ export function registerDocumentRoutes(
     };
   }
 
+  /** Counts whoever watches a room as present, until their page is closed or stops to answer. */
+  function followVisit(path: string, userId: string, reply: FastifyReply): () => void {
+    const id = createRandomId(20);
+    const disconnect = presence.connect(path, userId);
+    let unanswered = 0;
+    pings.set(id, { userId, answer: () => { unanswered = 0; } });
+    const timer = setInterval(() => {
+      if (unanswered++ >= MISSED_PINGS) {
+        // Closing it politely would wait for a page that is not there. One that is connects again.
+        reply.raw.destroy();
+        return;
+      }
+      void reply.sse.send({ event: 'ping', data: id }).catch(() => reply.raw.destroy());
+    }, pingInterval);
+    timer.unref();
+    return () => {
+      clearInterval(timer);
+      pings.delete(id);
+      disconnect();
+    };
+  }
+
   server.get('/api/doc', async (request, reply) => {
     const { path } = getAuthorizedDocument(request);
     return reply.send(store.get(path));
+  });
+  server.post<{ Body: { id?: unknown } | null }>('/api/watch/answer', async (request) => {
+    const userId = authenticateRequest(request);
+    const ping = pings.get(String(request.body?.id));
+    if (ping?.userId === userId) {
+      ping.answer();
+    }
+    return {};
   });
   server.get(
     '/api/watch',
@@ -119,7 +159,9 @@ export function registerDocumentRoutes(
       if (roomPath) {
         store.on(roomPath, closeIfAccessRevoked);
       }
+      const endVisit = roomDocument.test(path) ? followVisit(path, userId, reply) : null;
       reply.sse.onClose(() => {
+        endVisit?.();
         store.off(path, sendSnapshot);
         if (roomPath) {
           store.off(roomPath, closeIfAccessRevoked);

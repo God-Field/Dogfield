@@ -114,7 +114,8 @@ export function selectGameUsers(
     ];
   }
 
-  const entries = room.entries ?? [];
+  // Whoever is away would only make the others wait.
+  const entries = (room.entries ?? []).filter(({ userId }) => !room.users.find(({ id }) => id === userId)?.away);
   if (entries.length < rules.minPlayers) {
     return null;
   }

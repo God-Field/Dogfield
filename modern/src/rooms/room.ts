@@ -49,6 +49,7 @@ export class Room {
 
   get isOwner(): boolean { return this.users.value[0]?.userId === getFirebaseUserId(); }
   canKick(user: RoomUser): boolean { return this.isOwner && user !== this.users.value[0]; }
+  isAway(userId: string): boolean { return this.users.value.some(user => user.userId === userId && user.isAway); }
   nameOf(userId: string | null): string | null {
     return this.users.value.find(user => user.userId === userId)?.displayName ?? null;
   }
@@ -71,13 +72,21 @@ export class Room {
     this.mods.value = toInteropObject(data.get('mods')) as Record<string, any> | null ?? {};
     const room = decodeLobbyState(data);
     const userId = getFirebaseUserId();
-    if (!room.users.some(user => user.userId === userId)) return this.handleAbsence(userId);
+    if (!room.users.some(user => user.userId === userId)) {
+      const dropped = toInteropObject(data.get('droppedUserIds')) as string[] | null;
+      return this.handleAbsence(userId, dropped?.includes(userId!) ?? false);
+    }
+    this.isJoining = false;
     this.users.value = room.users;
     if (room.game) {
       this.lobby.value = null;
       // What people choose or look up in a lobby would cover the battle.
       if (!this.battle.value && dialog.value?.keepUnderBible) closeDialog();
-      this.battle.value ??= new Battle(this, room.game);
+      if (!this.battle.value || this.battle.value.hasMissed(room.game)) {
+        // Without the events in between, the battle is shown as it stands now.
+        this.battle.value?.close();
+        this.battle.value = new Battle(this, room.game);
+      }
       this.battle.value.receive(room.game);
     } else {
       this.battle.value?.close();
@@ -97,9 +106,11 @@ export class Room {
     this.chat?.refreshAudience();
   }
 
-  private handleAbsence(userId: string | null): void {
+  /** `wasDropped` is only true on servers of this repository, for players who were away. The others are out for a reason. */
+  private handleAbsence(userId: string | null, wasDropped: boolean): void {
     const wasMember = this.nameOf(userId) !== null;
-    if (wasMember || isRestoringRoom.value) {
+    const isReturning = wasDropped && !this.isLeaving;
+    if ((wasMember || isRestoringRoom.value) && !isReturning) {
       isRestoringRoom.value = false;
       return openMode(this.isLeaving ? this.mode : null);
     }

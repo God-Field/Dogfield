@@ -23,6 +23,8 @@
   & .room-user { display: block; width: 120px; height: 20px; padding: 0 2px; border-radius: var(--radius-m); background: var(--brand); color: var(--mint); font-size: 16px; line-height: 20px; text-align: center; }
 }
 
+:is(.room-user, .user-sheet-name)[data-away="true"] { opacity: .4; }
+
 :root:not([data-layout="desktop"]) {
   & .room-toolbar { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
   & .room-toolbar-name { display: none; }

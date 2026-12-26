@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {itemCatalog} from '../../server/engine.ts';
-import {desktop, enterRoom, open, person, phone, press, put, rest, slot, visit} from './helpers.mjs';
+import {becomes, desktop, enterRoom, open, person, phone, press, put, rest, seen, slot, visit} from './helpers.mjs';
 
 const sideways = {width: 732, height: 412};
 const near = (actual, expected, text) => assert.ok(Math.abs(actual - expected) < 1, `${text ?? 'value'}: ${actual}, expected ${expected}`);
@@ -709,6 +709,73 @@ const checks = {
     await page.locator('.offer').waitFor();
     const [request] = await Promise.all([page.waitForRequest(request => request.url().endsWith('/submit-command')), page.locator('.offer').getByRole('button', {name: 'Do NOT Buy'}).click()]);
     assert.equal(request.postDataJSON().command.bought, false);
+  },
+
+  'whoever loses the connection is shown as away, and comes back into the lobby and the battle': async t => {
+    const app = await open(t, desktop), {page, store, rooms} = app, path = await enterRoom(app, 'private');
+    const {page: other} = await visit(t, phone, app, {name: 'Friend'});
+    const watches = [];
+    app.server.server.on('request', ({url}, response) => { if (url.startsWith('/api/watch?')) watches.push({url, response}); });
+    await press(other, /Hidden Melee/);
+    await press(other, 'Chant');
+    for (const one of [page, other]) await button(one, 'Solo').first().click();
+    const friend = page.locator('.room-user', {hasText: 'Friend'}), entry = page.locator('.lobby-entry', {hasText: 'Friend'}), start = button(page, 'Start Battle');
+    await entry.waitFor();
+    const {id} = store.get(path).users[1];
+    await other.evaluate(() => { window.isSamePage = true; });
+    /** Cuts them off, lets some time pass and lets them back in. */
+    const lose = async (ms, meanwhile) => {
+      await other.context().setOffline(true);
+      for (const {url, response} of watches) if (decodeURIComponent(url).includes(path)) response.destroy();
+      while (rooms.presence.absence(path, id) === 0) await page.waitForTimeout(10);
+      rooms.checkPresence(Date.now() + ms);
+      await meanwhile();
+      await other.context().setOffline(false);
+      while (rooms.presence.absence(path, id) > 0 || !store.get(path).users.some(user => user.id === id)) await page.waitForTimeout(50);
+      rooms.checkPresence();
+    };
+    await lose(4_000, async () => {
+      await page.locator('.room-user[data-away="true"]', {hasText: 'Friend'}).waitFor();
+      assert.equal(await entry.getAttribute('data-away'), 'true');
+      assert.equal(await start.isDisabled(), true, 'nobody is left to play against');
+    });
+    await page.locator('.room-user[data-away="false"]', {hasText: 'Friend'}).waitFor();
+    assert.equal(await start.isDisabled(), false);
+    await lose(60_000, () => friend.waitFor({state: 'detached'}));
+    await friend.waitFor();
+    // Chat is refused until they are back in the room.
+    const chat = other.locator('.chat-crossing', {hasText: 'Welcome back'});
+    for (let attempt = 0; attempt < 10 && await chat.count() === 0; attempt++, await page.waitForTimeout(1000)) {
+      rooms.invoke('post-message', store.get(path).users[0].id, {mode: 'private', roomId: path.split('/')[3], text: 'Welcome back'});
+    }
+    await chat.first().waitFor();
+    const count = await chat.count();
+    for (const {response} of watches) response.destroy();
+    await page.waitForTimeout(4000);
+    assert.equal(await chat.count(), count, 'a new connection does not repeat the last message');
+    await button(other, 'Solo').first().click();
+    await entry.waitFor();
+    await start.click();
+    for (const one of [page, other]) await one.locator('.hand-card').first().waitFor();
+    const seat = () => store.get(path).game.players.find(player => player.userId === id).isBot === true;
+    await lose(10_000, async () => {
+      const room = store.get(path), {game} = room;
+      store.set(path, {...room, game: {...game, updateCount: game.updateCount + 2, players: game.players.map(player => ({...player, hp: 7}))}});
+    });
+    await becomes(async () => (await seen(other)).players.map(({stats}) => stats[0]), [7, 7]);
+    await lose(30_000, async () => assert.equal(seat(), true));
+    assert.equal(seat(), false);
+    await other.locator('.hand-card').first().waitFor();
+    assert.equal(await other.evaluate(() => window.isSamePage), true, 'without loading the page again');
+  },
+
+  'whoever is removed without being away does not come back, like on the official server': async t => {
+    const app = await open(t, desktop), {page, store} = app, path = await enterRoom(app, 'private');
+    const joins = [];
+    page.on('request', request => { if (request.url().endsWith('/join-room')) joins.push(request); });
+    store.set(path, {...store.get(path), users: []});
+    await button(page, /Training/).waitFor();
+    assert.equal(joins.length, 0);
   },
 
   'a phone cannot pull the page away': async t => {

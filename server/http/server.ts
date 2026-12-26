@@ -86,6 +86,10 @@ function addCrossOriginHeaders(
 export interface ServerOptions {
   store?: Store;
   botInterval?: number;
+  /** How often to look for players who are gone. Without bots it is off, unless this is set. */
+  presenceInterval?: number;
+  /** How often pages have to answer that they are still there. */
+  pingInterval?: number;
   assets?: string;
   allowedOrigins?: Iterable<string>;
   flashAssets?: string;
@@ -99,6 +103,8 @@ export interface ServerOptions {
 export async function createServer({
   store = new Store(),
   botInterval = 500,
+  presenceInterval = botInterval > 0 ? 1000 : 0,
+  pingInterval = 15000,
   assets = resolve(repositoryRoot, 'public'),
   allowedOrigins = [],
   flashAssets = resolve(repositoryRoot, 'public/flash/assets'),
@@ -242,7 +248,7 @@ export async function createServer({
     }
     return payload;
   });
-  registerDocumentRoutes(server, store, authenticateRequest, mods);
+  registerDocumentRoutes(server, store, authenticateRequest, mods, rooms.presence, pingInterval);
   server.post<{
     Params: {
       action: string;
@@ -315,6 +321,7 @@ export async function createServer({
           }
         }, botInterval)
       : null;
+  const presenceTimer = presenceInterval > 0 ? setInterval(() => rooms.checkPresence(), presenceInterval) : null;
   const userCountTimer = setInterval(() => {
     try {
       rooms.refreshUserCounts();
@@ -326,6 +333,9 @@ export async function createServer({
   server.addHook('onClose', async () => {
     if (botTimer) {
       clearInterval(botTimer);
+    }
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
     }
     clearInterval(userCountTimer);
     await botPlayer?.close?.();

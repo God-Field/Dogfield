@@ -62,6 +62,11 @@ export class Battle {
   /** Whether leaving now means giving up. */
   get canAbandon(): boolean { return !this.isOver.value && this.self !== null && !this.self.dead.value; }
 
+  /** Whether the connection was gone for so long that `game` does not follow what this page has. */
+  hasMissed({updateCount, events}: GameState): boolean {
+    return updateCount !== this.updateCount && (updateCount !== this.updateCount + 1 || events.length === 0);
+  }
+
   receive(game: GameState): void {
     if (game.updateCount < this.updateCount) return;
     // Whoever is not here yet joins during the events.
@@ -77,7 +82,6 @@ export class Battle {
       }
     }
     const isNext = game.updateCount === this.updateCount + 1 && game.events.length > 0;
-    if (!isRestoringRoom.value && !isNext && this.updateCount > 0) return window.location.reload();
     const isFirst = this.updateCount === 0;
     this.updateCount = game.updateCount;
     if (isRestoringRoom.value || !isNext) return this.load(game);

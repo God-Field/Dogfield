@@ -19,6 +19,7 @@ import {
   requireModeAction,
 } from './requests.ts';
 import { findQueueRoom, queuedPlayers, playerDataPath, recordDuel, recordPath, winningPlayers } from './duel.ts';
+import { ABSENCE_LIMITS, Presence } from './presence.ts';
 import { createTrainingBots } from './training-bots.ts';
 import { allLanguages } from '../../src/domain/enums.ts';
 import type { Rules } from '../../src/domain/rules.ts';
@@ -37,6 +38,11 @@ const COUNT_ACTIVITY_WINDOWS_MS: Record<string, number> = {
   duel: DUEL_COUNT_ACTIVITY_WINDOW_MS,
 };
 export const TURN_TIMEOUT_GRACE_MS = 2 * 1000;
+/**
+ * The page of whoever is out of time gives up by itself, and otherwise other players report them. The
+ * server only steps in much later, because pages start to count after the animations of the last turn.
+ */
+export const UNREPORTED_TURN_TIMEOUT_GRACE_MS = 30 * 1000;
 const CHAT_MESSAGE_EDGE_WHITESPACE = /^[\s\u0085]|[\s\u0085]$/u;
 
 function touchMember(
@@ -76,6 +82,7 @@ function roomActivityState(room: Room) {
   delete activityState.userCount;
   for (const user of activityState.users) {
     delete user.updatedAt;
+    delete user.away;
   }
   return activityState;
 }
@@ -130,6 +137,8 @@ export class RoomService {
     this.publishUserCounts();
   }
 
+  /** Who has which room open. */
+  readonly presence = new Presence();
   readonly random: Random;
   readonly mods: ModRegistry;
   private readonly openBattle: BattleOpener;
@@ -420,12 +429,7 @@ export class RoomService {
         }
       }
     }
-    if (
-      !room.users.some((user) => user.id === roomMetadata.owner) &&
-      room.users.length
-    ) {
-      roomMetadata.owner = room.users[0].id;
-    }
+    this.passOwnership(room, roomMetadata);
     this.store.rooms.set(path, roomMetadata);
     this.publish(
       mode,
@@ -434,6 +438,94 @@ export class RoomService {
       roomActivityChanged(previousRoom, room),
     );
     return result;
+  }
+
+  /** The next member owns a room whose owner is gone. Nobody could unlock it without members. */
+  private passOwnership(room: Room, metadata: { owner: string }): void {
+    if (room.users.length === 0 && !room.game) {
+      delete room.isLocked;
+    }
+    if (room.users.length > 0 && !room.users.some((user) => user.id === metadata.owner)) {
+      metadata.owner = room.users[0].id;
+    }
+  }
+
+  /** Shows who is away, drops them after a while, and deletes rooms that nobody uses anymore. */
+  checkPresence(now = Date.now()): void {
+    for (const [path, room] of this.store.readRooms()) {
+      try {
+        this.holdPlayerData(() => this.checkRoomPresence(path, room, now));
+      } catch (error) {
+        console.error(`Error checking who is in ${path}:`, error);
+      }
+    }
+  }
+
+  private checkRoomPresence(path: string, storedRoom: Readonly<Room>, now: number): void {
+    const [, mode, , roomId] = path.split('/');
+    if (!this.mods.hasMode(mode)) {
+      return;
+    }
+    const { game, users } = storedRoom;
+    const absences = new Map(users.map(({ id }) => [id, this.presence.absence(path, id, now)]));
+    const emptiness = this.presence.emptiness(path, [...absences.keys()], now);
+    if (this.mods.modes[mode].base === 'training') {
+      const isAbandoned = [...absences.values()].every((absence) => absence >= ABSENCE_LIMITS.training);
+      if (users.length > 0 ? isAbandoned : emptiness >= ABSENCE_LIMITS.emptyRoom) {
+        this.deleteRoom(path);
+      }
+      return;
+    }
+    if (emptiness >= ABSENCE_LIMITS.emptyRoom && (!game || game.isOver)) {
+      this.deleteRoom(path);
+      return;
+    }
+    const isAway = (userId: string) => absences.get(userId)! >= ABSENCE_LIMITS.shown;
+    const dropped = users.filter(({ id }) => absences.get(id)! >= this.absenceLimit(storedRoom, mode, id));
+    if (dropped.length === 0 && users.every(({ id, away = false }) => away === isAway(id))) {
+      return;
+    }
+    const room = this.store.getRoomForUpdate(path)!;
+    for (const user of room.users) {
+      if (isAway(user.id)) {
+        user.away = true;
+      } else {
+        delete user.away;
+      }
+    }
+    for (const { id } of dropped) {
+      this.dropMember(room, mode, id);
+    }
+    const metadata = structuredClone(this.store.rooms.get(path));
+    if (metadata) {
+      this.passOwnership(room, metadata);
+      this.store.rooms.set(path, metadata);
+    }
+    this.publish(mode, roomId, room, false);
+  }
+
+  protected deleteRoom(path: string): void {
+    this.presence.forgetRoom(path);
+    this.store.deleteRoom(path);
+    this.store.save();
+  }
+
+  /** How long a member can be gone before `dropMember`, in milliseconds. */
+  protected absenceLimit({ game }: Readonly<Room>, mode: string, userId: string): number {
+    if (!game) {
+      return this.mods.modes[mode].base === 'duel' ? ABSENCE_LIMITS.queue : ABSENCE_LIMITS.room;
+    }
+    const player = game.players.find((candidate) => candidate.userId === userId);
+    return player && !player.dead && !player.isBot && !game.isOver ? ABSENCE_LIMITS.battle : ABSENCE_LIMITS.room;
+  }
+
+  /** Removes somebody who was away for too long. Their page joins again once it is back. */
+  protected dropMember(room: Room, mode: string, userId: string): void {
+    // Queues move on without them.
+    if (room.game || this.mods.modes[mode].base !== 'duel') {
+      room.droppedUserIds = [...(room.droppedUserIds ?? []).filter((id) => id !== userId), userId];
+    }
+    this.removeMember(room, mode, userId);
   }
 
   getRecord(mode: string, userId: string): { rating: number; gameCount: number } {
@@ -484,7 +576,7 @@ export class RoomService {
     );
     requireValue(
       !bannedUserIds.includes(userId) &&
-        (!room.isLocked || isReturningPlayer) &&
+        (!room.isLocked || isReturningPlayer || room.droppedUserIds?.includes(userId)) &&
         !room.users.some(
           (user) => user.id !== userId && user.name === payload.userName,
         ),
@@ -496,6 +588,13 @@ export class RoomService {
       room.users.push(joinedMember);
     }
     touchMember(joinedMember, mode);
+    delete joinedMember.away;
+    if (room.droppedUserIds?.includes(userId)) {
+      room.droppedUserIds = room.droppedUserIds.filter((id) => id !== userId);
+      if (room.droppedUserIds.length === 0) {
+        delete room.droppedUserIds;
+      }
+    }
     const player = room.game?.players.find(
       (candidatePlayer) => candidatePlayer.userId === userId,
     );
@@ -529,6 +628,7 @@ export class RoomService {
     return typeof payload.userId === 'string' && payload.userId.length > 0;
   }
 
+  /** Without `requestingUserId`, the server itself noticed. */
   protected kickTimedOutPlayer(
     room: Room,
     mode: string,
@@ -553,12 +653,22 @@ export class RoomService {
     if (
       !expectedPlayer?.userId ||
       expectedPlayer.isBot ||
-      expectedPlayer.userId === requestingUserId ||
-      !room.users.some((member) => member.id === expectedPlayer.userId)
+      expectedPlayer.userId === requestingUserId
     ) {
       return false;
     }
-    this.removeMember(room, mode, expectedPlayer.userId);
+    const member = room.users.find((user) => user.id === expectedPlayer.userId);
+    if (!member) {
+      return false;
+    }
+    if (member.away) {
+      this.dropMember(room, mode, member.id);
+      return true;
+    }
+    if (requestingUserId === undefined && elapsedTurnMs < turnTimeoutMs + UNREPORTED_TURN_TIMEOUT_GRACE_MS) {
+      return false;
+    }
+    this.removeMember(room, mode, member.id);
     return true;
   }
 
@@ -638,6 +748,8 @@ export class RoomService {
       BattleClass: this.variant(mode, room).BattleClass,
       open: this.engineOf(room, mode),
     });
+    // The time of the first turn counts too.
+    room.game.updatedAt = new Date().toISOString();
     delete room.entries;
   }
 
@@ -720,6 +832,7 @@ export class RoomService {
       }
       const { room, roomId } = findQueueRoom(
         this.store, mode, userId, userName, this.mods.modes[mode].matchmaking,
+        (path, waitingUserId) => this.presence.isWaiting(path, waitingUserId),
       ) ?? {};
       if (room && roomId) {
         room.users.push({ id: userId, name: userName });
@@ -777,6 +890,7 @@ export class RoomService {
       tiebreakGF,
       BattleClass: this.variant(mode, room).BattleClass,
     });
+    room.game.updatedAt = new Date().toISOString();
   }
 
   /** Like `lineup`, for the players who waited together. Bots take the places that are still free. */
@@ -883,6 +997,11 @@ export class RoomService {
       const battle = this.openRoomBattle({ ...storedRoom, game: seen }, path.split('/')[1]);
       const player = battle.findPlayer(battle.expectedCommandPlayerId);
       if (!player?.isBot) {
+        const [, mode, , roomId] = path.split('/');
+        const room = this.store.getRoomForUpdate(path)!;
+        if (this.kickTimedOutPlayer(room, mode)) {
+          this.publish(mode, roomId, room);
+        }
         return;
       }
       // Nobody decides for a confused player.
@@ -924,8 +1043,7 @@ export class RoomService {
         ? { player: battle.requirePlayer(chosen.playerId), command: chosen.command }
         : battle.botCommand();
       if (!botChoice) {
-        // With only bots left, no client reports that a player ran out of time.
-        if (this.isAddedQueue(mode) && this.kickTimedOutPlayer(room, mode)) {
+        if (this.kickTimedOutPlayer(room, mode)) {
           this.publish(mode, roomId, room);
         }
         return;

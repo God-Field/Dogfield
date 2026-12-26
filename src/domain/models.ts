@@ -281,6 +281,8 @@ export class RoomUser {
   constructor(
     public userId: string,
     public displayName: string,
+    /** They closed the game or lost the connection. Only servers of this repository say so. */
+    public isAway = false,
   ) {}
 }
 

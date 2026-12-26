@@ -103,7 +103,11 @@ export interface Room {
     id: string;
     name: string;
     updatedAt?: string;
+    /** They closed the game or lost the connection, and are dropped soon. */
+    away?: boolean;
   }[];
+  /** Dropped because they were away for too long. Unlike whoever left or was kicked, they can come back. */
+  droppedUserIds?: string[];
   entries?: {
     userId: string;
     team: number;

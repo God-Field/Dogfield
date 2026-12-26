@@ -174,6 +174,7 @@ export function findQueueRoom(
   userId: string,
   name: string,
   { players = 2, rated = true, canMatch, waitSeconds }: Matchmaking = {},
+  isWaiting: (path: string, userId: string) => boolean = () => true,
 ): { roomId: string; room: Room } | null {
   const queued = (id: string, userName: string): QueuedUser => ({
     userId: id,
@@ -183,7 +184,7 @@ export function findQueueRoom(
   const joining = queued(userId, name);
   const accepts = canMatch ?? ((joiningUser, waiting) =>
     !rated || waiting.every((user) => canMatchDuel(user.rating, joiningUser.rating)));
-  // Players who closed the game stay in their room, so added modes skip rooms that clients would have left.
+  // Added modes also skip rooms that clients would have left.
   const oldest = waitSeconds === undefined ? -Infinity : Date.now() - (waitSeconds + 5) * 1000;
   for (const [path, room] of store.roomDocuments()) {
     if (
@@ -192,7 +193,7 @@ export function findQueueRoom(
       room.users.length === 0 ||
       room.users.length >= players ||
       Date.parse(room.updatedAt ?? '') < oldest ||
-      room.users.some((user) => user.id === userId)
+      room.users.some((user) => user.id === userId || !isWaiting(path, user.id))
     ) {
       continue;
     }

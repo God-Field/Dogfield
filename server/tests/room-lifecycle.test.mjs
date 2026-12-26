@@ -96,7 +96,7 @@ function createPrivateRoom(rooms, password = 'reusable') {
   };
 }
 
-test('stale room membership persists without connection tracking or count activity', () => {
+test('counting players and old timestamps never remove anybody', () => {
   const store = new Store();
   const rooms = new RoomService(store);
   const now = Date.now();

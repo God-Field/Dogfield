@@ -27,7 +27,7 @@ export function Entries({room, lobby}: {room: Room; lobby: RoomState}) {
   const places = Array.from({length: Math.max(state.rules.maxPlayers, lobby.entries.length)}, (_, index) => lobby.entries[index]);
   return <div class="lobby-entries">
     {places.map((entry, index) => entry
-      ? <span key={index} class="lobby-entry" style={teamColors(entry.team)}><TeamIcon team={entry.team}/><Fit>{room.nameOf(entry.userId) ?? ''}</Fit></span>
+      ? <span key={index} class="lobby-entry" data-away={room.isAway(entry.userId)} style={teamColors(entry.team)}><TeamIcon team={entry.team}/><Fit>{room.nameOf(entry.userId) ?? ''}</Fit></span>
       : <span key={index} class="lobby-entry empty"/>)}
   </div>;
 }
@@ -35,7 +35,7 @@ export function Entries({room, lobby}: {room: Room; lobby: RoomState}) {
 /** Hidden Melee before a battle: sides on the left and right, the people who joined in the middle. */
 export function Lobby({room, lobby}: {room: Room; lobby: RoomState}) {
   const texts = state.translations;
-  const choices = lobbyChoices(lobby.entries, getFirebaseUserId());
+  const choices = lobbyChoices(lobby.entries, getFirebaseUserId(), entry => room.isAway(entry.userId));
   const owner = room.isOwner;
   const touch = isTouch.value;
   const teams = lobbyTeams(), hasTeams = teams.length > 0;

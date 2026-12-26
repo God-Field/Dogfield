@@ -19,6 +19,7 @@ import '../server/tests/flash.test.mjs';
 import '../server/tests/interaction-evidence.test.mjs';
 import '../server/tests/log-oracle.test.mjs';
 import '../server/tests/magical-stick.test.mjs';
+import '../server/tests/presence.test.mjs';
 import '../server/tests/protocol-edge-cases.test.mjs';
 import '../server/tests/room-lifecycle.test.mjs';
 import '../server/tests/server.test.mjs';
