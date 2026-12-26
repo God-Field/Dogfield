@@ -718,8 +718,8 @@ const checks = {
   'whoever loses the connection is shown as away, and comes back into the lobby and the battle': async t => {
     const app = await open(t, desktop), {page, store, rooms} = app, path = await enterRoom(app, 'private');
     const {page: other} = await visit(t, phone, app, {name: 'Friend'});
-    const watches = [];
-    app.server.server.on('request', ({url}, response) => { if (url.startsWith('/api/watch?')) watches.push({url, response}); });
+    const watches = [], {token} = await other.evaluate(() => JSON.parse(localStorage.getItem('godfield.local.identity')));
+    app.server.server.on('request', ({url}, response) => { if (url.startsWith('/api/watch?') && url.includes(token)) watches.push({url, response}); });
     await press(other, /Hidden Melee/);
     await press(other, 'Chant');
     for (const one of [page, other]) await button(one, 'Solo').first().click();

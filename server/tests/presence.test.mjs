@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { connect } from 'node:net';
 import assert from 'node:assert/strict';
 import { createServer } from '../http/server.ts';
 import { ABSENCE_LIMITS } from '../rooms/presence.ts';
@@ -289,54 +290,34 @@ async function waitUntil(check, text) {
   assert.fail(text);
 }
 
-test('connections show who is there, and pages that stop to answer are disconnected', async () => {
-  const { server, rooms } = await createServer({ botInterval: 0, pingInterval: 60 });
+test('connections show who is there, and pages that do not connect again are gone', async () => {
+  const { server, rooms } = await createServer({ botInterval: 0, reopenInterval: 60 });
   const base = await server.listen({ host: '127.0.0.1', port: 0 });
-  const account = async () => (await fetch(`${base}/api/auth`, { method: 'POST' })).json();
-  const [a, b] = [await account(), await account()];
-  const { roomId } = rooms.invoke('create-room', a.uid, { mode: 'private', userName: 'A', password: 'x' });
+  const { uid, token } = await (await fetch(`${base}/api/auth`, { method: 'POST' })).json();
+  const { roomId } = rooms.invoke('create-room', uid, { mode: 'private', userName: 'A', password: 'x' });
   const path = rooms.path('private', roomId);
-  const aborts = [];
-  const watch = async ({ token }, isAnswering, answerer = token) => {
-    const abort = new AbortController();
-    aborts.push(abort);
-    const { body } = await fetch(`${base}/api/watch?path=${path}&token=${token}`, { signal: abort.signal });
-    const page = { isClosed: false, pings: 0, close: () => abort.abort() };
-    void (async () => {
-      let text = '';
-      for await (const chunk of body.pipeThrough(new TextDecoderStream())) {
-        text += chunk;
-        const events = text.split('\n\n');
-        text = events.pop();
-        for (const event of events) {
-          const id = /^event: ping$/m.test(event) && JSON.parse(/^data: (.*)$/m.exec(event)[1]);
-          if (!id) continue;
-          page.pings++;
-          if (isAnswering) await fetch(`${base}/api/watch/answer`, {
-            method: 'POST', body: JSON.stringify({ id }),
-            headers: { authorization: `Bearer ${answerer}`, 'content-type': 'application/json' },
-          });
-        }
-      }
-    })().catch(() => {}).finally(() => { page.isClosed = true; });
-    return page;
-  };
-  const isThere = ({ uid }) => rooms.presence.absence(path, uid) === 0;
+  const isThere = () => rooms.presence.absence(path, uid) === 0;
+  const watch = () => fetch(`${base}/api/watch?path=${path}&token=${token}`);
+  const lost = connect(Number(new URL(base).port), '127.0.0.1');
   try {
-    const answering = await watch(a, true);
-    const silent = await watch(b, false);
-    assert.ok(isThere(a) && isThere(b));
-    await waitUntil(() => silent.isClosed, 'the silent page is disconnected');
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    assert.ok(!isThere(b));
-    const forged = await watch(b, true, a.token);
-    await waitUntil(() => forged.isClosed, 'others cannot answer');
-    await waitUntil(() => answering.pings >= 8, 'pings go on');
-    assert.ok(!answering.isClosed && isThere(a));
-    answering.close();
-    await waitUntil(() => !isThere(a), 'closing the page ends the visit');
+    for (let visit = 0; visit < 2; visit++) {
+      const { body } = await watch();
+      assert.ok(isThere());
+      assert.match(await new Response(body).text(), /^event: reopen$/m, 'asks for another connection before it ends');
+      await waitUntil(() => !isThere(), 'the visit ends with the connection');
+    }
+    // This page never reads anything, and never closes its connection.
+    lost.pause();
+    lost.write(`GET /api/watch?path=${path}&token=${token} HTTP/1.1\r\nHost: x\r\n\r\n`);
+    await waitUntil(isThere, 'the page connects');
+    await waitUntil(() => !isThere(), 'a page that is gone does not stay');
+    const abort = new AbortController();
+    await fetch(`${base}/api/watch?path=${path}&token=${token}`, { signal: abort.signal });
+    assert.ok(isThere());
+    abort.abort();
+    await waitUntil(() => !isThere(), 'closing the page ends the visit');
   } finally {
-    aborts.forEach((abort) => abort.abort());
+    lost.destroy();
     await server.close();
   }
 });

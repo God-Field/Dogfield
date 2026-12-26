@@ -88,8 +88,8 @@ export interface ServerOptions {
   botInterval?: number;
   /** How often to look for players who are gone. Without bots it is off, unless this is set. */
   presenceInterval?: number;
-  /** How often pages have to answer that they are still there. */
-  pingInterval?: number;
+  /** How often pages have to replace the connection to their room, which shows that they are still there. */
+  reopenInterval?: number;
   assets?: string;
   allowedOrigins?: Iterable<string>;
   flashAssets?: string;
@@ -104,7 +104,7 @@ export async function createServer({
   store = new Store(),
   botInterval = 500,
   presenceInterval = botInterval > 0 ? 1000 : 0,
-  pingInterval = 15000,
+  reopenInterval = 15000,
   assets = resolve(repositoryRoot, 'public'),
   allowedOrigins = [],
   flashAssets = resolve(repositoryRoot, 'public/flash/assets'),
@@ -248,7 +248,7 @@ export async function createServer({
     }
     return payload;
   });
-  registerDocumentRoutes(server, store, authenticateRequest, mods, rooms.presence, pingInterval);
+  registerDocumentRoutes(server, store, authenticateRequest, mods, rooms.presence, reopenInterval);
   server.post<{
     Params: {
       action: string;

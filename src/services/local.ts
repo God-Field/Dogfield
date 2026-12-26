@@ -115,43 +115,45 @@ export function createLocalBridge(onReconnect?: () => void): FirebaseBridge {
     },
     onSnapshot: (reference, callback) => {
       const path = String(reference);
-      let eventSource: EventSource;
+      let current: EventSource | undefined, next: EventSource | undefined;
       let last: string | undefined;
       let isInterrupted = false;
       let retry: ReturnType<typeof setTimeout> | undefined;
       const open = () => {
-        eventSource = new EventSource(
+        next?.close();
+        const source = next = new EventSource(
           `/api/watch?path=${encodeURIComponent(path)}&token=${encodeURIComponent(identity?.token ?? '')}`,
         );
-        eventSource.onmessage = ({ data }) => {
+        source.onmessage = ({ data }) => {
           // Every connection starts with the document, which may be the same as before.
           if (data === last) return;
           last = data;
           callback(createDocumentSnapshot(JSON.parse(data)));
         };
-        eventSource.onopen = () => {
+        source.onopen = () => {
+          if (source === next) {
+            current?.close();
+            current = source;
+            next = undefined;
+          }
           if (isInterrupted) onReconnect?.();
           isInterrupted = false;
         };
-        eventSource.onerror = () => {
+        source.onerror = () => {
           isInterrupted = true;
           // Browsers give up on some errors, for example those of a proxy while the server starts again,
           // or of a chat until the player is back in the room.
-          if (eventSource.readyState === 2) retry = setTimeout(open, 3000);
+          if (source.readyState === 2) retry = setTimeout(open, 3000);
         };
-        // The server drops players whose page does not answer. Answers to messages also work in background tabs.
-        eventSource.addEventListener('ping', ({ data }) => {
-          void fetch('/api/watch/answer', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${identity?.token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: data }),
-          }).catch(() => {});
-        });
+        // The server drops players whose page does not do this. The old connection stays until the new
+        // one is open, so that no update is missed.
+        source.addEventListener('reopen', open);
       };
       open();
       return () => {
         clearTimeout(retry);
-        eventSource.close();
+        current?.close();
+        next?.close();
       };
     },
   };
