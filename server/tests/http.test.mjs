@@ -26,7 +26,7 @@ test('a token tells whose account it is', async () => {
     await server.close();
   }
 });
-test('native clients can read minimum-version status without widening document access', async () => {
+test('signed-in players can read the player counts, but no other status', async () => {
   const { server, store } = await createServer({
     botInterval: 0,
   });
@@ -35,15 +35,10 @@ test('native clients can read minimum-version status without widening document a
     const headers = {
       authorization: `Bearer ${token}`,
     };
-    const url = '/api/doc?path=status/min_version';
-    const initial = await server.inject({ url, headers });
-    assert.equal(initial.statusCode, 200);
-    assert.deepEqual(initial.json(), { android: '1.5.27', iOS: '1.5.27' });
-    const versionStatus = { android: '1.5.32' };
-    store.set('status/min_version', versionStatus);
-    const configured = await server.inject({ url, headers });
-    assert.equal(configured.statusCode, 200);
-    assert.deepEqual(configured.json(), versionStatus);
+    const url = '/api/doc?path=status/user_count';
+    const counts = await server.inject({ url, headers });
+    assert.equal(counts.statusCode, 200);
+    assert.deepEqual(counts.json(), store.get('status/user_count'));
     assert.equal((await server.inject({ url })).statusCode, 403);
     const unrelated = await server.inject({
       url: '/api/doc?path=status/internal',
@@ -108,7 +103,7 @@ test('Fastify handles JSON errors, request limits, auth and empty success respon
     );
     for (const origin of ['https://example.com', 'null', 'invalid origin']) {
       const response = await server.inject({
-        url: '/api/doc?path=status/min_version',
+        url: '/api/doc?path=status/user_count',
         headers: {
           ...headers,
           origin,
@@ -201,7 +196,7 @@ test('cross-origin requests from the official client pass CORS preflight', async
       'https://custom.example',
     ]) {
       const response = await server.inject({
-        url: '/api/doc?path=status/min_version',
+        url: '/api/doc?path=status/user_count',
         headers: {
           ...authHeaders,
           origin,
@@ -243,7 +238,7 @@ test('cross-origin requests from the official client pass CORS preflight', async
       'error responses must stay readable by the cross-origin client',
     );
     const extension = await server.inject({
-      url: '/api/doc?path=status/min_version',
+      url: '/api/doc?path=status/user_count',
       headers: {
         ...authHeaders,
         origin: 'chrome-extension://abcdefghijklmnop',
@@ -255,7 +250,7 @@ test('cross-origin requests from the official client pass CORS preflight', async
       'chrome-extension://abcdefghijklmnop',
     );
     const rejected = await server.inject({
-      url: '/api/doc?path=status/min_version',
+      url: '/api/doc?path=status/user_count',
       headers: {
         ...authHeaders,
         origin: 'https://example.com',

@@ -46,9 +46,6 @@
     "test:flash:parity": "node --import tsx tools/flash/parity.mjs",
     "test:flash:patches": "node --test tools/flash/scripts.test.mjs",
     "test:flash:audio": "node --import tsx tools/flash/audio-smoke.mjs",
-    "apk:setup": "python3 tools/apk/patch.py --setup",
-    "apk:patch": "python3 tools/apk/patch.py",
-    "test:apk": "python3 tools/apk/test.py",
     "test:flash:memory": "node --import tsx tools/flash/memory-smoke.mjs"
   },
   "devDependencies": {

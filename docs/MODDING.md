@@ -432,7 +432,7 @@ A file with the same path as an original replaces it, and the last loaded mod wi
 - The Bible covers added content and changed rules, but not what code does. Replace its texts under `reference` to explain that.
 - Rooms keep the owner's choice when the server restarts, but follow the mods as they are then. Changed rules also apply to battles that were running. A room whose settings no longer work goes back to the usual mods.
 - Changing which cards or modes exist closes open rooms at the next start. Accounts and Duel records are kept.
-- The Flash games and the official Android app do not know mods. If they use the same server, limit new cards, including those of guardians, with `modes`.
+- The Flash games do not know mods.
 
 ## Testing a mod
 

@@ -347,12 +347,6 @@ export async function createServer({
       duel: 0,
     });
   }
-  if (!store.get('status/min_version')) {
-    store.set('status/min_version', {
-      android: '1.5.27',
-      iOS: '1.5.27',
-    });
-  }
   for (const mod of loaded) {
     await mod.onServer?.(server, rooms);
   }

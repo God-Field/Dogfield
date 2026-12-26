@@ -3,7 +3,7 @@
 
 Dogfield is a complete TypeScript port of the official God Field client, with a local game server.
 
-It's playable in the browser (even on phones), or with a patched Android app. It mirrors the latest version of the game. We also have full support for the old Flash versions.
+It's playable in the browser, even on phones. It mirrors the latest version of the game. We also have full support for the old Flash versions.
 
 ## Quick start
 
@@ -23,9 +23,8 @@ To install it on a phone, serve it over HTTPS, open the home page, and use **Add
 | Flash 2013 | <http://127.0.0.1:8787/flash/> |
 | Flash May 2010 | <http://127.0.0.1:8787/flash/?version=201005> |
 | Flash Aug 2010 | <http://127.0.0.1:8787/flash/?version=201008> |
-| Android | `npm run apk:setup && npm run apk:patch`, install `public/apk/God-Field-1.5.32-modded.apk`, then set the server address in the app |
 
-Flash runs on the bundled Ruffle build. See [Flash](docs/FLASH.md) and [Android](docs/APK.md) for details.
+Flash runs on the bundled Ruffle build. See [Flash](docs/FLASH.md) for details.
 
 ## Configuration
 
@@ -45,7 +44,7 @@ npm run typecheck
 npm test
 ```
 
-Browser, Flash, APK and log-replay checks are described in [Architecture](docs/ARCHITECTURE.md#checks).
+Browser, Flash and log-replay checks are described in [Architecture](docs/ARCHITECTURE.md#checks).
 
 | Path | Contents |
 | --- | --- |
@@ -62,5 +61,4 @@ Browser, Flash, APK and log-replay checks are described in [Architecture](docs/A
 - [Mods](docs/MODDING.md)
 - [Behavior accuracy and known gaps](docs/BEHAVIOR.md)
 - [Flash clients](docs/FLASH.md) · [Flash assets](docs/FLASH-ASSETS.md)
-- [Android app](docs/APK.md)
 - [Live-service research tools](tools/live-games/README.md)

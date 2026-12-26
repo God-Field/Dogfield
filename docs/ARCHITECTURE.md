@@ -38,6 +38,6 @@ npm run typecheck
 npm test
 ```
 
-`npm test` runs local client, engine, and server tests without contacting production services or reading live logs. `npm run test:browser` uses the Chromium executable of `CHROMIUM_PATH` and also plays with the sample mods in `server/tests/mods/`. `npm run mods:check` and `npm run mods:check:browser` test what is in `mods/`; run them after changes to battles or the interface. Flash and APK checks are separate: `npm run test:flash:browser`, `npm run test:flash:parity`, and `npm run test:apk`.
+`npm test` runs local client, engine, and server tests without contacting production services or reading live logs. `npm run test:browser` uses the Chromium executable of `CHROMIUM_PATH` and also plays with the sample mods in `server/tests/mods/`. `npm run mods:check` and `npm run mods:check:browser` test what is in `mods/`; run them after changes to battles or the interface. Flash checks are separate: `npm run test:flash:browser` and `npm run test:flash:parity`.
 
 The oracle verifier compares local replay against JSONL recordings supplied through `--logs=...`; `--oracle` writes a parity report. Bot verification accepts the same external corpus through its options and `REFACTOR_ROOT`. No official-service logs are bundled here.

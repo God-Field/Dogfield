@@ -20,7 +20,6 @@ export function canReadDocument(
 ): boolean {
   if (
     path === 'status/user_count' ||
-    path === 'status/min_version' ||
     path === `records/${userId}`
   ) {
     return true;
