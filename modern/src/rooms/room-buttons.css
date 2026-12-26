@@ -1,8 +1,9 @@
 /* The original only has the button of the Apocalypse, which stays in its place. */
 .room-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 15px; }
 .room-button { --frame-inset: 2px; --frame-width: 1px; --frame-radius: 10px; flex: none; width: 200px; height: 70px; padding: 0 12px; border-radius: 10px; background: var(--brand); color: var(--mint); font-size: 26px; font-weight: 700; }
-/* As high as the Apocalypse beside it. */
+/* On touch screens they look like the Apocalypse beside them, and are as high. */
 :root:not([data-layout="desktop"]) .room-button { align-self: stretch; height: auto; }
+:root[data-layout="landscape"] .room-button { --frame-inset: 4px; --frame-width: 2px; --frame-radius: 7px; border-radius: 5px; font-size: 28px; }
 :root[data-layout="portrait"] .room-button { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 12px; width: 312px; min-height: 80px; font-size: 38px; }
 
 /* In the lobby they are below each other. More than three move up, and more than five become lower. */
@@ -19,6 +20,8 @@
 :root[data-layout][data-compact] {
   & .training > .room-buttons:not(:has(> :nth-child(4))) { zoom: 1.4; }
   & .lobby > .room-buttons { gap: 10px; }
-  & .lobby .room-button { width: 160px; height: 50px; font-size: 26px; }
+  & .lobby .room-button { width: 160px; height: 70px; }
+  & .lobby .room-button:nth-child(2):last-child { width: 250px; }
+  & .lobby > .room-buttons:has(> :nth-child(5)) > .room-button { height: 50px; }
   & .lobby > .room-buttons:has(> :nth-child(8)) > .room-button { height: 34px; font-size: 22px; }
 }
