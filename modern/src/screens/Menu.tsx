@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'preact/hooks';
-import {isTouch, layout} from '../design/layout';
+import {isTouch, isUpright, layout} from '../design/layout';
 import {screenImage} from '../design/artwork';
 import {
   allGameModes, firestoreDocument, GameModePrivate, getSettings, menuModes, playSound, replaceFirst, sounds, state,
@@ -65,7 +65,9 @@ export function PasswordForm({mode}: {mode: GameMode}) {
     onBeforeInput={({currentTarget: field}) => {
       before.current = characters(field.value).length === passwordLimit && field.selectionStart === field.selectionEnd
         ? {value: field.value, caret: field.selectionStart ?? field.value.length} : null;
-    }}/>;
+    }}>
+    {isUpright.value && <small class="password-count">{characters(value).length}/{passwordLimit}</small>}
+  </TextForm>;
 }
 
 export function ModeCard({mode, players}: {mode: GameMode; players: number}) {
@@ -90,7 +92,7 @@ export function Menu() {
   };
   return <>
     <div class="backdrop" style={{backgroundImage: `url(${screenImage('menu')})`}}/>
-    <Stage fitHeight page="menu">
+    <Stage fitHeight={modes.length <= 3} page="menu">
       <div class="menu" data-crowded={modes.length > 3}>{modes.map(mode => <ModeCard key={mode.key} mode={mode} players={players(mode)}/>)}</div>
     </Stage>
   </>;

@@ -4,7 +4,7 @@
   --card: 80px; --tile: 100px; --pitch-x: 82px; --pitch-y: 102px; --first-row: 88px;
   --label-top: 78px; --label-height: 22px;
 }
-:root[data-layout="portrait"] :is(.hand, .trade-card) { --u: 1.25px; --card: 100px; --tile: 125px; --pitch-x: 108px; --pitch-y: 133px; --first-row: 0px; --label-top: 97.5px; --label-height: 27.5px; }
+:root[data-layout="portrait"] :is(.hand, .trade-card) { --u: 1.25px; --card: 100px; --tile: 131.25px; --pitch-x: 108px; --pitch-y: 139.25px; --first-row: 0px; --label-top: 98.75px; --label-height: 32.5px; }
 
 /* A hand too large for its rows is scaled down from its first row. */
 .hand { transform-origin: 0 var(--first-row); position: absolute; z-index: 1; top: 367px; left: 10px; overflow: hidden; width: calc((var(--hand-columns) - 1) * var(--pitch-x) + var(--card)); height: calc(292px + (var(--rows) - 2) * var(--pitch-y)); pointer-events: none; }
@@ -35,6 +35,11 @@
 .hand-card-chosen { position: absolute; inset: 0; border: 5px solid var(--mint-pale); }
 
 .hand-card-label { position: absolute; top: var(--label-top); left: 0; width: var(--card); height: var(--label-height); padding: calc(3 * var(--u)) var(--u) 0; border-radius: 0 0 calc(8 * var(--u)) calc(8 * var(--u)); background: var(--mint-pale); font-size: calc(18 * var(--u)); font-weight: 700; line-height: calc(21 * var(--u)); text-align: center; pointer-events: none; }
+
+:root[data-layout="portrait"] {
+  & .hand-card-used { width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
+  & .hand-card-label { padding: 0 calc(2 * var(--u)); border-radius: 0 0 calc(10 * var(--u)) calc(10 * var(--u)); font-size: calc(25 * var(--u)); line-height: calc(28 * var(--u)); }
+}
 
 .flap { position: absolute; top: 0; left: 0; width: var(--card); height: calc(var(--card) / 2); background: var(--page); }
 .flap::after { position: absolute; inset: calc(2 * var(--u)); border: var(--u) solid var(--mint-pale); content: ""; }

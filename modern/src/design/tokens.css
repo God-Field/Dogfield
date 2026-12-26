@@ -1,4 +1,6 @@
 /* Shared design values. Names follow their role or the original's colour name. */
+@font-face { font-family: Roboto; src: url("/fonts/roboto-android.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
 :root {
   --page: #55bb99;
   --brand: #008f6f;
@@ -68,3 +70,6 @@
 :root[data-layout="desktop"] {
   --dim: rgb(0 0 0 / 75%);
 }
+
+/* Upright phones write like the Android app: with its font, and with its sizes in the files of each part. */
+:root[data-layout="portrait"] { --font: Roboto, system-ui, sans-serif; }

@@ -34,7 +34,7 @@ export function CommandAlert({battle}: {battle: Battle}) {
   const alert = battle.command.alert.value;
   if (!alert) return null;
   return <div key={alert.key} class="command-alert" role="alert" data-dark={battle.isDark.value}>
-    <Fit>{state.translations.alerts.get(alert.name) ?? ''}</Fit>
+    <Fit fill>{state.translations.alerts.get(alert.name) ?? ''}</Fit>
   </div>;
 }
 

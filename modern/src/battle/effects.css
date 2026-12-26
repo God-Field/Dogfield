@@ -125,7 +125,7 @@
   0%, 50% { top: 130px; animation-timing-function: ease-out; }
   25% { top: 60px; animation-timing-function: ease-in; }
   75% { top: 200px; animation-timing-function: ease-in; }
-  100% { top: 130px; }
+  100% { top: var(--sway-end, 130px); }
 }
 
 .fx-redraw { --outline-color: var(--orange); top: 105px; height: 200px; padding: 0 10px; background: var(--peach); box-shadow: inset 0 0 0 10px var(--orange); color: var(--cream); font-size: 60px; line-height: 200px; animation: open-up var(--long) ease-in; }
@@ -133,3 +133,20 @@
 
 .fx-death { --outline-color: var(--text); top: 55px; left: calc(20px + var(--side-x)); overflow: hidden; width: 300px; height: 300px; }
 .fx-death > div { --end: -200px; position: absolute; top: 100px; width: 300px; height: 200px; padding: 0 10px; border-radius: 25px; background: var(--red-bright); color: var(--rose-whisper); font-size: 100px; line-height: 200px; animation: to-top var(--death) ease-in forwards; }
+
+/* Thicker lines and other text sizes, like in the Android app. */
+:root[data-layout="portrait"] {
+  & .fx-outcome { top: 60px; }
+  & .fx-outcome > :not([data-outcome="darkcloud"]) { --line: 3px; padding-inline: 13px; }
+  & .fx-word { --line: 8px; }
+  & .fx-word:is([data-word="safe"], [data-word="poor"]) { padding-inline: 18px; }
+  & .fx-damage-amount { top: 10px; left: 10px; width: 260px; height: 80px; font-size: 60px; line-height: 80px; }
+  & .fx-damage .fx-damage-caption { top: 90px; height: 50px; font-size: 40px; }
+  & :is(.fx-damage, .fx-redraw, .fx-confusion, .fx-death) { --outline: 2px; }
+  & .fx-stat:not([data-stat="cp"]) { font-size: 90px; }
+  & .fx-confusion { --sway-end: 120px; }
+  & .fx-confusion > i { border-radius: 20px; }
+  & .fx-confusion > i:nth-child(2) { border-radius: 15px; }
+  & .fx-confusion > i:nth-child(3) { border-radius: 10px; }
+  & .fx-redraw { padding: 0 20px; font-size: 80px; }
+}

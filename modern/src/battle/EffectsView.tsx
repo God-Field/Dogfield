@@ -48,8 +48,8 @@ const pictures: {[Kind in Effect['kind']]: (effect: Of<Kind>) => ComponentChildr
   word: ({word: name, side}) => <div class="fx-word" data-side={side} data-word={name} style={wordColors(name)}><Fit>{word(name)}</Fit></div>,
   damage: ({amount, isDark, side}) => <div class="fx-damage" data-side={side}>
     <div style={{background: isDark ? elementColor(ItemElementDarkness)! : undefined, animationDuration: `${paced((isDark ? darkDamageMs : damageMs).fall)}ms`}}>
-      <Fit class="fx-damage-amount">{amount}</Fit>
-      <Fit class="fx-damage-caption">{word('damage')}</Fit>
+      <Fit fill class="fx-damage-amount">{amount}</Fit>
+      <Fit fill class="fx-damage-caption">{word('damage')}</Fit>
     </div>
   </div>,
   stat: ({stat, amount, side}) => <div class="fx-stat" data-side={side} data-stat={stat}>

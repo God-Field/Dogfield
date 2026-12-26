@@ -46,3 +46,35 @@
 .language-picker { display: grid; grid: repeat(5, 70px) / auto-flow 300px; place-content: center; gap: 15px 20px; padding: 20px; border-radius: var(--radius-l); background: var(--mint); }
 .language-picker .settings-action { width: 300px; height: 70px; margin: 0; background: var(--brand); color: var(--mint); font-size: 35px; font-weight: 700; }
 
+/* Upright phones have the large buttons of the Android app, below each other. */
+:root[data-layout="portrait"] {
+  & .settings { padding: 70px 12px; }
+  & :is(.settings-control, .volume-control, .settings-action) { flex: none; justify-content: center; height: 60px; margin: 0; border-radius: var(--radius-m); font-size: 40px; font-weight: 700; line-height: 1; }
+  & :is(.settings-control, .volume-control) { display: flex; align-items: center; gap: 0; width: 280px; border: 2px solid var(--brand); background: var(--mint); color: var(--brand); }
+  & :is(.settings-control, .volume-control) .icon { width: 50px; height: 50px; }
+  & .volume-slider { margin: 0; }
+  & .settings-control { margin-top: 60px; padding: 0 18px 0 8px; }
+  & .settings-control .fit { flex: 1; }
+  & .settings-action { --frame-radius: var(--radius-m); width: 300px; }
+  & .settings-actions { grid-template-columns: 300px; justify-content: center; margin-top: 60px; }
+  & .settings-actions .settings-delete { width: 100%; }
+  & .player-mods { margin-top: 60px; }
+
+  & .settings-title { --frame-inset: 0px; display: grid; align-content: center; width: 300px; height: 76px; margin: 30px 0 0; }
+  & .settings-title .fit { overflow: visible; }
+  & .settings-store { margin-top: 10px; }
+  & .settings-author { width: 200px; height: 50px; margin-top: 10px; font-size: 30px; }
+  & .credit { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 65px; margin: 20px 0 0; line-height: normal; letter-spacing: .25px; }
+  & .credit > :last-child { font-size: 25px; line-height: normal; letter-spacing: 0; }
+  & .credit.major { min-height: 95px; }
+  & .credit.major > :last-child { font-size: 40px; }
+  & .credit:is([data-credit="art"], [data-credit="art"] + *) { margin-top: 30px; }
+  & .credit[data-credit="design"] { margin-top: 60px; }
+
+  & .language-picker { grid: auto-flow 80px / 400px; gap: 10px; width: 560px; max-width: none; height: 920px; padding: 0; border-radius: 30px; }
+  & .language-picker .settings-action { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 15px; width: 400px; height: 80px; border-radius: 15px; font-size: 50px; }
+
+  & .delete-account { display: flex; flex-direction: column; align-items: center; width: 560px; height: auto; min-height: 400px; padding: 0; border-radius: 30px; }
+  & .delete-account strong { width: 500px; height: 90px; margin: 70px 0 0; font-size: 80px; line-height: 90px; }
+  & .delete-account .settings-action { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 20px; width: 500px; height: 120px; margin: 34px 0 0; padding: 0 20px; border-radius: 20px; font-size: 80px; }
+}

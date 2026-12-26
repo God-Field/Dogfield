@@ -88,3 +88,5 @@
   content: "";
 }
 .volume-slider.show-value .volume-thumb > span { transform: translateX(-50%) scale(1); }
+
+:root[data-layout="portrait"] .volume-thumb > span { font-size: 25px; }

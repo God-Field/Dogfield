@@ -1,7 +1,8 @@
 /* The original only has the button of the Apocalypse, which stays in its place. */
 .room-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 15px; }
 .room-button { --frame-inset: 2px; --frame-width: 1px; --frame-radius: 10px; flex: none; width: 200px; height: 70px; padding: 0 12px; border-radius: 10px; background: var(--brand); color: var(--mint); font-size: 26px; font-weight: 700; }
-:root[data-layout="portrait"] .room-button { zoom: 1.5; }
+/* As high as the Apocalypse beside it. */
+:root[data-layout="portrait"] .room-button { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 12px; align-self: stretch; width: 312px; height: auto; min-height: 80px; font-size: 38px; }
 
 /* In the lobby they are below each other. More than three move up, and more than five become lower. */
 :root:not([data-layout="portrait"], [data-compact]) .lobby > .room-buttons {

@@ -18,5 +18,17 @@
 .tiebreak-option .gf { width: 200px; height: 50px; border-radius: 25px; font-size: 35px; line-height: 50px; }
 .tiebreak-option .gf.none { border: 2px solid var(--mint); }
 
-:root[data-layout="portrait"] .tiebreak-button { zoom: 1.5; }
+:root[data-layout="portrait"] {
+  & .tiebreak-title { overflow: visible; }
+  & .tiebreak-button { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 12px; justify-content: center; gap: 8px; width: 312px; height: 140px; padding: 0 0 6px; font-size: 38px; line-height: normal; }
+  & .tiebreak-button .gf { width: 218px; height: 56px; margin: 0; border: 0; border-radius: 36px; font-size: 44px; line-height: normal; }
+  & .tiebreak-button .gf.none { border: 3px solid var(--mint); font-size: 38px; }
+
+  & .tiebreak-picker { display: flex; flex-direction: column; width: 560px; min-height: 600px; padding: 20px; border-width: 3px; border-radius: 30px; }
+  & .tiebreak-picker strong { display: grid; place-items: center; height: 100px; margin-bottom: 28px; padding-top: 21px; font-size: 60px; line-height: normal; }
+  & .tiebreak-options { grid-template-columns: repeat(2, 1fr); gap: 30px 20px; margin: 0; }
+  & .tiebreak-option { width: auto; height: auto; }
+  & .tiebreak-option .gf { width: 250px; height: 80px; border-radius: 50px; font-size: 50px; line-height: normal; }
+  & .tiebreak-option .gf.none { border-width: 3px; font-size: 50px; }
+}
 

@@ -1,6 +1,6 @@
 import type {ComponentChildren, HTMLAttributes} from 'preact';
 import {useLayoutEffect, useRef} from 'preact/hooks';
-import {bodySize, fontEpoch, layout} from '../design/layout';
+import {bodySize, fontEpoch, isUpright, layout} from '../design/layout';
 
 /** Smallest size the original's whole-pixel shrinking stops at. */
 const minimumStep = 11;
@@ -40,11 +40,13 @@ interface FitProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'size'> {
   markup?: string;
   /** Keeps the size and cuts off what is too long. */
   rigid?: boolean;
+  /** Upright phones also make it larger, until it touches the width or the height of its box. */
+  fill?: boolean;
   class?: string;
 }
 
 /** One line of text that shrinks to the width its container gives it. The CSS font size is the maximum. */
-export function Fit({children, markup, rigid, class: name = '', ...rest}: FitProps) {
+export function Fit({children, markup, rigid, fill, class: name = '', ...rest}: FitProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const {width, height} = bodySize.value;
   const epoch = fontEpoch.value;
@@ -57,7 +59,8 @@ export function Fit({children, markup, rigid, class: name = '', ...rest}: FitPro
       const size = parseFloat(style.fontSize);
       const text = label.querySelector('br') ? label : label.textContent ?? '';
       const width = label.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const fitted = fittedSize(text, style, size, width);
+      const box = fill && isUpright.value && measure(text, style, size);
+      const fitted = box && box.width ? size * Math.min(label.clientHeight / box.height, width / box.width) : fittedSize(text, style, size, width);
       if (fitted !== size) label.style.fontSize = `${fitted}px`;
     };
     refresh();
@@ -70,7 +73,7 @@ export function Fit({children, markup, rigid, class: name = '', ...rest}: FitPro
     });
     observer.observe(label);
     return () => observer.disconnect();
-  }, [children, markup, rigid, width, height, epoch, layout.value]);
+  }, [children, markup, rigid, fill, width, height, epoch, layout.value]);
   if (markup !== undefined) return <span ref={ref} class={`fit ${name}`} {...rest} dangerouslySetInnerHTML={{__html: markup}}/>;
   return <span ref={ref} class={`fit ${name}`} {...rest}>{children}</span>;
 }

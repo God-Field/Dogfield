@@ -47,7 +47,10 @@
   & .chat-audience { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 48px; color: var(--brand); }
   & .chat-composer.team :is(input, .chat-audience) { color: var(--periwinkle); }
 }
+/* The larger size of the paragraph keeps the lines apart. */
 :root[data-layout="portrait"] {
+  & .chat-log p { font-size: 32px; }
+  & .chat-log span { font-size: 20px; }
 }
 :root[data-layout="landscape"] {
   & .chat-composer { padding-inline: 200px; }

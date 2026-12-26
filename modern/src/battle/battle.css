@@ -25,7 +25,10 @@
 
 .reset-button, .rating-button { position: absolute; z-index: 1; top: 340px; left: calc(var(--half) - 240px); }
 .rating-button { width: 480px; height: 90px; padding: 0 10px; border-radius: var(--radius-l); background: var(--lavender); box-shadow: inset 0 0 0 4px var(--blue); color: var(--blue); font-size: 60px; font-weight: 700; line-height: 90px; }
-:root[data-layout="portrait"] :is(.reset-button, .rating-button) { left: calc(var(--half) - 250px); }
+:root[data-layout="portrait"] {
+  & :is(.reset-button, .rating-button) { top: 330px; left: calc(var(--half) - 260px); width: 500px; height: 90px; }
+  & .rating-button { border-radius: 30px; box-shadow: inset 0 0 0 5px var(--blue); font-size: 70px; }
+}
 
 .backdrop[data-darkness="appearing"] { animation: darken ease-in; }
 @keyframes darken { from { clip-path: circle(0); } to { clip-path: circle(var(--reach)); } }
@@ -47,9 +50,14 @@
 :root[data-layout="landscape"] .shell[data-view$="battle"] .bar-title { flex: none; width: max(0px, calc(50% - 236px)); }
 :root[data-layout="landscape"] .shell[data-view$="battle"]:has(.doom-counter[data-limited="true"]) .bar-title { width: max(0px, calc(50% - 256px)); }
 :root[data-layout="portrait"] .shell[data-view$="battle"] .bar-title { display: none; }
+:root[data-layout="portrait"] .doom-counter { font-size: 28px; line-height: 38px; }
 
 .abandon-dialog { display: grid; place-items: center; width: 480px; height: 300px; border-radius: var(--radius-l); background: var(--rose-whisper); }
 .abandon-dialog > button { width: 440px; height: 100px; padding: 0 10px; border-radius: var(--radius-l); background: var(--red); color: var(--rose-whisper); font-size: 60px; font-weight: 700; line-height: 100px; }
+:root[data-layout="portrait"] {
+  & .abandon-dialog { width: 560px; border-radius: 30px; }
+  & .abandon-dialog > button { --frame-inset: 5px; --frame-width: 3px; width: 500px; height: 150px; padding: 0 28px; font-size: 80px; line-height: 150px; }
+}
 
 /* A sideways phone: `compact.ts` tells where the parts are and how large. The arena keeps its own size inside and is zoomed as a whole. */
 :root[data-layout][data-compact] {

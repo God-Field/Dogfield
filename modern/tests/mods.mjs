@@ -344,6 +344,11 @@ describe('interfaces of mods', {concurrency: 4}, () => {
       const menu = () => page.locator('.mode-card .mode-name').allInnerTexts();
       const before = await menu(), original = before.filter(name => !added.includes(name));
       assert.deepEqual([original.length, before.length], [3, isDefault ? 5 : 3]);
+      if (size === phone) {
+        const card = page.locator('.mode-card').last();
+        assert.equal(Math.round((await card.boundingBox()).width), 375, 'cards keep their size');
+        assert.equal(await page.locator('.shell-body').evaluate(body => body.scrollHeight > body.clientHeight), isDefault, 'too many modes scroll');
+      }
       await page.goto(page.url());
       await page.locator('.to-settings').click();
       const modes = page.getByRole('region', {name: 'Game Modes'});

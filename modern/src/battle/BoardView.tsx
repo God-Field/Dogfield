@@ -2,7 +2,7 @@ import {Icon} from '../components/controls';
 import {Fit} from '../components/Fit';
 import {ItemBubble} from '../cards/Bubble';
 import {elementImage, guardianImage} from '../design/artwork';
-import {isTouch} from '../design/layout';
+import {isTouch, isUpright} from '../design/layout';
 import {elementColor, icons, itemColor, state} from '../platform';
 import type {Battle} from './battle';
 import type {Badge, BoardCard} from './board';
@@ -47,12 +47,12 @@ export function PanelView({panel, side}: {panel: Panel; side: Side}) {
   return <div class="board-panel" data-side={side} data-framed={element !== undefined}
     style={{color, background, '--frame': element === undefined ? undefined : elementColor(element)}}>
     {element && <img src={elementImage(element)} alt=""/>}
-    <Fit rigid>{text}</Fit>
+    <Fit rigid={!isUpright.value}>{text}</Fit>
   </div>;
 }
 
 export function OpeningBanner() {
-  return <div class="opening-banner"><Fit rigid markup={state.translations.getGameText('opening')}/></div>;
+  return <div class="opening-banner"><Fit rigid={!isUpright.value} markup={state.translations.getGameText('opening')}/></div>;
 }
 export function ApocalypseBanner() {
   const texts = state.translations;
@@ -79,7 +79,7 @@ export function BoardView({battle}: {battle: Battle}) {
     })}
     {guardian && <img class="board-guardian" src={guardianImage(guardian, 'large')} alt=""/>}
     {flash !== null && <div class="board-flash" data-side={flash}>
-      <Fit>{state.translations.getGameText('flash')}</Fit>
+      <Fit fill>{state.translations.getGameText('flash')}</Fit>
     </div>}
     {cards.map(entry => <CardView key={entry.card.key} {...entry} slideMs={slideMs}/>)}
     {[LEFT, RIGHT].map(side => {

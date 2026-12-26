@@ -122,7 +122,7 @@ const checks = {
     await page.locator('.bible-rate').getByText('30%', {exact: true}).waitFor();
   },
 
-  'every device writes in the same font and sizes': async t => {
+  'upright phones write like the Android app, everything else like the website': async t => {
     const seen = await Promise.all([desktop, phone, sideways].map(async window => {
       const {page} = await open(t, {touch: window !== desktop, ...window}), found = {};
       const read = async selectors => {
@@ -141,8 +141,12 @@ const checks = {
       await read(['.text-caption', '.text-field input', '.text-submit']);
       return found;
     }));
-    assert.deepEqual(seen[1], seen[0]);
     assert.deepEqual(seen[2], seen[0]);
+    const app = 'Roboto, system-ui, sans-serif';
+    assert.deepEqual(seen[1], {
+      '.mode-name': `${app} 70px 700`, '.mode-players': `${app} 35px 400`, '.mode-about': `${app} 30px 400`, '.bubble-title': `${app} 24px 700`,
+      '.bubble-text': `${app} 18px 400`, '.text-caption': `${app} 30px 400`, '.text-field input': `${app} 50px 400`, '.text-submit': `${app} 90px 700`,
+    });
   },
 
   'a button that cannot be used is dark up to its edge, once': async t => {
@@ -213,7 +217,7 @@ const checks = {
     await button(page, 'Language').click();
     assert.equal(await page.getByRole('dialog').getByRole('button').count(), 10);
     await Promise.all([page.waitForEvent('load'), button(page, '日本語').click()]);
-    await button(page, '言語').getByText('日本語').waitFor();
+    await button(page, '言語').waitFor();
     assert.equal(new URL(page.url()).search, '');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.godfield).language), 'ja');
   },

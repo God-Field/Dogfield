@@ -1,4 +1,5 @@
-import type {RefObject} from 'preact';
+import type {ComponentChildren, RefObject} from 'preact';
+import {isUpright} from '../design/layout';
 import {Button} from './controls';
 import {Fit} from './Fit';
 import './text-form.css';
@@ -17,16 +18,19 @@ interface TextFormProps {
   maxLength?: number;
   enterKeyHint?: 'go';
   dialog?: boolean;
+  /** Between the field and the button. */
+  children?: ComponentChildren;
 }
 
 /** One caption, one field and one large button. */
-export function TextForm({class: name, caption, action, dialog, submit, busy, inputRef, ...input}: TextFormProps) {
+export function TextForm({class: name, caption, action, dialog, children, submit, busy, inputRef, ...input}: TextFormProps) {
   return <form class={`text-form ${name}`} {...(dialog ? {role: 'dialog', 'aria-label': caption} as object : {})}
     onSubmit={event => { event.preventDefault(); if (!busy) submit(); }}>
     <label class="text-field">
       <input ref={inputRef} type="text" placeholder=" " autocapitalize="off" autocomplete="off" spellcheck={false} {...input}/>
-      <span class="text-caption"><Fit>{caption}</Fit></span>
+      <span class="text-caption">{isUpright.value ? caption : <Fit>{caption}</Fit>}</span>
     </label>
+    {children}
     <Button type="submit" class="text-submit framed" disabled={busy}><Fit>{action}</Fit></Button>
   </form>;
 }

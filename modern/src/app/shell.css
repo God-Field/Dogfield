@@ -78,6 +78,11 @@
 }
 
 :root[data-layout="portrait"] {
+  & .bar-title { font-size: 35px; }
+  /* It stays while the page scrolls. */
+  & .shell:not([data-view$="battle"]) .backdrop {
+    position: fixed; inset: calc(env(safe-area-inset-top) + var(--bar)) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--bottom-bar) - var(--bar)) env(safe-area-inset-left);
+  }
   & .bar-button { display: grid; place-items: center; width: 48px; height: 48px; }
   & .bar-button .icon { width: 32px; height: 32px; }
   & .bar-button-label { display: none; }

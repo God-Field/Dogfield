@@ -80,9 +80,9 @@ changes to the UI, also ones that fail. `npm run mods:check:browser` runs the br
   Discard card in the corner beside it, and the roster has the full height on the right. On 16:9 phones its
   rows show the values under the name, so that the cards can fill the height there too. It applies below 500 pixels of
   height. Tablets keep the original's arrangement.
-- **Phones and tablets write like the website.** Texts have the font, sizes and places of godfield.net on every device: Meiryo
-  on Windows, elsewhere the font of the system. The Android app has its own. Phones only differ in how a page is arranged,
-  how large it is as a whole, and in bars that are large enough for a finger.
+- **Everything but upright phones writes like the website.** Texts have the font, sizes and places of godfield.net: Meiryo on
+  Windows, elsewhere the font of the system. Upright phones look like the Android app, with its font (`public/fonts`),
+  sizes and places.
 - A card's text shrinks when a part of it would be hidden. In the original, the end of a few texts lies behind the price or
   past the edge of the card, for example <Harmonie> in French.
 

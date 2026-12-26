@@ -69,8 +69,8 @@ export function DialogHost() {
     if (!panel) return;
     let scale = 1;
     if (mode !== 'desktop') {
-      // As large as on its stage, on an upright phone a little larger, and never larger than the page.
-      const stage = isCompact.value ? 1 : mode === 'landscape' ? Math.min(width / stageWidth, height / stageHeight) : 1.2 * width / stageWidth;
+      // As large as on its stage, and never larger than the page.
+      const stage = isCompact.value ? 1 : Math.min(width / stageWidth, mode === 'landscape' ? height / stageHeight : Infinity);
       scale = Math.min(stage, .96 * width / panel.offsetWidth, .96 * height / panel.offsetHeight);
     }
     panel.style.zoom = String(scale);
