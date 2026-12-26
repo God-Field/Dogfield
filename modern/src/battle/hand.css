@@ -4,11 +4,13 @@
   --card: 80px; --tile: 100px; --pitch-x: 82px; --pitch-y: 102px; --first-row: 88px;
   --label-top: 78px; --label-height: 22px;
 }
+:root[data-layout="landscape"] :is(.hand, .trade-card) { --tile: 105px; --pitch-x: 83px; --pitch-y: 107px; --first-row: 0px; --label-top: 79px; --label-height: 26px; }
 :root[data-layout="portrait"] :is(.hand, .trade-card) { --u: 1.25px; --card: 100px; --tile: 131.25px; --pitch-x: 108px; --pitch-y: 139.25px; --first-row: 0px; --label-top: 98.75px; --label-height: 32.5px; }
 
 /* A hand too large for its rows is scaled down from its first row. */
 .hand { transform-origin: 0 var(--first-row); position: absolute; z-index: 1; top: 367px; left: 10px; overflow: hidden; width: calc((var(--hand-columns) - 1) * var(--pitch-x) + var(--card)); height: calc(292px + (var(--rows) - 2) * var(--pitch-y)); pointer-events: none; }
-:root[data-layout="portrait"] .hand { position: relative; top: 0; left: 10px; flex: none; height: calc(var(--rows) * var(--pitch-y)); }
+:root:not([data-layout="desktop"]) .hand { top: 445px; height: calc(var(--rows) * var(--pitch-y)); }
+:root[data-layout="portrait"] .hand { position: relative; top: 0; flex: none; }
 
 .hand-card { position: relative; width: var(--card); height: var(--tile); pointer-events: auto; }
 .hand > .hand-card {
@@ -36,7 +38,7 @@
 
 .hand-card-label { position: absolute; top: var(--label-top); left: 0; width: var(--card); height: var(--label-height); padding: calc(3 * var(--u)) var(--u) 0; border-radius: 0 0 calc(8 * var(--u)) calc(8 * var(--u)); background: var(--mint-pale); font-size: calc(18 * var(--u)); font-weight: 700; line-height: calc(21 * var(--u)); text-align: center; pointer-events: none; }
 
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & .hand-card-used { width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
   & .hand-card-label { padding: 0 calc(2 * var(--u)); border-radius: 0 0 calc(10 * var(--u)) calc(10 * var(--u)); font-size: calc(25 * var(--u)); line-height: calc(28 * var(--u)); }
 }
@@ -51,14 +53,15 @@
 @keyframes flap-down { to { translate: 0 100%; } }
 
 .trade-card { position: absolute; top: 367px; left: calc(2 * var(--half) - 14px); }
+:root[data-layout="landscape"] .trade-card { top: 363px; left: calc(2 * var(--half) - 6px); }
 :root[data-layout="portrait"] .trade-card { top: 310px; left: calc(2 * var(--half) - 129px); }
 /* The buttons of Exchange need its place. */
 :root[data-layout="portrait"] .battle:has(.exchange-controls) > .trade-card { visibility: hidden; }
 
 /* A sideways phone: two rows under the arena, and the Discard card in the corner beside it. */
 :root[data-layout][data-compact] {
-  & :is(.hand, .trade-card) { --first-row: 0px; zoom: var(--card-zoom); }
-  & .hand { height: calc(var(--rows) * var(--pitch-y)); top: calc(var(--hand-top) / var(--card-zoom)); left: calc(var(--hand-left) / var(--card-zoom)); }
+  & :is(.hand, .trade-card) { zoom: var(--card-zoom); }
+  & .hand { top: calc(var(--hand-top) / var(--card-zoom)); left: calc(var(--hand-left) / var(--card-zoom)); }
   & .trade-card { top: calc(var(--discard-top) / var(--card-zoom)); left: calc(var(--discard-left) / var(--card-zoom)); }
   /* It has no words, and must not cover the hand where they would be. */
   & .trade-card > .hand-card { height: var(--card); }

@@ -4,7 +4,7 @@ import {ITEM_SLOTS_PER_ROW} from '../platform';
 /** The arena in its own size, in design pixels: both sides of the board and the gauge under them. */
 const arena = {left: 10, width: 670, height: 424};
 /** The way from one card to the next. */
-const cell = {width: 82, height: 102};
+const cell = {width: 83, height: 107};
 const card = 80, rows = 2, margin = 10, gap = 8;
 /** The least width of the roster, with everything of a prophet in one line, and with the values under the name. */
 const leastRoster = {line: 350, stacked: 250};

@@ -39,8 +39,10 @@
 .command-alert { position: absolute; z-index: 1; top: 180px; left: 15px; width: calc(2 * var(--half) - 30px); height: 50px; padding: 0 10px; border-radius: var(--radius-m); background: var(--red); color: var(--rose-whisper); font-size: 30px; font-weight: 700; line-height: 50px; text-align: center; pointer-events: none; animation: alert-leaves 1500ms step-end forwards; }
 .command-alert[data-dark="true"] { background: var(--ink); color: var(--neutral); }
 @keyframes alert-leaves { to { visibility: hidden; } }
-:root[data-layout="portrait"] {
-  & .command-alert { top: 170px; left: 5px; height: 70px; font-size: 60px; line-height: 70px; }
+:root[data-layout="portrait"] .command-alert { left: 5px; }
+:root[data-layout="landscape"] .exchange-controls { left: calc(var(--half) - 130px); }
+:root:not([data-layout="desktop"]) {
+  & .command-alert { top: 170px; height: 70px; font-size: 60px; line-height: 70px; }
   & .offer-choice { padding: 0 10px; font-size: 60px; }
   & .exchange-controls .stat-bar small { font-size: 33px; }
   & .exchange-controls .stat-bar-hp small { left: 20px; }

@@ -12,12 +12,11 @@
 
 .matching { color: var(--rose-whisper); background: var(--pink); }
 
-:root:not([data-layout="portrait"]) {
+:root[data-layout="desktop"] {
   & .ranking { inset: 0 auto; left: calc(50% - 290px); width: 580px; padding: 0 10px; }
   & .ranking-rows { height: 100%; overflow-y: scroll; padding: 3px 5px 0; }
   & .ranking-row { grid-template-columns: 80px 350px 100px; width: 530px; height: 30px; margin-bottom: 3px; line-height: 30px; }
-}
-:root[data-layout="desktop"] {
+
   & .bar .ranking-toggle { position: absolute; top: 0; left: calc(50% - 100px); }
   & .ranking-toggle .bar-button-face { text-align: center; }
   & .ranking-toggle-label { flex: none; width: 100px; }
@@ -29,6 +28,16 @@
 @keyframes matching-blink { 0% { visibility: visible; } 50% { visibility: hidden; } }
 
 :root:not([data-layout="desktop"]) {
+  & .duel { justify-content: center; }
+  & .duel-summary { display: grid; grid-template-rows: 65px 110px 65px; width: 400px; height: auto; font-size: 45px; line-height: 65px; }
+  & .duel-summary > * { width: auto; margin: 0; }
+  & .duel-summary-score { padding: 0; font-size: 80px; line-height: 110px; }
+  & .duel-summary-games { padding-inline-end: 5px; font-size: 48px; }
+
+  & .ranking { inset: 0; justify-self: center; width: min(660px, 100%); margin-inline: auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  & .ranking-row { grid-template-columns: 70px minmax(0, 1fr) 80px; height: 30px; margin: 3px 10px 0; padding: 0 5px; line-height: 32px; }
+  & .ranking-row > :nth-child(2) { overflow: hidden; font-size: 26px; }
+
   & .shell[data-view="matching"] .shell-body { overflow: hidden; }
   & .matching { place-self: center; display: grid; place-items: center; width: 660px; height: 300px; margin: 0 -50vw; }
   & .matching-spinner { width: 120px; height: 120px; overflow: visible; }
@@ -45,14 +54,7 @@
 }
 
 :root[data-layout="portrait"] {
-  & .ranking { inset: 0; justify-self: center; width: min(660px, 100%); margin-inline: auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  & .ranking-row { grid-template-columns: 70px minmax(0, 1fr) 80px; height: 30px; margin: 3px 10px 0; padding: 0 5px; line-height: 32px; }
-  & .ranking-row > :nth-child(2) { overflow: hidden; font-size: 26px; }
-  & .duel { gap: 100px; justify-content: center; padding-block: 300px 50px; }
-  & .duel-summary { display: grid; grid-template-rows: 65px 110px 65px; width: 400px; height: auto; font-size: 45px; line-height: 65px; }
-  & .duel-summary > * { width: auto; margin: 0; }
-  & .duel-summary-score { padding: 0; font-size: 80px; line-height: 110px; }
-  & .duel-summary-games { padding-inline-end: 5px; font-size: 48px; }
+  & .duel { gap: 100px; padding-block: 300px 50px; }
   & .stage.behind-ranking { display: none; }
   & .bar-action:has(.ranking-toggle) { width: 100%; }
   & .bar .ranking-toggle { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bar); font-size: 40px; }
@@ -60,6 +62,7 @@
   & .ranking-toggle-label { width: auto; }
 }
 :root[data-layout="landscape"] {
+  & .duel { justify-content: flex-end; gap: 50px; padding-block: 50px; }
   & .bar .ranking-toggle { margin: 0; }
   & .ranking-toggle-label { width: 160px; margin-inline: 50px 20px; }
 }

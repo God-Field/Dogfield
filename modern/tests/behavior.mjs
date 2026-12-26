@@ -122,7 +122,7 @@ const checks = {
     await page.locator('.bible-rate').getByText('30%', {exact: true}).waitFor();
   },
 
-  'upright phones write like the Android app, everything else like the website': async t => {
+  'phones write like the Android app, the desktop like the website': async t => {
     const seen = await Promise.all([desktop, phone, sideways].map(async window => {
       const {page} = await open(t, {touch: window !== desktop, ...window}), found = {};
       const read = async selectors => {
@@ -141,12 +141,12 @@ const checks = {
       await read(['.text-caption', '.text-field input', '.text-submit']);
       return found;
     }));
-    assert.deepEqual(seen[2], seen[0]);
-    const app = 'Roboto, system-ui, sans-serif';
-    assert.deepEqual(seen[1], {
+    assert.equal(seen[0]['.text-caption'], 'Meiryo, system-ui, sans-serif 25px 700');
+    const app = 'Roboto, system-ui, sans-serif', upright = {
       '.mode-name': `${app} 70px 700`, '.mode-players': `${app} 35px 400`, '.mode-about': `${app} 30px 400`, '.bubble-title': `${app} 24px 700`,
       '.bubble-text': `${app} 18px 400`, '.text-caption': `${app} 30px 400`, '.text-field input': `${app} 50px 400`, '.text-submit': `${app} 90px 700`,
-    });
+    };
+    assert.deepEqual(seen.slice(1), [upright, {...upright, '.mode-about': `${app} 34px 400`}]);
   },
 
   'a button that cannot be used is dark up to its edge, once': async t => {
@@ -161,11 +161,11 @@ const checks = {
     assert.deepEqual(await shade('.team-button'), [true, '-1px', '-1px', 'rgba(0, 0, 0, 0.5)', 'none']);
   },
 
-  'the notes of the Bible keep their size on a sideways phone': async t => {
+  'the notes of the Bible stay as large as their lines on a sideways phone': async t => {
     const {page} = await open(t, {...sideways, touch: true});
     await press(page, 'Bible');
     await press(page, 'Elements');
-    assert.deepEqual(await page.locator('.bible-note .fit-block').evaluateAll(notes => notes.map(note => getComputedStyle(note).fontSize)), ['16px', '16px']);
+    assert.deepEqual(await page.locator('.bible-note .fit-block').evaluateAll(notes => notes.map(note => getComputedStyle(note).fontSize)), ['24px', '25px']);
   },
 
   'a swipe over a list leaves no ink': async t => {

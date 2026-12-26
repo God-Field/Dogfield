@@ -12,15 +12,11 @@
 .count-options { grid-template-columns: repeat(3, 140px); gap: 20px 10px; margin: 15px 10px 0; }
 .count-option { height: 70px; padding: 0 10px; border-radius: var(--radius-m); font-size: 50px; line-height: 70px; }
 
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & .training { justify-content: center; gap: 60px; padding: 0; }
   & .training-count { width: 620px; height: 120px; padding: 0 12px; border-width: 5px; border-radius: 30px; font-size: 80px; line-height: normal; }
   & .count-picker { display: flex; flex-direction: column; width: 560px; min-height: 560px; padding: 20px; border-radius: 30px; }
   & .count-picker strong { display: grid; place-items: center; height: 120px; margin-bottom: 25px; padding-top: 10px; font-size: 80px; line-height: normal; }
   & .count-options { grid-template-columns: repeat(3, 1fr); gap: 30px 20px; margin: 0; }
   & .count-option { height: 100px; font-size: 80px; line-height: normal; }
-}
-:root[data-layout][data-compact] {
-  & .training { justify-content: center; padding: 0; }
-  & .training .tiebreak-button { zoom: 1.4; }
 }

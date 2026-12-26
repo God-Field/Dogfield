@@ -68,7 +68,7 @@
   & .dialog-host > * { max-width: 100%; }
 
   & .bar-button-face { display: contents; }
-  & .bar-title { flex: 0 1 auto; width: auto; margin-inline: 10px; font-size: 31px; }
+  & .bar-title { flex: 0 1 auto; width: auto; margin-inline: 10px; font-size: 35px; }
   & .bar-action { margin-inline: auto; }
   & .bottom-bar[data-page="room"] .bar-action { width: 100%; }
   & .bar-name { display: none; }
@@ -77,12 +77,12 @@
   & :is(.to-bible, .to-settings) { margin-inline-start: auto; }
 }
 
+/* It stays while the page scrolls. */
+:root:not([data-layout="desktop"], [data-compact]) .shell:not([data-view$="battle"]) .backdrop {
+  position: fixed; inset: calc(env(safe-area-inset-top) + var(--bar)) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--bottom-bar) - var(--bar)) env(safe-area-inset-left);
+}
+
 :root[data-layout="portrait"] {
-  & .bar-title { font-size: 35px; }
-  /* It stays while the page scrolls. */
-  & .shell:not([data-view$="battle"]) .backdrop {
-    position: fixed; inset: calc(env(safe-area-inset-top) + var(--bar)) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--bottom-bar) - var(--bar)) env(safe-area-inset-left);
-  }
   & .bar-button { display: grid; place-items: center; width: 48px; height: 48px; }
   & .bar-button .icon { width: 32px; height: 32px; }
   & .bar-button-label { display: none; }
@@ -95,22 +95,21 @@
   & .bar-button {
     display: flex; flex: none; align-items: center; justify-content: center; gap: 12px;
     width: 230px; height: 40px; margin-inline: 10px;
-    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 28px;
+    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 32px; font-weight: 700;
   }
   & .bar-button .icon { position: absolute; left: 14px; width: 32px; height: 32px; }
   & .bar-button-label { width: 160px; margin-inline: 50px 20px; }
   & .back { width: 130px; }
   & .back .icon { position: static; width: 40px; height: 40px; }
   & .back .bar-button-label { display: none; }
-  & .to-bible { margin-inline-start: auto; }
-  & .to-settings { margin-inline: auto; }
+  & .to-settings { margin-inline-start: auto; }
 
   /* The name appears only where it leaves room for the page's own controls. */
   & .bottom-bar { container-type: inline-size; }
   & .bottom-bar:not([data-page="home"], [data-page="settings"]) .bar-name {
     @container (min-width: 1050px) {
       position: absolute; left: 10px; display: block; width: 280px;
-      font-size: 28px; line-height: var(--bar); text-align: center;
+      font-size: 32px; font-weight: 700; line-height: var(--bar); text-align: center;
     }
   }
 }

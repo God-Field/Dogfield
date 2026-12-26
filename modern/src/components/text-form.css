@@ -7,8 +7,8 @@
 .text-caption { height: 30px; font-size: 25px; font-weight: 700; line-height: 30px; }
 .text-submit { font-size: 60px; }
 
-/* On upright phones the caption floats inside the field. */
-:root[data-layout="portrait"] {
+/* On phones and tablets the caption floats inside the field. */
+:root:not([data-layout="desktop"]) {
   & .text-field { position: relative; display: block; }
   & .text-field input {
     display: block; height: auto; padding: 17px 16px 15px; border: 0; border-radius: 20px;

@@ -1,7 +1,7 @@
 import {CurseBubble} from '../cards/Bubble';
 import {Fit, FitBlock} from '../components/Fit';
 import {elementImage} from '../design/artwork';
-import {layout} from '../design/layout';
+import {isTouch} from '../design/layout';
 import {curseGroups, highlightElements, ItemElementDarkness, referenceNote, shownElements, state, type ItemElement} from '../platform';
 
 export function Note({name}: {name: string}) {
@@ -18,7 +18,7 @@ export function Elements() {
     <div class="bible-elements">
       {[null, ...shownElements()].map(element => <div key={element?.key ?? ''} class={`bible-element ${element === ItemElementDarkness ? 'tall' : ''}`}>
         <span class="bible-element-icon">{element && <img src={elementImage(element)} alt=""/>}</span>
-        {element || layout.value === 'portrait' ? <FitBlock markup={describe(element)}/> : <Fit markup={describe(element)}/>}
+        {element || isTouch.value ? <FitBlock markup={describe(element)}/> : <Fit markup={describe(element)}/>}
       </div>)}
     </div>
     <Notes names={['elementsNote', 'lightNote']}/>

@@ -42,8 +42,6 @@ const portraitQuery = matchMedia('(orientation: portrait)');
 const readLayout = (): Layout => !touchQuery.matches ? 'desktop' : portraitQuery.matches ? 'portrait' : 'landscape';
 export const layout = signal<Layout>(readLayout());
 export const isTouch = computed(() => layout.value !== 'desktop');
-/** Upright phones look like the Android app; everything else like the website. */
-export const isUpright = computed(() => layout.value === 'portrait');
 /** A sideways phone. Its layout is still `landscape`; this only changes the arrangement. */
 export const isCompact = signal(false);
 export const profile = computed(() => profiles[isCompact.value ? 'compact' : layout.value]);

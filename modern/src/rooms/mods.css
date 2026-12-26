@@ -57,7 +57,7 @@
 :root[data-layout="desktop"] .mod-list { padding-right: calc(.8em - 10px); }
 :root[data-layout="landscape"] .dialog-host > .mod-settings { height: 600px; }
 :root[data-layout="portrait"] .mod-settings { width: 620px; border-width: 3px; font-size: 28px; }
-:root[data-layout="portrait"] .player-mods { font-size: 21px; }
+:root:not([data-layout="desktop"]) .player-mods { font-size: 21px; }
 /* Sideways phones are low: the button moves beside the title. */
 :root[data-layout][data-compact] .dialog-host > .mod-settings {
   width: 960px; height: 480px; font-size: 24px;

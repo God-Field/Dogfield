@@ -6,7 +6,8 @@
   position: absolute; top: 0; left: 0; overflow: hidden;
   width: var(--board-width); height: var(--board-height);
 }
-:root[data-layout="portrait"] .board { --badge-left: 20px; --badge-top: 10px; --badge-height: 40px; --card-left: 10px; --panel-left: 20px; --panel-top: 360px; }
+:root:not([data-layout="desktop"]) .board { --badge-top: 10px; --badge-height: 40px; --panel-left: 30px; --panel-top: 360px; }
+:root[data-layout="portrait"] .board { --badge-left: 20px; --card-left: 10px; --panel-left: 20px; }
 
 .board > * { position: absolute; }
 .board > [data-side], .board-guardian { --side-x: 0px; }
@@ -61,8 +62,9 @@
 .opening-banner .fit { margin-top: 30px; line-height: 75px; }
 .apocalypse-banner { top: 135px; height: 150px; padding: 15px 10px; background: var(--ink); color: var(--orange-dark); line-height: 60px; }
 .apocalypse-banner .fit:last-child { color: var(--pink-light); }
-:root[data-layout="portrait"] .opening-banner { top: 105px; left: 10px; display: grid; align-items: center; padding: 0 20px; font-size: 60px; }
-:root[data-layout="portrait"] .opening-banner .fit { margin: 0; line-height: 1.2; }
+:root:not([data-layout="desktop"]) .opening-banner { top: 105px; display: grid; align-items: center; padding: 0 20px; font-size: 60px; }
+:root:not([data-layout="desktop"]) .opening-banner .fit { margin: 0; line-height: 1.2; }
+:root[data-layout="portrait"] .opening-banner { left: 10px; }
 
 /* The names of the winners move closer together when there are many. */
 .ending { inset: 60px 0 0 20px; display: flex; flex-direction: column; gap: 5px; }
@@ -77,7 +79,7 @@
 @keyframes glow { from, to { opacity: 0; } 50% { opacity: 1; } }
 
 /* Larger, like in the Android app. */
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & .name-badge { height: 40px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--team-line); font-size: 30px; line-height: 40px; }
   & .name-badge .team-icon { --icon: 30px; }
   & .name-badge .fit { width: 196px; margin-left: 42px; }
@@ -85,8 +87,9 @@
   & .board-panel { width: 280px; height: 50px; font-size: 40px; line-height: 50px; }
   & .board-panel > img { width: 30px; height: 30px; }
   & .board-panel .fit { width: 270px; }
-  & .ending { inset: 20px 0 0 10px; gap: 10px; }
+  & .ending { top: 20px; gap: 10px; }
   & .ending-banner { margin-bottom: 10px; }
   & .ending[data-draw="false"] .ending-banner { font-size: 64px; }
   & .ending[data-draw="true"] { top: 155px; }
 }
+:root[data-layout="portrait"] .ending { left: 10px; }

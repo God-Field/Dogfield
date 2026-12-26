@@ -43,7 +43,8 @@
   & .bible-guardians .bible-preview { grid-area: 1 / 1 / 2 / -1; }
   & .bible-guardians .bible-grid { grid-row: 2; }
   & .bible-guardian-preview { display: grid; align-content: start; gap: 10px; z-index: 1; }
-
+}
+:root[data-layout="desktop"] {
   & .bible-frame { --tile-gap: 5px; --section-gap: 15px; --icon: 20px; --icon-column: 33px; }
   & .bible-index { gap: 5px; }
   & .bible-category { --frame-inset: 2px; --frame-width: 1px; --frame-radius: 5px; height: 50px; padding: 0 10px; border-radius: 5px; font-size: 30px; line-height: 50px; }
@@ -76,14 +77,14 @@
   & .bible-guardian-row { align-items: center; }
   & .bible-guardian-row .bible-note { width: 335px; height: 60px; line-height: 29px; }
   & .bible-guardian-preview { position: absolute; top: 115px; left: 700px; }
-}
-:root[data-layout="desktop"] {
+
   & .bible { border-inline: 10px solid var(--brand); background: var(--chat-green); }
   & .bible-category[aria-current] { pointer-events: none; }
   & .bible-grid[data-category="weapons"], & .bible-grid[data-category="armor"], & .bible-guardians .bible-grid { overflow-y: scroll; scrollbar-width: auto; }
 }
 
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
+  & .bible-frame { letter-spacing: .25px; }
   & .bible-category { --frame-inset: 3px; --frame-width: 1px; --frame-radius: 10px; height: 80px; padding: 2px 10px; border-radius: 10px; font-size: 50px; }
   & .bible-elements { gap: 2px; padding: 2px; border-radius: 10px; }
   & .bible-element { align-items: center; padding-inline-end: 10px; line-height: 1.2; }
@@ -104,7 +105,7 @@
     --tile: 100px; --bubble-zoom: 1.5; --section-gap: 30px; --icon: 40px; --icon-column: 60px;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     padding: 30px 10px 0; border: solid var(--brand); border-width: 0 10px 10px;
-    background: var(--chat-green); font-size: 30px; letter-spacing: .25px;
+    background: var(--chat-green); font-size: 30px;
   }
   & .bible-index { padding-bottom: 30px; }
   & .bible-category[data-section] { margin-top: 30px; }
@@ -127,21 +128,37 @@
 
 :root[data-layout="landscape"] {
   & .shell[data-view="bible"] .shell-body { border-inline: 10px solid var(--brand); background: var(--chat-green); }
-  & .bible-frame { padding-left: 20px; }
-  & .bible-guardian-row .bible-note { width: 250px; }
+  & .bible-frame { --section-gap: 15px; --icon: 20px; --icon-column: 40px; padding-left: 20px; font-size: 25px; }
+  & .bible-index { gap: 6px; overflow: visible; }
+  & .bible-category { height: 50px; padding-inline: 15px; font-size: 36px; }
+  & .bible-category.large { height: 70px; font-size: 40px; }
+  & .bible-category[data-section] { margin-top: 18px; }
+  & .bible-explanations { padding-top: 30px; }
+  & .bible-element { box-sizing: content-box; height: 40px; }
+  & .bible-element.tall { height: 80px; }
+  & .bible-element.tall .bible-element-icon { align-self: start; margin-top: 10px; }
+  & .bible-note { height: 40px; }
+  & .bible-notes .fit-block { white-space: nowrap; }
+  & .bible-curses { row-gap: 30px; align-content: start; }
+  & .bible-curses .bible-notes { margin: 0; }
+  & .bible-catalog { grid-template-rows: 90px minmax(0, 1fr); gap: 15px; }
+  & .bible-guardians { grid-template-columns: 500px 300px; column-gap: 10px; }
+  & .bible-guardian-preview { grid-area: 2 / 2; }
+  & .bible-rate { width: 190px; height: 70px; }
+  & .bible-rate > :last-child { font-size: 30px; }
 }
 
 /* The index fills the height without scrolling. */
 :root[data-layout][data-compact] {
   & .shell[data-view="bible"] .shell-body { border: 0; }
   & .bible-frame { grid-template-columns: 220px minmax(800px, 1fr); padding: 8px 10px; }
-  & .bible-category, & .bible-category.large { flex: 1 1 0; height: auto; min-height: 0; padding-block: 0; line-height: 1.2; container-type: size; }
+  & .bible-category, & .bible-category.large { flex: 1 1 0; height: auto; min-height: 0; font-size: 34px; container-type: size; }
   /* Pages of mods make the buttons lower. */
   & .bible-category .fit { font-size: min(1em, 85cqh); }
   & .bible-index { gap: 5px; }
   & .bible-category[data-section] { margin-top: 8px; }
-  & .bible-explanations { margin-top: 0; }
-  & .bible-notes, & .bible-elements + .bible-notes { margin-top: 14px; }
+  & .bible-explanations { padding-top: 0; }
+  & .bible-notes { margin-top: 14px; }
   & .bible-curses { row-gap: 10px; }
-  & .bible-catalog { grid-template-rows: 90px minmax(0, 1fr); }
+  & .bible-guardians { grid-template-columns: minmax(500px, 1fr) 300px; }
 }

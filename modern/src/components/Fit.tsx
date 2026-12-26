@@ -1,6 +1,6 @@
 import type {ComponentChildren, HTMLAttributes} from 'preact';
 import {useLayoutEffect, useRef} from 'preact/hooks';
-import {bodySize, fontEpoch, isUpright, layout} from '../design/layout';
+import {bodySize, fontEpoch, isTouch, layout} from '../design/layout';
 
 /** Smallest size the original's whole-pixel shrinking stops at. */
 const minimumStep = 11;
@@ -40,7 +40,7 @@ interface FitProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'size'> {
   markup?: string;
   /** Keeps the size and cuts off what is too long. */
   rigid?: boolean;
-  /** Upright phones also make it larger, until it touches the width or the height of its box. */
+  /** Phones and tablets also make it larger, until it touches the width or the height of its box. */
   fill?: boolean;
   class?: string;
 }
@@ -59,7 +59,7 @@ export function Fit({children, markup, rigid, fill, class: name = '', ...rest}: 
       const size = parseFloat(style.fontSize);
       const text = label.querySelector('br') ? label : label.textContent ?? '';
       const width = label.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const box = fill && isUpright.value && measure(text, style, size);
+      const box = fill && isTouch.value && measure(text, style, size);
       const fitted = box && box.width ? size * Math.min(label.clientHeight / box.height, width / box.width) : fittedSize(text, style, size, width);
       if (fitted !== size) label.style.fontSize = `${fitted}px`;
     };

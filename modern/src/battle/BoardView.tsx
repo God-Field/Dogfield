@@ -2,7 +2,7 @@ import {Icon} from '../components/controls';
 import {Fit} from '../components/Fit';
 import {ItemBubble} from '../cards/Bubble';
 import {elementImage, guardianImage} from '../design/artwork';
-import {isTouch, isUpright} from '../design/layout';
+import {isTouch} from '../design/layout';
 import {elementColor, icons, itemColor, state} from '../platform';
 import type {Battle} from './battle';
 import type {Badge, BoardCard} from './board';
@@ -47,12 +47,12 @@ export function PanelView({panel, side}: {panel: Panel; side: Side}) {
   return <div class="board-panel" data-side={side} data-framed={element !== undefined}
     style={{color, background, '--frame': element === undefined ? undefined : elementColor(element)}}>
     {element && <img src={elementImage(element)} alt=""/>}
-    <Fit rigid={!isUpright.value}>{text}</Fit>
+    <Fit rigid={!isTouch.value}>{text}</Fit>
   </div>;
 }
 
 export function OpeningBanner() {
-  return <div class="opening-banner"><Fit rigid={!isUpright.value} markup={state.translations.getGameText('opening')}/></div>;
+  return <div class="opening-banner"><Fit rigid={!isTouch.value} markup={state.translations.getGameText('opening')}/></div>;
 }
 export function ApocalypseBanner() {
   const texts = state.translations;

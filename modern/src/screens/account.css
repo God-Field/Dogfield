@@ -13,8 +13,8 @@
 .account-form .text-field { gap: 5px; margin-bottom: 20px; }
 .account-form .text-submit { width: 100%; height: 75px; font-size: 45px; }
 
-/* The same window, as wide as the others of upright phones. */
-:root[data-layout="portrait"] {
+/* As wide as the other windows of the Android app. */
+:root:not([data-layout="desktop"]) {
   & .account-dialog { width: 560px; border-radius: 30px; font-size: 26px; }
   & .account-dialog .settings-action { width: 100%; height: 80px; font-size: 45px; }
   & .account-form .text-field input { --edge-width: 3px; font-size: 40px; }

@@ -29,10 +29,7 @@
 .password-form .text-submit { width: 440px; height: 100px; margin-left: 20px; }
 
 :root[data-layout="desktop"] .menu[data-crowded="true"] { height: 100%; padding-bottom: 20px; }
-:root[data-layout="portrait"] {
-  & .menu { align-self: center; gap: 50px; padding: 10px 0; }
-  /* The next card shows that there is more. */
-  & .menu[data-crowded="true"] { gap: 25px; }
+:root:not([data-layout="desktop"]) {
   & .mode-card { gap: 5px; width: 600px; padding: 5px 10px 0; border-radius: 30px; box-shadow: inset 0 0 0 5px var(--ink-tone); font-size: 30px; line-height: 40px; }
   & .mode-card[data-mode="private"] { box-shadow: inset 0 0 0 3px var(--ground), inset 0 0 0 6px var(--ink-tone); }
   & .mode-card::after { content: none; }
@@ -47,10 +44,17 @@
   & .password-count { align-self: flex-end; margin-top: 8px; padding-inline-end: 15px; font-size: 40px; }
   & .password-form .text-submit { width: 100%; height: 120px; margin: auto 0 0; font-size: 80px; }
 }
+:root[data-layout="portrait"] {
+  & .menu { align-self: center; gap: 50px; padding: 10px 0; }
+  /* The next card shows that there is more. */
+  & .menu[data-crowded="true"] { gap: 25px; }
+}
+:root[data-layout="landscape"] .menu { gap: 15px; padding: 10px 0; }
+:root[data-layout="landscape"] .mode-card { width: 500px; }
 
 :root[data-layout][data-compact] {
   & .menu { flex-direction: row; justify-content: center; gap: 20px; padding: 0; }
   & .menu[data-crowded="true"] { display: flex; flex-flow: wrap; align-content: safe center; width: 1035px; height: 100%; margin: auto; gap: 15px; }
-  & .mode-card { width: 335px; height: 200px; }
-  & .mode-name { width: 100%; margin-inline: 0; }
+  & .mode-card { justify-content: center; gap: 12px; width: 335px; height: 290px; padding: 0 10px; font-size: 34px; }
+  & .mode-players { line-height: 55px; }
 }

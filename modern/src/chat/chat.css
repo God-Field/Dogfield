@@ -54,7 +54,7 @@
 }
 :root[data-layout="landscape"] {
   & .chat-composer { padding-inline: 200px; }
-  & .chat-field input { font-size: 28px; }
+  & .chat-field input { font-size: 32px; letter-spacing: .5px; }
 }
 
 :root[data-layout][data-compact] {

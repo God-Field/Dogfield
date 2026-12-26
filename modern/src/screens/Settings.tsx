@@ -1,4 +1,4 @@
-import {isTouch, isUpright} from '../design/layout';
+import {isTouch} from '../design/layout';
 import {allLanguages, areModsOff, getSettings, icons, playSound, sounds, state} from '../platform';
 import {Button, Icon} from '../components/controls';
 import {Fit} from '../components/Fit';
@@ -39,14 +39,8 @@ export function LanguagePicker() {
 /** Desktop has a native list; touch opens a sheet of large buttons. */
 export function LanguageControl() {
   const label = state.translations.getSettingsText('language');
-  if (isUpright.value) {
-    return <Button class="settings-control" action={() => openDialog({label, content: () => <LanguagePicker/>})}><Icon svg={icons.LANGUAGE_ICON}/><Fit>{label}</Fit></Button>;
-  }
   if (isTouch.value) {
-    return <div class="language-control">
-      <Icon svg={icons.LANGUAGE_ICON}/>
-      <Button aria-label={label} action={() => openDialog({label, content: () => <LanguagePicker/>})}><Fit>{languageName(state.language)}</Fit></Button>
-    </div>;
+    return <Button class="settings-control" action={() => openDialog({label, content: () => <LanguagePicker/>})}><Icon svg={icons.LANGUAGE_ICON}/><Fit>{label}</Fit></Button>;
   }
   return <div class="language-control">
     <Icon svg={icons.LANGUAGE_ICON}/>

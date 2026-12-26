@@ -25,10 +25,11 @@
 
 .reset-button, .rating-button { position: absolute; z-index: 1; top: 340px; left: calc(var(--half) - 240px); }
 .rating-button { width: 480px; height: 90px; padding: 0 10px; border-radius: var(--radius-l); background: var(--lavender); box-shadow: inset 0 0 0 4px var(--blue); color: var(--blue); font-size: 60px; font-weight: 700; line-height: 90px; }
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & :is(.reset-button, .rating-button) { top: 330px; left: calc(var(--half) - 260px); width: 500px; height: 90px; }
   & .rating-button { border-radius: 30px; box-shadow: inset 0 0 0 5px var(--blue); font-size: 70px; }
 }
+:root[data-layout="landscape"] :is(.reset-button, .rating-button) { left: calc(var(--half) - 250px); }
 
 .backdrop[data-darkness="appearing"] { animation: darken ease-in; }
 @keyframes darken { from { clip-path: circle(0); } to { clip-path: circle(var(--reach)); } }
@@ -44,17 +45,16 @@
 .doom-counter > span { color: var(--pink-light); }
 .doom-counter small { font-size: inherit; }
 :root:not([data-layout="desktop"]) {
-  & .doom-counter { top: 10px; left: calc(50% - 70px); width: 140px; height: 36px; border: 0; border-radius: 18px; font-size: 26px; line-height: 36px; }
+  & .doom-counter { top: 10px; left: calc(50% - 70px); width: 140px; height: 36px; border: 0; border-radius: 18px; font-size: 28px; line-height: 38px; }
   & .doom-counter[data-limited="true"] { left: calc(50% - 90px); width: 180px; }
 }
 :root[data-layout="landscape"] .shell[data-view$="battle"] .bar-title { flex: none; width: max(0px, calc(50% - 236px)); }
 :root[data-layout="landscape"] .shell[data-view$="battle"]:has(.doom-counter[data-limited="true"]) .bar-title { width: max(0px, calc(50% - 256px)); }
 :root[data-layout="portrait"] .shell[data-view$="battle"] .bar-title { display: none; }
-:root[data-layout="portrait"] .doom-counter { font-size: 28px; line-height: 38px; }
 
 .abandon-dialog { display: grid; place-items: center; width: 480px; height: 300px; border-radius: var(--radius-l); background: var(--rose-whisper); }
 .abandon-dialog > button { width: 440px; height: 100px; padding: 0 10px; border-radius: var(--radius-l); background: var(--red); color: var(--rose-whisper); font-size: 60px; font-weight: 700; line-height: 100px; }
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & .abandon-dialog { width: 560px; border-radius: 30px; }
   & .abandon-dialog > button { --frame-inset: 5px; --frame-width: 3px; width: 500px; height: 150px; padding: 0 28px; font-size: 80px; line-height: 150px; }
 }
@@ -69,8 +69,8 @@
   /* As wide as the buttons, with a line each for the name, the turn and its limit, all as large as fits. */
   & .doom-counter, & .doom-counter[data-limited="true"] {
     position: static; display: grid; justify-items: center;
-    width: 46px; height: auto; padding: 4px 0; border-radius: var(--radius-s); font-size: 17px; line-height: 20px;
+    width: 46px; height: auto; padding: 4px 0; border-radius: var(--radius-s); font-size: 19px; line-height: 18px;
   }
-  & .doom-counter > span { font-size: 21px; line-height: 24px; }
-  & .doom-counter small { display: block; font-size: 17px; line-height: 20px; text-align: center; }
+  & .doom-counter > span { font-size: 25px; letter-spacing: -.5px; line-height: 24px; }
+  & .doom-counter small { display: block; font-size: 19px; line-height: 18px; text-align: center; }
 }

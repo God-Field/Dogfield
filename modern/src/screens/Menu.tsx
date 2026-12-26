@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'preact/hooks';
-import {isTouch, isUpright, layout} from '../design/layout';
+import {isTouch, layout} from '../design/layout';
 import {screenImage} from '../design/artwork';
 import {
   allGameModes, firestoreDocument, GameModePrivate, getSettings, menuModes, playSound, replaceFirst, sounds, state,
@@ -66,7 +66,7 @@ export function PasswordForm({mode}: {mode: GameMode}) {
       before.current = characters(field.value).length === passwordLimit && field.selectionStart === field.selectionEnd
         ? {value: field.value, caret: field.selectionStart ?? field.value.length} : null;
     }}>
-    {isUpright.value && <small class="password-count">{characters(value).length}/{passwordLimit}</small>}
+    {isTouch.value && <small class="password-count">{characters(value).length}/{passwordLimit}</small>}
   </TextForm>;
 }
 

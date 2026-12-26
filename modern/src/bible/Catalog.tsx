@@ -3,7 +3,7 @@ import {GuardianBubble, ItemBubble} from '../cards/Bubble';
 import {Button} from '../components/controls';
 import {Fit} from '../components/Fit';
 import {guardianImage, itemImage} from '../design/artwork';
-import {isTouch, layout} from '../design/layout';
+import {isTouch} from '../design/layout';
 import {
   CategoryGuardians, categoryNotes, guardianRows, itemGroups, itemRate, state,
   type Category, type Guardian, type ItemDefinition,
@@ -23,7 +23,7 @@ export function ItemPreview({item}: {item: ItemDefinition}) {
   const rate = itemRate(item, isTouch.value ? 'mobile' : 'desktop');
   return <>
     <div class="bible-card"><ItemBubble item={item}/></div>
-    {rate && (layout.value === 'portrait'
+    {rate && (isTouch.value
       ? <div class="bible-rate">{rate.map((text, index) => <Fit key={index}>{text}</Fit>)}</div>
       : <div class="bible-note bible-rate"><span class="fit-block">{rate.join(': ')}</span></div>)}
   </>;

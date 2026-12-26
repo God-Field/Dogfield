@@ -1,5 +1,5 @@
 import type {ComponentChildren, RefObject} from 'preact';
-import {isUpright} from '../design/layout';
+import {isTouch} from '../design/layout';
 import {Button} from './controls';
 import {Fit} from './Fit';
 import './text-form.css';
@@ -28,7 +28,7 @@ export function TextForm({class: name, caption, action, dialog, children, submit
     onSubmit={event => { event.preventDefault(); if (!busy) submit(); }}>
     <label class="text-field">
       <input ref={inputRef} type="text" placeholder=" " autocapitalize="off" autocomplete="off" spellcheck={false} {...input}/>
-      <span class="text-caption">{isUpright.value ? caption : <Fit>{caption}</Fit>}</span>
+      <span class="text-caption">{isTouch.value ? caption : <Fit>{caption}</Fit>}</span>
     </label>
     {children}
     <Button type="submit" class="text-submit framed" disabled={busy}><Fit>{action}</Fit></Button>

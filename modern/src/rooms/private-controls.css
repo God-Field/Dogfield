@@ -50,11 +50,11 @@
   & .room-toolbar { grid-template-columns: repeat(3, minmax(0, 230px)); justify-content: end; align-items: center; gap: 20px; padding: 8px 10px; }
   & .room-toolbar-button {
     display: flex; align-items: center; justify-content: center; height: 40px; min-height: 40px; padding-inline: 50px 20px;
-    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 28px; line-height: 40px;
+    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 32px; font-weight: 700; line-height: 40px;
   }
   & .room-toolbar-button .icon { position: absolute; left: 14px; width: 32px; height: 32px; }
   @container (min-width: 1050px) {
-    & .room-toolbar-name { position: absolute; top: 0; left: 10px; display: block; width: 280px; font-size: 28px; line-height: var(--bar); text-align: center; }
+    & .room-toolbar-name { position: absolute; top: 0; left: 10px; display: block; width: 280px; font-size: 32px; font-weight: 700; line-height: var(--bar); text-align: center; }
   }
 }
 
@@ -68,7 +68,7 @@
   & .user-sheet { right: auto; bottom: 0; left: var(--bar); max-height: calc(100% / var(--sheet-scale, 1)); border-left: 0; border-bottom: 5px solid var(--brand); border-radius: 0 14px 14px 0; }
 }
 
-:root[data-layout="portrait"] {
+:root:not([data-layout="desktop"]) {
   & .room-dialog { position: relative; width: 560px; height: 350px; padding: 0; border-radius: 30px; font-size: 80px; }
   & .room-dialog strong { position: absolute; top: 48px; left: 30px; width: 500px; padding: 0; line-height: 100px; }
   & .room-dialog-action { --frame-inset: 5px; --frame-width: 3px; --frame-radius: 20px; position: absolute; top: 189px; left: 30px; width: 500px; margin: 0; padding: 0 20px; border-radius: 20px; font-size: 80px; line-height: 1; }

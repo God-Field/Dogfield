@@ -71,5 +71,5 @@
   --dim: rgb(0 0 0 / 75%);
 }
 
-/* Upright phones write like the Android app: with its font, and with its sizes in the files of each part. */
-:root[data-layout="portrait"] { --font: Roboto, system-ui, sans-serif; }
+/* Phones and tablets write like the Android app: with its font, and with its sizes in the files of each part. */
+:root:not([data-layout="desktop"]) { --font: Roboto, system-ui, sans-serif; }
