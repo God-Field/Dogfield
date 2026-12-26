@@ -41,8 +41,8 @@ const withMods = (mods: readonly ModFiles[]): Plugin => ({
   },
 });
 
-/** The client with the client.tsx and style.css of these mods. Mistakes name the file and line. */
+/** The client with the client.tsx and style.css of these mods. Mistakes name the file and line. Linked mods use this client, wherever they are. */
 export async function bundleClient(mods: readonly ModFiles[]): Promise<Record<string, string>> {
-  const { outputFiles } = await build({ ...clientBundle, write: false, logLevel: 'silent', plugins: [withMods(mods)] });
+  const { outputFiles } = await build({ ...clientBundle, write: false, logLevel: 'silent', plugins: [withMods(mods)], preserveSymlinks: true });
   return Object.fromEntries(outputFiles.map(({ path, text }) => [relative(join(repositoryRoot, 'dist'), path).replaceAll('\\', '/'), text]));
 }

@@ -1,10 +1,11 @@
 // Runs in its own process: added curses join a list that the whole engine shares.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, symlink } from 'node:fs/promises';
+import { mkdir, readFile, symlink, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import { AccountService } from '../accounts.ts';
+import { bundleClient } from '../client-bundle.ts';
 import { HttpError, requireValue } from '../errors.ts';
 import { Battle, openBattle, startBattle } from '../battle/battle.ts';
 import { engine, itemCatalog } from '../engine.ts';
@@ -61,6 +62,20 @@ test('rooms start with the mods in mods/_default, and only with those', () => wi
   for (const mode of ['training', 'private', 'duel']) assert.deepEqual(on(mods, mode), ['a', 'both', 'linked', 'mode']);
   assert.deepEqual(mods.variant('private', { mods: ['theme', 'off'] }).setup.mods, ['mode', 'off'], 'a room cannot choose for the players');
   assert.deepEqual(on(await loadMods(findMods(directory, 'a,off'))), ['a'], 'MODS picks what is loaded, not what is on');
+}));
+
+test('a mod that is linked from elsewhere can change the interface', () => withMods({
+  'client.tsx': "import { Fit, RoomButton } from '#modern/mods/api.ts';\nexport default { roomButtons: [() => <RoomButton action={() => {}}><Fit>From afar</Fit></RoomButton>] };",
+}, async (directory) => {
+  const link = join(import.meta.dirname, '../../dist/linked-mod');
+  await mkdir(join(link, '..'), { recursive: true });
+  await symlink(directory, link);
+  try {
+    const files = await bundleClient([{ id: 'linked', directory: link }]);
+    assert.match(files['main.js'], /From afar/);
+  } finally {
+    await unlink(link);
+  }
 }));
 
 test('nobody can change a mod that is not listed', () => withMods({
