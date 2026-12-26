@@ -292,8 +292,25 @@ If both files exist, code applies after data, and neither can add what the other
 - Outside an attack, or for anyone but its target, wrap changes in `forPlayer(player, () => …)`, so clients show them on the right player.
 - Use `this.random` instead of `Math.random`, so tests can control it.
 - Keep what a mod remembers in `game.mods` or `room.mods` under its ID. It is saved with the room, and every player in the room can read it. `game.secrets` is the same for what nobody may read, such as cards to come. `room.mods.value` in `client.tsx` has what is in `room.mods`.
-- The server only sends players their own cards. Those of others have the `modelId` -1, except for used miracles. To show more, override `canSeeHand(viewer, owner)`, where `viewer` is undefined for people in the room who do not play. An event with `secretOf: player.id` only reaches whoever can see the hand of that player. Everybody can read all other events of mods.
 - [`RepeatableLuck`](../server/mods/repeatable-luck.ts) gives the same numbers again for the same seed, for example to play a battle twice.
+
+**Cards of others.** The server only sends players their own cards, and used miracles. To show more, override `canSeeHand`. An event with `secretOf` only reaches whoever can see the hand of that player; everybody can read all other events of mods.
+
+```ts
+/** Team mates see each other's cards. `viewer` is undefined for people in the room who do not play. */
+override canSeeHand(viewer: Player | undefined, owner: Player) {
+  return super.canSeeHand(viewer, owner) || (!!viewer?.team && viewer.team === owner.team);
+}
+
+/** Whoever ends their turn learns a card of somebody else, and here their team does too. */
+override onTurnEnd(player: Player) {
+  super.onTurnEnd(player);
+  const item = this.alive.find((other) => other !== player)?.items.find(({ modelId }) => modelId > 0);
+  if (item) this.emit('my-mod:peek', { secretOf: player.id, item });
+}
+```
+
+`Player` comes from `#server/types.ts`. [Changing the interface](#changing-the-interface) shows what to do with these cards.
 
 **Joining a battle.** `addPlayer(player, cardCount)` lets somebody in at any moment, also in `onStart`. Everything about them is optional: without a `name` they get one like other bots, and without `hp` and so on the values of the rules. Their turn comes when the round gets to them. A person needs `userId` and `name`, for example those of the `member` in an action, and everybody else `isBot: true`.
 
@@ -384,6 +401,29 @@ export default {
 | `screens` | Whole pages between the two bars |
 
 Every component in a `.tsx` file of [`modern/src/`](../modern/src) can be changed. To find one, search there for the class that the browser's inspector shows. `mods/api` has what most mods need, and other files can be imported too.
+
+**Cards of others** have the `modelId` -1 when this player cannot see them, and looking up such a card is an error. This shows those that `canSeeHand` allows, and the event with `secretOf`, both from [Cards of others](#code):
+
+```tsx
+import { FighterRow } from '#modern/battle/RosterView.tsx';
+import type { Fighter } from '#modern/battle/fighters.ts';
+import { after, ms, type Battle, type ClientMod } from '#modern/mods/api.ts';
+import { slotModel } from '#modern/platform.ts';
+
+function Cards({ battle, fighter }: { battle: Battle; fighter: Fighter }) {
+  const items = battle.shown.value?.players.find(({ id }) => id === fighter.id)?.items ?? [];
+  // Empty places have the `modelId` 0.
+  const cards = items.filter(({ modelId }) => modelId > 0).map(slotModel);
+  return fighter === battle.self ? null : <small class="known-cards">{cards.map(({ name }) => name).join(', ')}</small>;
+}
+
+export default {
+  views: [after(FighterRow, Cards)],
+  events: {
+    'my-mod:peek': ({ item }, { effects }) => effects.picture(<b class="peek">{slotModel(item!).name}</b>, ms.long),
+  },
+} satisfies ClientMod;
+```
 
 | `modTools(id)` | |
 | --- | --- |
