@@ -1,0 +1,22 @@
+.gf { display: grid; place-content: center; background: var(--mint); color: var(--orange-dark); font-weight: 700; white-space: nowrap; }
+.gf b { color: var(--pink-light); font-weight: inherit; }
+.gf.none { background: var(--brand); color: var(--mint); font-weight: 400; }
+.tiebreak-button { display: flex; flex: none; flex-direction: column; align-items: center; background: var(--brand); color: var(--mint); font-weight: 700; }
+.tiebreak-picker { border-style: solid; border-color: var(--mint); background: var(--brand); color: var(--mint); text-align: center; }
+.tiebreak-options { display: grid; }
+/* The first choice has a row of its own when the others fill theirs. */
+.tiebreak-option:is(:first-child:nth-last-child(even), :last-child) { grid-column: 1 / -1; }
+
+.tiebreak-button { --frame-inset: 2px; --frame-width: 1px; --frame-radius: var(--radius-m); gap: 0; width: 200px; height: 70px; padding: 6px 10px 0; border-radius: var(--radius-m); font-size: 24px; line-height: 30px; }
+.tiebreak-button .gf { width: 120px; height: 28px; margin-top: -2px; border: 2px solid var(--brand); border-radius: 14px; font-size: 20px; line-height: 24px; }
+.tiebreak-button .gf.none { grid-template-columns: 100%; height: 24px; margin-top: 0; border: 1px solid var(--mint); border-radius: 12px; font-size: 18px; }
+
+.tiebreak-picker { width: 480px; min-height: 380px; padding: 23px 8px; border-width: 2px; border-radius: var(--radius-l); }
+.tiebreak-picker strong { display: block; font-size: 40px; line-height: 50px; }
+.tiebreak-options { grid-template-columns: repeat(2, 200px); justify-content: center; gap: 20px; margin-top: 15px; }
+.tiebreak-option { justify-self: center; width: 200px; height: 50px; border-radius: 25px; }
+.tiebreak-option .gf { width: 200px; height: 50px; border-radius: 25px; font-size: 35px; line-height: 50px; }
+.tiebreak-option .gf.none { border: 2px solid var(--mint); }
+
+:root[data-layout="portrait"] .tiebreak-button { zoom: 1.5; }
+

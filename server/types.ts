@@ -1,4 +1,6 @@
 
+import type { RoomSetup, SettingValues } from '../src/domain/mod-content.ts';
+
 export type Stat = 'hp' | 'mp' | 'cp';
 
 export interface Slot {
@@ -58,6 +60,10 @@ export interface DyingAttack {
   modelId: number;
 }
 export interface Game {
+  /** State that mods keep for this game, by mod ID. Every client can read it. */
+  mods?: Record<string, unknown>;
+  /** The same, but no client can read it. */
+  secrets?: Record<string, unknown>;
   players: Player[];
   gf: number;
   attackTurnPlayerId: number;
@@ -66,6 +72,8 @@ export interface Game {
   attacks?: Attack[];
   tiebreakGF?: number;
   isOver?: boolean;
+  /** The highest ID so far, once somebody joined after the start. */
+  lastPlayerId?: number;
   updatedAt?: string;
   diseasePlayerId?: number;
   guardianPlayerIds?: number[];
@@ -87,11 +95,19 @@ export interface Command {
   cp?: number;
 }
 export interface Room {
+  /** The mods, settings and rules that the owner chose. Rooms without it use those of their mode. */
+  setup?: RoomSetup;
+  /** State that mods keep across games, by mod ID. Every client can read it. */
+  mods?: Record<string, unknown>;
   users: {
     id: string;
     name: string;
     updatedAt?: string;
+    /** They closed the game or lost the connection, and are dropped soon. */
+    away?: boolean;
   }[];
+  /** Dropped because they were away for too long. Unlike whoever left or was kicked, they can come back. */
+  droppedUserIds?: string[];
   entries?: {
     userId: string;
     team: number;
@@ -118,6 +134,10 @@ export interface RoomPayload {
   updateCount?: number;
   text?: string;
   command?: Command;
+  mods?: string[];
+  settings?: SettingValues;
+  /** Argument of a mod action. */
+  data?: unknown;
 }
 export interface DuelRecord {
   userName: string;

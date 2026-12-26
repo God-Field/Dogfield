@@ -1,0 +1,49 @@
+.lobby-teams { display: grid; }
+.lobby-side { display: flex; flex-direction: column; min-height: 0; }
+.lobby-side strong { flex: none; padding: 0 var(--heading-inset, 5px); border-radius: 10px; background: var(--brand); color: var(--mint); text-align: center; }
+/* The shape shrinks with its button when a room has many teams. */
+.team-button { --icon: min(var(--icon-size), var(--icon-share)); display: grid; flex: 0 1 var(--team-height); place-items: center; container-type: size; min-height: 0; border: 1px solid var(--team-line); border-radius: 20px; background: var(--team-ground); }
+
+/* One column for the original nine people, a second one beyond that. */
+.lobby-entries { display: grid; grid-template-rows: repeat(9, var(--entry-height)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 5px; }
+.lobby-entry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; border: 1px solid var(--team-line, var(--brand)); background: var(--team-ground, none); color: var(--brand); font-weight: 700; text-align: center; }
+.lobby-entry[data-away="true"] { opacity: .4; }
+.lobby-entry .team-icon { position: absolute; left: var(--icon-inset); }
+
+:root:not([data-layout="portrait"]) {
+  & .lobby { position: relative; width: 100%; height: 100%; }
+  & .lobby-teams { --team-height: 70px; --icon-size: 60px; --icon-share: calc(100cqh * 60 / 68); --entry-height: 30px; position: absolute; top: 30px; left: 120px; grid-template-columns: 200px 280px 200px; gap: 80px; height: 480px; }
+  & .lobby-side { --heading-inset: 10px; gap: 10px; }
+  & .lobby-side strong { font-size: 40px; line-height: 60px; }
+  & .lobby-entries { row-gap: 5px; align-self: start; padding-top: 70px; }
+  & .lobby-entry { --icon: 20px; --icon-inset: 6px; padding: 0 29px; border-radius: 15px; font-size: 20px; line-height: 28px; }
+  & .team-button::before { inset: -1px; }
+  & .lobby-shuffle { position: absolute; top: 440px; left: 350px; width: 380px; }
+  & .lobby-start { position: absolute; top: 550px; left: 300px; }
+}
+
+:root:not([data-layout="desktop"]) .team-button:disabled { filter: brightness(.5); }
+
+:root[data-layout="portrait"] {
+  & .lobby { display: flex; flex-direction: column; align-items: center; gap: 25px; padding-block: 95px 32px; }
+  & .lobby-teams { --team-height: 100px; --icon-size: 70px; --icon-share: calc(100cqh * 70 / 98); --entry-height: 40px; grid-template-columns: 130px 360px 130px; gap: 10px; }
+  & .lobby-side { gap: 10px; }
+  & .lobby-side strong { font-size: 40px; line-height: 50px; }
+  & .lobby-entries { row-gap: 8px; align-self: start; padding-top: 60px; }
+  & .lobby-entry { --icon: 27px; --icon-inset: 8px; padding: 0 39px; border-radius: 20px; font-size: 27px; line-height: 38px; }
+  & .lobby-shuffle { width: 380px; }
+}
+
+
+/* The people fill the height on the left; what starts the battle is beside them. */
+:root[data-layout][data-compact] {
+  & .lobby { display: grid; grid-template: repeat(3, auto) / 680px 330px; place-content: space-evenly; place-items: center; }
+  & .lobby > * { grid-column: 2; }
+  & .lobby > .main-action { position: relative; inset: auto; }
+  & .lobby-teams { --team-height: 100px; --entry-height: calc((var(--stage-height) - 90px) / 9 - 6px); position: static; grid-area: 1 / 1 / 4 / 2; grid-template-columns: 170px 290px 170px; gap: 25px; height: calc(var(--stage-height) - 20px); }
+  & .lobby-entry { border-radius: 25px; font-size: 25px; }
+  & .room-buttons { grid-row: 1; }
+  & .lobby .tiebreak-button { zoom: 1.4; }
+  & .lobby-shuffle { grid-row: 2; width: 330px; height: 100px; }
+  & .lobby-start { grid-row: 3; width: 330px; height: 120px; }
+}

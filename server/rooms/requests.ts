@@ -1,14 +1,15 @@
 import type { RoomPayload } from '../types.ts';
 import { engine } from '../engine.ts';
 import { requireValue } from '../errors.ts';
+import type { ModRegistry } from '../mods.ts';
 
-const supportedModes = new Set(['training', 'private', 'duel']);
 export const ownerOnlyActions = new Set([
   'reset-game',
   'start-game',
   'shuffle-teams',
   'set-tiebreak',
   'set-room-locked',
+  'set-mods',
 ]);
 const knownActions = new Set<string>([
   ...Object.values(engine.cloudFunction),
@@ -37,6 +38,11 @@ function requireFieldType(
   requireValue(isExpectedValue(value));
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value);
+
 function requireFieldTypes(payload: Record<string, unknown>): void {
   for (const fieldName of wireStringFields) {
     requireFieldType(
@@ -62,15 +68,26 @@ function requireFieldTypes(payload: Record<string, unknown>): void {
   requireFieldType(
     payload,
     'command',
-    (value) =>
-      typeof value === 'object' &&
-      value !== null &&
-      !Array.isArray(value),
+    isRecord,
+  );
+  requireFieldType(
+    payload,
+    'mods',
+    (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
+  );
+  requireFieldType(
+    payload,
+    'settings',
+    (value) => isRecord(value) && Object.values(value).every(isRecord),
   );
 }
 
-export function parseRoomPayload(action: string, input: unknown): RoomPayload {
-  requireValue(knownActions.has(action), 404);
+export function parseRoomPayload(
+  action: string,
+  input: unknown,
+  mods: ModRegistry,
+): RoomPayload {
+  requireValue(knownActions.has(action) || mods.action(action), 404);
   // Account updates accept an empty or legacy payload and perform no room action.
   if (action === 'update-account') {
     return {};
@@ -79,19 +96,22 @@ export function parseRoomPayload(action: string, input: unknown): RoomPayload {
   requireFieldTypes(input as Record<string, unknown>);
   const payload = input as RoomPayload;
   requireValue(
-    typeof payload.mode === 'string' && supportedModes.has(payload.mode),
+    typeof payload.mode === 'string' && mods.hasMode(payload.mode),
   );
   if (action === 'get-record') {
-    requireValue(payload.mode === 'duel');
+    requireValue(mods.isRated(payload.mode));
     return payload;
   }
   return payload;
 }
 
 export function requireModeAction(mode: string, action: string): void {
+  if (action === 'set-mods') {
+    requireValue(mode !== 'duel');
+  }
   if (mode === 'training') {
     requireValue(
-      ['start-game', 'submit-command', 'reset-game'].includes(action),
+      ['start-game', 'submit-command', 'reset-game', 'set-mods'].includes(action),
     );
   }
   if (mode === 'duel') {

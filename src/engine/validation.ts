@@ -1,5 +1,6 @@
-import {CategoryArmor, CategoryMiracles, CategoryWeapons} from '../domain/enums';
+import {CategoryArmor, CategoryMiracles, CategoryTrade, CategoryWeapons} from '../domain/enums';
 import type {Category, ItemElement} from '../domain/enums';
+import {listsCard} from '../domain/mod-content';
 import type {ItemDefinition} from '../domain/models';
 import {first, last} from '../shared/collections';
 import {calculateMpCost, getAttackElement} from './calculations';
@@ -41,6 +42,21 @@ export function hasAttackValue(
     || firstAttack.category === CategoryWeapons;
 }
 
+const isAttack = ({attack, category}: ItemDefinition): boolean => attack > 0 || category === CategoryWeapons;
+const aimOf = (card: ItemDefinition): string => card.hitRate > 0 ? 'enemies' : card.isDirectTargetCommand() ? 'target' : 'self';
+/** They decide later what happens, so nothing can go along with them. */
+const isAlone = ({ability, category}: ItemDefinition): boolean => category === CategoryTrade || ability === 'callPhenomenon' || ability === 'addItem';
+
+/**
+ * Whether an added card would do anything next to the first one, which decides the kind of the command:
+ * either both attack, or both do something else to the same players.
+ */
+export function goesAlong(first: ItemDefinition, added: ItemDefinition): boolean {
+  if (isAlone(first) || isAlone(added)) return false;
+  if (isAttack(first)) return isAttack(added) || added.isPlusAttack;
+  return !isAttack(added) && added.isItemTargetingCommand() && aimOf(first) === aimOf(added);
+}
+
 export function canApplyCommand(
   selected: readonly ItemDefinition[],
   candidate: ItemDefinition,
@@ -53,6 +69,7 @@ export function canApplyCommand(
     if (!incomingAttack) throw new Error('Missing incoming attack context');
     const attacks = incomingAttack.items;
     const firstAttack = first(attacks);
+    if (candidate.defendsAgainst && !listsCard(candidate.defendsAgainst, firstAttack)) return false;
     const category = firstAttack.ability === 'categoryWeapons' ? CategoryWeapons : firstAttack.category;
     const element = selected.length !== 0 && first(selected).ability === filterCommand
       ? null
@@ -70,6 +87,7 @@ export function canApplyCommand(
     if (selectedHasResponse) {
       return false;
     }
+    if (candidate.defendsAgainst) return true;
     if (!incomingAttack.hasAttackValue || !(candidate.defense > 0 || candidate.category === CategoryArmor)) return false;
     if (candidate.ability === filterCommand) {
       return selected.length === 0 || last(selected).ability === filterCommand;
@@ -89,6 +107,9 @@ export function canApplyCommand(
         && candidate.ability !== 'discard'
         && candidate.ability !== 'sacrifice';
   }
+  const partners = selected.map(card => listsCard(candidate.combinesWith ?? [], card));
+  if (partners.includes(false)) return false;
+  if (partners.includes(true) && goesAlong(initial, candidate)) return true;
   if (last(selected).category === CategoryMiracles && candidate.ability === 'cutCost') return true;
   return candidate.isPlusAttack && initial.category === CategoryWeapons && initial.hitRate === 0;
 }

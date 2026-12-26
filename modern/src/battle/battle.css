@@ -1,0 +1,68 @@
+/*
+ * The parts of a battle on the stage. Every part has its own file; only their places are here.
+ * On a wide stage the roster takes 400 pixels and the board the rest. The right side of the
+ * board starts one `--half` after the left side.
+ */
+:root { --board-width: calc(var(--stage-width) - 400px); --half: calc(var(--board-width) / 2); --board-height: 405px; }
+:root:not([data-layout="desktop"]) { --board-height: 420px; }
+:root[data-layout="portrait"] { --board-width: var(--stage-width); --half: calc(var(--stage-width) / 2 + 10px); --board-height: 440px; }
+
+.gauge { position: absolute; top: 420px; left: 0; overflow: hidden; width: calc(2 * var(--half) - 20px); height: 20px; }
+.gauge > i { position: absolute; left: 0; width: 100%; height: 100%; border-radius: 0 5px 5px 0; background: var(--brand); }
+.gauge > i[data-alarm="true"] { background: var(--red); }
+@keyframes drain { to { translate: -100%; } }
+:root[data-layout="landscape"] .gauge { left: 10px; height: 15px; }
+:root[data-layout="portrait"] .gauge { height: 10px; }
+
+.battle-arena, .battle-lower { display: contents; }
+/* Held upright, the hand and the roster scroll under the board. */
+:root[data-layout="portrait"] .battle-lower { position: absolute; inset: var(--board-height) 0 0; display: flex; flex-direction: column; overflow: hidden auto; padding-bottom: 100px; overscroll-behavior: contain; scrollbar-width: none; }
+
+/* Beside the hand, or beside the board when that is wider. */
+.battle-preview { position: absolute; z-index: 2; top: 420px; left: max(calc(var(--board-width) + 90px), calc(var(--hand-columns) * 82px + 32px)); pointer-events: none; }
+:root[data-layout="landscape"] .battle-preview { top: 445px; }
+:root[data-layout="portrait"] .battle-preview { top: 275px; left: 105px; transform: scale(1.5); transform-origin: top left; }
+
+.reset-button, .rating-button { position: absolute; z-index: 1; top: 340px; left: calc(var(--half) - 240px); }
+.rating-button { width: 480px; height: 90px; padding: 0 10px; border-radius: var(--radius-l); background: var(--lavender); box-shadow: inset 0 0 0 4px var(--blue); color: var(--blue); font-size: 60px; font-weight: 700; line-height: 90px; }
+:root[data-layout="portrait"] :is(.reset-button, .rating-button) { left: calc(var(--half) - 250px); }
+
+.backdrop[data-darkness="appearing"] { animation: darken ease-in; }
+@keyframes darken { from { clip-path: circle(0); } to { clip-path: circle(var(--reach)); } }
+:root[data-layout="desktop"] .backdrop { --reach: 640px; }
+:root:not([data-layout="desktop"]) .backdrop { --reach: 70.711%; } /* Half the diagonal. */
+.backdrop[data-fog="appearing"] { animation: appear var(--normal) ease-in; }
+.backdrop[data-fog="fading"] { animation: vanish var(--normal) ease-in forwards; }
+.shell[data-view$="battle"] .backdrop { bottom: 0; }
+
+.doom-counter { position: absolute; top: 1px; left: 480px; width: 120px; height: 28px; border: 2px solid var(--brand); border-radius: 14px; background: var(--mint); color: var(--orange-dark); font-size: 20px; font-weight: 700; line-height: 24px; text-align: center; }
+.doom-counter[data-limited="true"] { left: 460px; width: 160px; }
+.doom-counter[data-dark="true"] { background: var(--ink); }
+.doom-counter > span { color: var(--pink-light); }
+.doom-counter small { font-size: inherit; }
+:root:not([data-layout="desktop"]) {
+  & .doom-counter { top: 10px; left: calc(50% - 70px); width: 140px; height: 36px; border: 0; border-radius: 18px; font-size: 26px; line-height: 36px; }
+  & .doom-counter[data-limited="true"] { left: calc(50% - 90px); width: 180px; }
+}
+:root[data-layout="landscape"] .shell[data-view$="battle"] .bar-title { flex: none; width: max(0px, calc(50% - 236px)); }
+:root[data-layout="landscape"] .shell[data-view$="battle"]:has(.doom-counter[data-limited="true"]) .bar-title { width: max(0px, calc(50% - 256px)); }
+:root[data-layout="portrait"] .shell[data-view$="battle"] .bar-title { display: none; }
+
+.abandon-dialog { display: grid; place-items: center; width: 480px; height: 300px; border-radius: var(--radius-l); background: var(--rose-whisper); }
+.abandon-dialog > button { width: 440px; height: 100px; padding: 0 10px; border-radius: var(--radius-l); background: var(--red); color: var(--rose-whisper); font-size: 60px; font-weight: 700; line-height: 100px; }
+
+/* A sideways phone: `compact.ts` tells where the parts are and how large. The arena keeps its own size inside and is zoomed as a whole. */
+:root[data-layout][data-compact] {
+  & .battle-arena { --board-width: 690px; --half: 345px; --board-height: 412px; position: absolute; top: 0; left: calc(var(--arena-left) / var(--arena-zoom)); display: block; width: var(--board-width); height: 424px; zoom: var(--arena-zoom); }
+  & .gauge { top: 412px; height: 12px; }
+  /* Above the finger that holds the card. */
+  & .battle-preview { top: auto; bottom: calc(var(--stage-height) - var(--hand-top) + 6px); left: calc(var(--discard-left) / 2 - 225px); transform: scale(1.5); transform-origin: bottom left; }
+
+  /* As wide as the buttons, with a line each for the name, the turn and its limit, all as large as fits. */
+  & .doom-counter, & .doom-counter[data-limited="true"] {
+    position: static; display: grid; justify-items: center;
+    width: 46px; height: auto; padding: 4px 0; border-radius: var(--radius-s); font-size: 17px; line-height: 20px;
+  }
+  & .doom-counter > span { font-size: 21px; line-height: 24px; }
+  & .doom-counter small { display: block; font-size: 17px; line-height: 20px; text-align: center; }
+}

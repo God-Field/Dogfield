@@ -1,0 +1,90 @@
+.volume-bars { display: flex; height: 100%; }
+.volume-mute { width: 30px; }
+.volume-mute .icon { width: 30px; height: 30px; }
+.volume-mute[data-muted="true"] .icon { opacity: .25; }
+.volume-bar { width: 12px; padding: 5px 1px; }
+.volume-bar::after { display: block; height: 20px; background: var(--mint); content: ""; opacity: .25; }
+.volume-bar[data-on="true"]::after { opacity: 1; }
+
+@property --volume-fraction { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+/* The track is inset so that the thumb's highlight fits at both ends. */
+.volume-slider {
+  --track-width: 144px;
+  --track-inset: 24px;
+  --cap: 2px;
+  --travel: calc(var(--track-width) - 2 * var(--cap));
+  --tick-gap: calc(var(--travel) / var(--volume-steps));
+  --fill: calc(var(--cap) + var(--volume-fraction) * var(--travel));
+  position: relative;
+  width: calc(var(--track-width) + 2 * var(--track-inset));
+  height: calc(2 * var(--track-inset));
+  transition: --volume-fraction 75ms ease-in-out;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.volume-slider input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+.volume-slider::before, .volume-slider::after {
+  --tick-color: var(--brand);
+  position: absolute;
+  top: calc(var(--track-inset) - var(--cap));
+  left: var(--track-inset);
+  width: var(--track-width);
+  height: 4px;
+  border-radius: 3px;
+  background-color: #aabbaa;
+  background-image: radial-gradient(circle, var(--tick-color) 1px, transparent 1px);
+  background-position: calc(var(--cap) - var(--tick-gap) / 2) center;
+  background-size: var(--tick-gap) 100%;
+  content: "";
+  pointer-events: none;
+}
+.volume-slider::after {
+  --tick-color: #aabbaa;
+  top: calc(var(--track-inset) - 3px);
+  width: var(--fill);
+  height: 6px;
+  background-color: var(--brand);
+}
+
+.volume-thumb {
+  --thumb: 10px;
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--track-inset) - var(--thumb));
+  left: calc(var(--track-inset) + var(--fill) - var(--thumb));
+  width: calc(2 * var(--thumb));
+  height: calc(2 * var(--thumb));
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  pointer-events: none;
+  transition: box-shadow 100ms cubic-bezier(.4, 0, .2, 1);
+}
+.volume-slider:is(.adjusting, :has(input:focus-visible)) .volume-thumb {
+  box-shadow: 0 0 0 14px rgb(0 143 111 / 12%), 0 4px 6px rgb(0 0 0 / 30%);
+}
+.volume-thumb > span {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  min-width: 28px;
+  padding: 0 4px;
+  border-radius: 14px;
+  background: var(--brand);
+  color: white;
+  font: 400 20px/28px var(--font);
+  transform: translateX(-50%) scale(0);
+  transform-origin: center calc(100% + 6px);
+  transition: transform 100ms cubic-bezier(.4, 0, .2, 1);
+}
+.volume-thumb > span::after {
+  position: absolute;
+  top: 24px;
+  left: calc(50% - 10px);
+  border: 10px solid transparent;
+  border-top-color: var(--brand);
+  content: "";
+}
+.volume-slider.show-value .volume-thumb > span { transform: translateX(-50%) scale(1); }

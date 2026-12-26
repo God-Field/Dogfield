@@ -1,23 +1,32 @@
 export class Category {
-  constructor(public key: string, public index: number, public name: string) {}
+  /** A category added by a mod follows the rules of its `base`. */
+  constructor(public key: string, public index: number, public name: string, public base: Category | null = null) {}
   toString() {
     return "Category." + this.name;
   }
 }
 export class ItemElement {
-  constructor(public key: string, public index: number, public name: string) {}
+  /** Only elements added by mods set the last three; see `ModElement`. */
+  constructor(
+    public key: string, public index: number, public name: string,
+    public color: string | null = null,
+    public defendedBy: readonly string[] | null = null, public defends: readonly string[] = [],
+  ) {}
   toString() {
     return "ItemElement." + this.name;
   }
 }
 export class Curse {
-  constructor(public key: string, public index: number, public name: string) {}
+  constructor(
+    public key: string, public index: number, public name: string,
+    public color: string | null = null, public mild = false,
+  ) {}
   toString() {
     return "Curse." + this.name;
   }
 }
 export class Guardian {
-  constructor(public key: string, public index: number, public name: string) {}
+  constructor(public key: string, public index: number, public name: string, public color: string | null = null) {}
   toString() {
     return "Guardian." + this.name;
   }
@@ -28,38 +37,18 @@ export class Team {
     return "Team." + this.name;
   }
 }
-export class Side {
-  constructor(public index: number, public name: string) {}
-  toString() {
-    return "Side." + this.name;
-  }
-}
-export function sidePosition(side: Side, leftValue: number, rightValue: number): number | null {
-  switch (side.index) {
-    case 0:
-      return leftValue;
-    case 1:
-      return rightValue;
-    default:
-      return null;
-  }
-}
 export class GameMode {
-  constructor(public key: string, public index: number, public name: string) {}
+  /** `rated` and `waitSeconds` apply to modes that match players from a queue. */
+  constructor(
+    public key: string, public index: number, public name: string,
+    public rated = true, public waitSeconds: number | null = null,
+  ) {}
+  /** Matches players from a queue, like Royal Duel. */
+  get isQueue(): boolean {
+    return this.index === 2;
+  }
   toString() {
     return "Mode." + this.name;
-  }
-}
-export class Easing {
-  constructor(public key: string, public index: number, public name: string) {}
-  toString() {
-    return "Easing." + this.name;
-  }
-}
-export class TextAlignment {
-  constructor(public key: string, public index: number, public name: string) {}
-  toString() {
-    return "TextAlign." + this.name;
   }
 }
 
@@ -101,9 +90,6 @@ export const CurseFlash = new Curse("flash", 5, "flash");
 export const CurseFog = new Curse("fog", 4, "fog");
 export const CurseHeaven = new Curse("heaven", 3, "heaven");
 export const CurseHell = new Curse("hell", 2, "hell");
-export const EasingEaseIn = new Easing("ease-in", 1, "easeIn");
-export const EasingEaseOut = new Easing("ease-out", 2, "easeOut");
-export const EasingLinear = new Easing("linear", 0, "linear");
 export const GuardianEarth = new Guardian("earth", 8, "earth");
 export const GuardianJupiter = new Guardian("jupiter", 2, "jupiter");
 export const GuardianMars = new Guardian("mars", 0, "mars");
@@ -130,8 +116,6 @@ export const LanguageRu = new Language("ru", 6, "ru");
 export const LanguageZhHans = new Language("zh-hans", 7, "zhHans");
 export const LanguageZhHant = new Language("zh-hant", 8, "zhHant");
 export const LanguageTr = new Language("tr", 9, "tr");
-export const SideLeft = new Side(0, "left");
-export const SideRight = new Side(1, "right");
 export const GameModeTraining = new GameMode("training", 0, "training");
 export const GameModePrivate = new GameMode("private", 1, "private");
 export const GameModeDuel = new GameMode("duel", 2, "duel");
@@ -140,13 +124,18 @@ export const TeamTeam1 = new Team(1, 1, "team1");
 export const TeamTeam2 = new Team(2, 2, "team2");
 export const TeamTeam3 = new Team(3, 3, "team3");
 export const TeamTeam4 = new Team(4, 4, "team4");
-export const TextAlignmentLeft = new TextAlignment("left", 0, "left");
+/** Only rooms whose rules raise `maxTeams` have these. */
+const addedTeams = [5, 6, 7, 8].map(key => new Team(key, key, `team${key}`));
 export const allLanguages = [LanguageEn, LanguageEs, LanguageFr, LanguageJa, LanguageKo, LanguagePt, LanguageRu, LanguageZhHans, LanguageZhHant, LanguageTr];
 export const allGuardians = [GuardianMars, GuardianMercury, GuardianJupiter, GuardianSaturn, GuardianUranus, GuardianPluto, GuardianNeptune, GuardianVenus, GuardianEarth, GuardianMoon];
-export const allSides = [SideLeft, SideRight];
-export const allGameModes = [GameModeTraining, GameModePrivate, GameModeDuel];
+export const allGameModes: GameMode[] = [GameModeTraining, GameModePrivate, GameModeDuel];
 export const allCurses = [CurseCold, CurseFever, CurseHell, CurseHeaven, CurseFog, CurseFlash, CurseDream, CurseDarkcloud];
-export const allTextAlignments = [];
-export const allCategories = [CategoryTrade, CategoryWeapons, CategoryArmor, CategorySundries, CategoryMiracles, CategoryDevils, CategoryGuardians, CategoryPhenomena];
-export const allTeams = [TeamSolo, TeamTeam1, TeamTeam2, TeamTeam3, TeamTeam4];
+/**
+ * Abilities that mods add. A card with one follows the rules of its `base`, an original ability, and a
+ * `passive` one works while the card is in the hand, so the card cannot be played.
+ */
+export const addedAbilities = new Map<string, {base?: string; passive?: boolean}>();
+/** Those that mods add have a `base`. */
+export const allCategories: Category[] = [CategoryTrade, CategoryWeapons, CategoryArmor, CategorySundries, CategoryMiracles, CategoryDevils, CategoryGuardians, CategoryPhenomena];
+export const allTeams = [TeamSolo, TeamTeam1, TeamTeam2, TeamTeam3, TeamTeam4, ...addedTeams];
 export const allItemElements = [ItemElementFire, ItemElementWater, ItemElementWood, ItemElementStone, ItemElementLight, ItemElementDarkness];

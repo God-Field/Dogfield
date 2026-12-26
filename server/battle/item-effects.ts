@@ -10,11 +10,6 @@ import {
   renumberOccupiedItemSlots,
 } from './inventory.ts';
 
-const guardianNames = engine.allGuardians.map((value) => value.key);
-const TEAR_HEAL_PERCENT = 50;
-const BROOM_REMOVAL_COUNT = 3;
-const SOAP_REMOVAL_COUNT = 2;
-
 export function applyItemEffect(
   battle: Battle,
   attacker: Player,
@@ -64,7 +59,7 @@ export function applyItemEffect(
       battle.addCurse(target, definition.curse?.key);
       break;
     case 'boostHPOrDealDamage':
-      if (battle.random.chance('tear', TEAR_HEAL_PERCENT)) {
+      if (battle.random.chance('tear', battle.rules.tearHealPercent)) {
         battle.applyStatBoost(target, 'hp', amount);
       } else {
         battle.applyDamage(target, amount);
@@ -83,10 +78,11 @@ export function applyItemEffect(
       const activeGuardians = new Set(
         battle.alive.map((player) => player.guardian).filter(Boolean),
       );
-      const availableGuardians = guardianNames.filter(
+      const guardians = battle.guardianPool();
+      const availableGuardians = guardians.filter(
         (guardian) => !activeGuardians.has(guardian),
       );
-      const pool = availableGuardians.length > 0 ? availableGuardians : guardianNames;
+      const pool = availableGuardians.length > 0 ? availableGuardians : guardians;
       target.guardian = battle.random.pick('guardian', pool);
       battle.emit('setGuardian', {
         guardian: target.guardian,
@@ -108,8 +104,8 @@ export function applyItemEffect(
             .slice(
               0,
               isUsedMiracleRemoval
-                ? SOAP_REMOVAL_COUNT
-                : BROOM_REMOVAL_COUNT,
+                ? battle.rules.soapMiracles
+                : battle.rules.broomItems,
             )
         : [];
       battle.emit(
@@ -170,6 +166,9 @@ export function applyItemEffect(
     case 'callPhenomenon':
       return battle.resolvePhenomenon(attacker, definition);
     case 'setCurseOfEverybody':
+      if (battle.isRemovedDisease(definition.curse!.key)) {
+        return;
+      }
       battle.emit('setCurseOfEverybody', {
         curse: definition.curse!.key,
       });
@@ -181,7 +180,7 @@ export function applyItemEffect(
       battle.emit('confuseEverybody');
       for (const player of battle.alive) {
         player.confusionCount =
-          (player.confusionCount ?? 0) + engine.CONFUSION_TURNS;
+          (player.confusionCount ?? 0) + battle.rules.confusionTurns;
       }
       break;
     case 'setHPOfEverybody':
@@ -189,7 +188,7 @@ export function applyItemEffect(
         hp: amount,
       });
       for (const player of battle.alive) {
-        player.hp = amount;
+        player.hp = Math.min(amount, battle.rules.maxHp);
       }
       break;
     case 'collectCPOfEverybody': {
@@ -237,6 +236,7 @@ export function applyItemEffect(
             const fakeModelId = selectDreamDisguise(
               battle.random,
               battle.getItemDefinition(itemSlot.modelId),
+              battle.catalog,
             );
             if (fakeModelId === undefined) {
               clearItemDisguise(itemSlot);
@@ -262,7 +262,7 @@ export function applyItemEffect(
         if (guardianCursor >= shuffledGuardians.length) {
           shuffledGuardians = battle.random.shuffle(
             'solarEclipseGuardians',
-            guardianNames,
+            battle.guardianPool(),
           );
           guardianCursor = 0;
         }

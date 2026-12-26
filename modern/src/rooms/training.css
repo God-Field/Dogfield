@@ -1,0 +1,19 @@
+.training { display: flex; flex-direction: column; align-items: center; }
+.training-count { flex: none; border-style: solid; border-color: var(--brand-blue); background: var(--lavender); color: var(--brand-blue); font-weight: 700; white-space: nowrap; }
+.count-picker { background: var(--lavender); color: var(--brand-blue); text-align: center; }
+.count-options { display: grid; }
+.count-option { background: var(--brand-blue); color: var(--lavender); font-weight: 700; }
+
+.training { gap: 50px; padding-top: 150px; }
+.training-count { width: 600px; height: 100px; border-width: 4px; border-radius: var(--radius-l); font-size: 65px; line-height: 92px; }
+.training-count::before { inset: -4px; }
+.count-picker { width: 480px; min-height: 380px; padding: 25px 10px; border-radius: var(--radius-l); }
+.count-picker strong { display: block; font-size: 50px; line-height: 60px; }
+.count-options { grid-template-columns: repeat(3, 140px); gap: 20px 10px; margin: 15px 10px 0; }
+.count-option { height: 70px; padding: 0 10px; border-radius: var(--radius-m); font-size: 50px; line-height: 70px; }
+
+:root[data-layout="portrait"] .training { justify-content: center; gap: 60px; padding: 0; }
+:root[data-layout][data-compact] {
+  & .training { justify-content: center; padding: 0; }
+  & .training .tiebreak-button { zoom: 1.4; }
+}

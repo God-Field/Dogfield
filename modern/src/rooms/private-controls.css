@@ -1,0 +1,69 @@
+.bar-icon .icon { width: 26px; height: 26px; opacity: .25; }
+.bar-icon[data-on="true"] .icon { opacity: 1; }
+
+.room-dialog { background: var(--mint); color: var(--brand); font-weight: 700; text-align: center; }
+.room-dialog-action { background: var(--brand); color: var(--mint); font-weight: 700; }
+.room-lock { display: flex; align-items: center; border-style: solid; border-color: var(--gray); color: var(--gray); font-weight: 700; }
+.room-lock[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: var(--rose-whisper); }
+.room-dialog[data-locked="true"] { background: var(--rose-whisper); }
+
+.room-dialog { width: 480px; height: 300px; padding-top: 40px; border-radius: var(--radius-l); font-size: 60px; }
+.room-dialog strong { display: block; padding: 0 10px; line-height: 70px; }
+.room-dialog-action { width: 440px; height: 100px; margin-top: 40px; padding: 0 10px; border-radius: var(--radius-l); font-size: 60px; }
+.room-dialog.lock { padding-top: 100px; }
+.room-lock { gap: 18px; width: 440px; height: 100px; margin: 0 20px; padding: 0 18px; border-width: 2px; border-radius: var(--radius-l); }
+.room-lock::before { inset: -2px; }
+.room-lock .icon { width: 60px; height: 60px; }
+
+:root[data-layout="desktop"] {
+  & .bar-icon { width: 30px; height: 30px; padding: 2px; }
+  & .bar-icon:disabled { pointer-events: none; }
+  & .room-users { position: absolute; z-index: 1; right: 10px; bottom: 2px; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 5px; }
+  & .room-users > div { display: flex; flex-direction: column; gap: 2px; }
+  & .room-user { display: block; width: 120px; height: 20px; padding: 0 2px; border-radius: var(--radius-m); background: var(--brand); color: var(--mint); font-size: 16px; line-height: 20px; text-align: center; }
+}
+
+:is(.room-user, .user-sheet-name)[data-away="true"] { opacity: .4; }
+
+:root:not([data-layout="desktop"]) {
+  & .room-toolbar { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  & .room-toolbar-name { display: none; }
+  & .room-toolbar-button { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: var(--bar); font-size: 16px; line-height: 20px; }
+  & .room-toolbar-button .icon { width: 24px; height: 24px; }
+
+  /* Drawn 240 wide, and smaller on narrow screens. */
+  & .user-sheet {
+    position: absolute; z-index: 2; right: 0; bottom: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px;
+    width: 240px; max-height: calc(48dvh / var(--sheet-scale, 1)); overflow: auto; padding: 5px;
+    border: 5px solid var(--brand); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--mint); zoom: var(--sheet-scale, 1);
+    bottom: calc(var(--bar) / var(--sheet-scale, 1));
+  }
+  & .user-sheet-name { min-width: 0; height: 50px; padding: 0 10px; border-radius: 25px; background: var(--brand); color: var(--mint); font-size: 30px; }
+  & .user-sheet-actions { display: flex; justify-content: flex-end; gap: 5px; }
+  & .user-sheet-actions button { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 10px; background: var(--brand); color: var(--mint); }
+  & .user-sheet-actions .icon { width: 32px; height: 32px; }
+  & .user-sheet-actions :is([aria-pressed="false"], :disabled) .icon { opacity: .35; }
+
+}
+
+:root[data-layout="landscape"] {
+  & .room-toolbar { grid-template-columns: repeat(3, minmax(0, 230px)); justify-content: end; align-items: center; gap: 20px; padding: 8px 10px; }
+  & .room-toolbar-button {
+    display: flex; align-items: center; justify-content: center; height: 40px; min-height: 40px; padding-inline: 50px 20px;
+    border-radius: var(--radius-s); background: var(--mint); color: var(--brand); font-size: 28px; line-height: 40px;
+  }
+  & .room-toolbar-button .icon { position: absolute; left: 14px; width: 32px; height: 32px; }
+  @container (min-width: 1050px) {
+    & .room-toolbar-name { position: absolute; top: 0; left: 10px; display: block; width: 280px; font-size: 28px; line-height: var(--bar); text-align: center; }
+  }
+}
+
+:root[data-layout][data-compact] {
+  & .room-toolbar { display: flex; flex-direction: column; gap: 4px; width: auto; padding: 0; }
+  & .room-toolbar-name { display: none; }
+  & .room-toolbar-button { display: grid; place-items: center; width: 46px; height: 42px; padding: 0; }
+  & .room-toolbar-button .icon { position: static; width: 30px; height: 30px; }
+  /* Read aloud, but too long for the strip. */
+  & .room-toolbar-button .fit { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  & .user-sheet { right: auto; bottom: 0; left: var(--bar); max-height: calc(100% / var(--sheet-scale, 1)); border-left: 0; border-bottom: 5px solid var(--brand); border-radius: 0 14px 14px 0; }
+}

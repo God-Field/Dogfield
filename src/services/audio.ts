@@ -1,4 +1,5 @@
-import {state, getSettings} from '../app/runtime';
+import {getSettings} from '../app/settings';
+import {state} from '../app/state';
 
 export const maxVolume = 100;
 export const volumeStep = 10;
@@ -76,17 +77,6 @@ export const sounds = {
 export type SoundName = typeof sounds[keyof typeof sounds];
 
 const soundNames: SoundName[] = Object.values(sounds);
-const soundSources = new Map<string, string>();
-export function registerSound(name: string, source: string): void {
-  soundSources.set(name, source);
-  if (typeof document !== 'undefined') {
-    preloadSound(name);
-  }
-}
-export function unregisterSound(name: string): void {
-  soundSources.delete(name);
-  state.audioElements.delete(name);
-}
 export function initializeVolumeControls(): void {
   if (state.audioElements.size !== 0) return;
   const settings = getSettings();
@@ -102,13 +92,11 @@ export function applyMuteSetting(): void {
 }
 export function createAudioElement(name: string): HTMLAudioElement {
   const audio = document.createElement('audio');
-  audio.src = soundSources.get(name) ?? '/audio/' + name + '.mp3';
+  audio.src = `/audio/${name}.mp3`;
   return audio;
 }
 export function playSound(name: string): void {
-  if (typeof document === 'undefined' || state.isMuted) return;
-  const isRegistered = soundSources.has(name) || state.audioElements.has(name);
-  if (!isRegistered) return;
+  if (typeof document === 'undefined' || state.isMuted || !state.audioElements.has(name)) return;
   const audio = createAudioElement(name);
   audio.volume = state.volume / maxVolume;
   void audio.play();

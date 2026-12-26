@@ -1,0 +1,42 @@
+.command-button { position: absolute; z-index: 1; top: 55px; left: 15px; width: 310px; height: 300px; border-radius: var(--radius-m); }
+.command-button[data-side="1"] { left: calc(15px + var(--half)); }
+:root:not([data-layout="desktop"]) .command-button { background: rgb(255 255 255 / 25%); }
+:root[data-layout="portrait"] .command-button { left: 5px; }
+:root[data-layout="portrait"] .command-button[data-side="1"] { left: calc(5px + var(--half)); }
+
+.offer { position: absolute; z-index: 1; top: 60px; left: 20px; width: 300px; height: 290px; }
+.offer[data-side="1"] { left: calc(20px + var(--half)); }
+.offer-choice { --frame-color: var(--cream); position: absolute; top: 200px; left: 0; width: 300px; height: 90px; padding: 0 15px; border-radius: var(--radius-l); background: var(--rose); color: var(--cream); font-size: 50px; font-weight: 700; line-height: 90px; text-align: center; }
+.offer-choice[data-buying="true"] { top: 0; }
+
+.stat-bar { position: relative; width: 440px; height: 50px; border-radius: 25px 0 0 25px; background: var(--team-ground); box-shadow: inset 0 0 0 1px var(--team-line); font-weight: 700; line-height: 50px; text-align: right; }
+.stat-bar > * > * { position: absolute; top: 0; }
+.stat-bar small { width: 60px; color: var(--slate); font-size: 30px; }
+.stat-bar b { width: 70px; font-weight: 700; color: var(--text); font-size: calc(40px * var(--digits)); }
+.stat-bar-hp { & small { left: 10px; } & b { left: 70px; } }
+.stat-bar-mp { & small { left: 150px; } & b { left: 205px; } }
+.stat-bar-cp { & small { left: 280px; } & b { left: 340px; } }
+
+.exchange-controls { position: absolute; z-index: 1; top: 0; left: calc(var(--half) - 140px); width: 440px; height: 0; }
+/* A press on the values reaches the board, which sends the command. */
+.exchange-controls > .stat-bar { position: absolute; top: 180px; pointer-events: none; }
+.exchange-step { --frame-color: var(--amber-pale); --frame-radius: var(--radius-m); position: absolute; left: 180px; width: 120px; height: 50px; border-radius: var(--radius-m); background: var(--olive-bright); color: var(--amber-pale); font-size: 35px; font-weight: 700; line-height: 50px; text-align: center; }
+[data-stat="cp"] > .exchange-step { left: 320px; }
+.exchange-step[data-amount="10"] { top: 60px; }
+.exchange-step[data-amount="1"] { top: 120px; }
+.exchange-step[data-amount="-1"] { top: 240px; }
+.exchange-step[data-amount="-10"] { top: 300px; }
+:root:not([data-layout="desktop"]) {
+  /* As high as a finger. */
+  & .exchange-step { height: 80px; line-height: 80px; }
+  & .exchange-step[data-amount="10"] { top: 10px; }
+  & .exchange-step[data-amount="1"] { top: 95px; }
+  & .exchange-step[data-amount="-1"] { top: 235px; }
+  & .exchange-step[data-amount="-10"] { top: 320px; }
+  & .exchange-step:disabled::before { position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: rgb(0 0 0 / 50%); content: ""; }
+}
+
+.command-alert { position: absolute; z-index: 1; top: 180px; left: 15px; width: calc(2 * var(--half) - 30px); height: 50px; padding: 0 10px; border-radius: var(--radius-m); background: var(--red); color: var(--rose-whisper); font-size: 30px; font-weight: 700; line-height: 50px; text-align: center; pointer-events: none; animation: alert-leaves 1500ms step-end forwards; }
+.command-alert[data-dark="true"] { background: var(--ink); color: var(--neutral); }
+@keyframes alert-leaves { to { visibility: hidden; } }
+:root[data-layout="portrait"] .command-alert { left: 5px; }

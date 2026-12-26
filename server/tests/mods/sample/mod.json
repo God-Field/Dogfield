@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../dist/schemas/mod.schema.json",
+  "name": "Sample",
+  "description": "Something of everything a mod can add."
+}

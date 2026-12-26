@@ -30,7 +30,14 @@ export class AccountService {
         this.store.accounts.delete(token);
       }
     }
+    this.store.deletedUsers.add(userId);
     this.store.delete(`records/${userId}`);
+    const kept = ['modeRecords/', 'playerData/'].flatMap((prefix) => [...this.store.recordDocuments(prefix)]);
+    for (const [path] of kept) {
+      if (path.endsWith(`/${userId}`)) {
+        this.store.delete(path);
+      }
+    }
     this.store.save();
   }
 }

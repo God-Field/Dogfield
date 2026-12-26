@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer, type ServerOptions } from './http/server.ts';
+import { loadMods } from './mods.ts';
 import { Store } from './store.ts';
 import { listenFlashTcp } from './flash/transport.ts';
 const port = Number(
@@ -17,7 +18,9 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
 const plugin: Pick<ServerOptions, 'openBattle' | 'botPlayer'> = process.env.SERVER_PLUGIN
   ? (await import(pathToFileURL(resolve(process.env.SERVER_PLUGIN)).href)).default
   : {};
+const mods = await loadMods();
 const { server, flash } = await createServer({
+  mods,
   store: new Store(
     resolve(process.env.DATA_DIR ?? '.local-server', 'state.json'),
   ),
@@ -48,6 +51,9 @@ const displayHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
 console.log(`God Field server listening on ${host}:${port}`);
 console.log(`Open http://${displayHost}:${port}`);
 console.log(`Flash client: http://${displayHost}:${port}/flash/ (TCP ${flashPort}, WebSocket /flash/socket)`);
+if (mods.mods.size > 0) {
+  console.log(`Mods: ${[...mods.mods.keys()].join(', ')}`);
+}
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     void server.close().then(() => process.exit(0));

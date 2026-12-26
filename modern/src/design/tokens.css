@@ -1,0 +1,70 @@
+/* Shared design values. Names follow their role or the original's colour name. */
+:root {
+  --page: #55bb99;
+  --brand: #008f6f;
+  --brand-blue: #006f8f;
+  --mint: #eeffee;
+  --cream: #ffffee;
+  --input: #eeffaa;
+  --olive: #889955;
+  --leaf: #77bb33;
+  --lavender: #eeeeff;
+  --rose-whisper: #ffeeee;
+  --pink: #dd6699;
+  --red: #dd4444;
+  --text: #4f4f4f;
+  --yellow-whisper: #ffffdd;
+
+  --blue: #1177bb;
+  --cream-yellow: #ffeebb;
+  --tan: #ccbb88;
+  --orange-dark: #cc6644;
+  --pink-light: #dd7799;
+  --gray: #aaaaaa;
+  --chat-green: #eeffbf;
+  --periwinkle: #7777ff;
+  --blue-light: #88aaff;
+  --note-green: #f4ffdd;
+  --mint-pale: #ddffcc;
+  --yellow-pale: #ffffaa;
+  --khaki: #dddd88;
+  --slate: #668888;
+  --neutral: #eeeeee;
+  --violet: #6666ff;
+  --indigo: #4444dd;
+  --ink: #111111;
+  --hot-pink: #ff6699;
+  --purple-bright: #9966ff;
+  --rose: #ee99bb;
+  --peach: #ffddaa;
+  --orange: #ff9900;
+  --olive-bright: #ccbb44;
+  --amber-pale: #ffeeaa;
+  --green: #00aa00;
+  --green-bright: #00cc77;
+  --red-dark: #aa0000;
+  --red-bright: #ff0000;
+
+  /* Team 0 is playing alone. The original has teams 1 to 4. */
+  --team-0-ground: #eeeeee; --team-0-line: #aaaaaa;
+  --team-1-ground: #ccffcc; --team-1-line: #88bb88;
+  --team-2-ground: #ffcccc; --team-2-line: #bb8888;
+  --team-3-ground: #ffffcc; --team-3-line: #aaaa88;
+  --team-4-ground: #ccccff; --team-4-line: #8888bb;
+  --team-5-ground: #ffddbb; --team-5-line: #bb8855;
+  --team-6-ground: #bbeeee; --team-6-line: #559999;
+  --team-7-ground: #ffccee; --team-7-line: #bb66aa;
+  --team-8-ground: #dddddd; --team-8-line: #777777;
+
+  --radius-s: 5px;
+  --radius-m: 10px;
+  --radius-l: 20px;
+
+  --dim: rgb(0 0 0 / 70%);
+  /* The fonts of the website: Meiryo on Windows, elsewhere that of the system. */
+  --font: Meiryo, system-ui, sans-serif;
+}
+
+:root[data-layout="desktop"] {
+  --dim: rgb(0 0 0 / 75%);
+}

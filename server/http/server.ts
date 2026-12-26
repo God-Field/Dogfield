@@ -5,6 +5,8 @@ import Fastify, {
 } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifySSE from '@fastify/sse';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +19,9 @@ import {
 } from '../rooms/service.ts';
 import type { BattleOpener } from '../battle/battle.ts';
 import { AccountService } from '../accounts.ts';
+import { ModRegistry } from '../mods.ts';
 import { HttpError, requireValue } from '../errors.ts';
+import { bundleClient } from '../client-bundle.ts';
 import { registerDocumentRoutes } from './documents.ts';
 import { FlashAccounts } from '../flash/accounts.ts';
 import { FlashService } from '../flash/service.ts';
@@ -26,6 +30,8 @@ import { registerFlashRoutes } from '../flash/http.ts';
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 const require = createRequire(import.meta.url);
 const defaultRuffleDirectory = resolve(require.resolve('@ruffle-rs/ruffle'), '..');
+/** What the build writes into `dist`. */
+const clientFiles = ['main.js', 'main.css'];
 const defaultAllowedOrigins = [
   'https://godfield.net',
   'https://www.godfield.net',
@@ -80,18 +86,25 @@ function addCrossOriginHeaders(
 export interface ServerOptions {
   store?: Store;
   botInterval?: number;
+  /** How often to look for players who are gone. Without bots it is off, unless this is set. */
+  presenceInterval?: number;
+  /** How often pages have to answer that they are still there. */
+  pingInterval?: number;
   assets?: string;
   allowedOrigins?: Iterable<string>;
   flashAssets?: string;
   flashStartingCredits?: number;
   flashRuffle?: string;
-  /** Another engine for the rooms, with the same rules as `Battle`. */
+  mods?: ModRegistry;
+  /** Another engine for the rooms without mods, with the same rules as `Battle`. */
   openBattle?: BattleOpener;
   botPlayer?: BotPlayer;
 }
 export async function createServer({
   store = new Store(),
   botInterval = 500,
+  presenceInterval = botInterval > 0 ? 1000 : 0,
+  pingInterval = 15000,
   assets = resolve(repositoryRoot, 'public'),
   allowedOrigins = [],
   flashAssets = resolve(repositoryRoot, 'public/flash/assets'),
@@ -99,8 +112,13 @@ export async function createServer({
   flashRuffle = defaultRuffleDirectory,
   openBattle,
   botPlayer,
+  mods = new ModRegistry(),
 }: ServerOptions = {}) {
-  const rooms = new RoomService(store, { openBattle, botPlayer });
+  store.useContent(mods.contentKey);
+  const loaded = [...mods.mods.values()];
+  /** The client with the interfaces of mods, by path in `dist`. */
+  const modded = mods.interfaces.length > 0 ? await bundleClient(mods.interfaces) : {};
+  const rooms = new (loaded.reduce((Result, { extendRooms }) => extendRooms?.(Result) ?? Result, RoomService))(store, { mods, openBattle, botPlayer });
   const accounts = new AccountService(store);
   const flash = new FlashService(undefined, new FlashAccounts(store, flashStartingCredits));
   const crossOriginAllowlist = new Set([
@@ -195,12 +213,19 @@ export async function createServer({
       !path.startsWith('/flash/') &&
       path !== '/crossdomain.xml'
     ) {
-      addOfficialAssetHeaders(request, reply);
+      const modified = path === '/mods.json'
+        || (clientFiles.includes(path.slice(1)) && loaded.length > 0)
+        || mods.publicDirectories.some((directory) => existsSync(resolve(directory, `.${decodeURIComponent(path)}`)));
+      if (modified) {
+        reply.header('Cache-Control', 'no-cache');
+      } else {
+        addOfficialAssetHeaders(request, reply);
+      }
     }
     return payload;
   });
   await server.register(fastifyStatic, {
-    root: resolve(assets),
+    root: [...mods.publicDirectories, resolve(assets)],
     index: false,
   });
   registerFlashRoutes(server, flash, { assets: flashAssets, ruffle: flashRuffle });
@@ -209,6 +234,7 @@ export async function createServer({
     closeFlashWebSocket();
   });
   server.post('/api/auth', async () => accounts.create());
+  server.get('/api/auth', async (request) => ({ uid: authenticateRequest(request) }));
   server.delete('/api/auth', async (request) => {
     accounts.delete(authenticateRequest(request));
     return {};
@@ -222,7 +248,7 @@ export async function createServer({
     }
     return payload;
   });
-  registerDocumentRoutes(server, store, authenticateRequest);
+  registerDocumentRoutes(server, store, authenticateRequest, mods, rooms.presence, pingInterval);
   server.post<{
     Params: {
       action: string;
@@ -266,12 +292,24 @@ export async function createServer({
       throw error;
     }
   });
+  // Clients reload when the version is not the one they started with.
+  const version = createHash('sha256').update(JSON.stringify(mods.content));
+  for (const file of clientFiles) {
+    const path = resolve(repositoryRoot, 'dist', file);
+    version.update(modded[file] ?? (existsSync(path) ? readFileSync(path) : ''));
+  }
+  const etag = `"${version.digest('hex')}"`;
+  server.get('/mods.json', async (_request, reply) => reply.header('ETag', etag).send(mods.content));
   server.get('/', (_request, reply) =>
-    reply.sendFile('index.html', resolve(repositoryRoot, 'server')),
+    reply.sendFile('index.html', resolve(repositoryRoot, 'modern')),
   );
-  server.get('/main.dart.js', (_request, reply) =>
-    reply.sendFile('main.dart.js', resolve(repositoryRoot, 'dist')),
-  );
+  for (const file of clientFiles) {
+    const content = modded[file];
+    server.get(`/${file}`, (_request, reply) => content === undefined
+      ? reply.sendFile(file, resolve(repositoryRoot, 'dist'))
+      : reply.type(file.endsWith('.js') ? 'text/javascript' : 'text/css').send(content),
+    );
+  }
   const botTimer =
     botInterval > 0
       ? setInterval(() => {
@@ -283,6 +321,7 @@ export async function createServer({
           }
         }, botInterval)
       : null;
+  const presenceTimer = presenceInterval > 0 ? setInterval(() => rooms.checkPresence(), presenceInterval) : null;
   const userCountTimer = setInterval(() => {
     try {
       rooms.refreshUserCounts();
@@ -295,6 +334,9 @@ export async function createServer({
     if (botTimer) {
       clearInterval(botTimer);
     }
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
+    }
     clearInterval(userCountTimer);
     await botPlayer?.close?.();
   });
@@ -305,11 +347,8 @@ export async function createServer({
       duel: 0,
     });
   }
-  if (!store.get('status/min_version')) {
-    store.set('status/min_version', {
-      android: '1.5.27',
-      iOS: '1.5.27',
-    });
+  for (const mod of loaded) {
+    await mod.onServer?.(server, rooms);
   }
   return {
     server,

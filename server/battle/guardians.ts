@@ -76,7 +76,10 @@ export function selectGuardianAction(
         itemDefinition.guardian?.key === 'moon' &&
         itemDefinition.ability === 'categoryWeapons',
     );
-    const chosenDefinition = battle.random.pick('guardianItem', getMoonItemPool(battle));
+    const chosenDefinition = battle.pickFromPool('guardianItem', getMoonItemPool(battle));
+    if (chosenDefinition === null) {
+      return null;
+    }
     const needsFullMoonBlade = chosenDefinition.ability === 'doubleAtk'
       || chosenDefinition.ability === 'attackEveryEnemy';
     return needsFullMoonBlade

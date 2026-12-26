@@ -1,6 +1,6 @@
 import type {ItemDefinition} from './models';
 
-function cloneModel(model: ItemDefinition): ItemDefinition {
+export function cloneModel(model: ItemDefinition): ItemDefinition {
   const clone = Object.assign(
     Object.create(Object.getPrototypeOf(model)),
     model,

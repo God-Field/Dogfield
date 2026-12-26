@@ -1,0 +1,21 @@
+/* The original only has the button of the Apocalypse, which stays in its place. */
+.room-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 15px; }
+.room-button { --frame-inset: 2px; --frame-width: 1px; --frame-radius: 10px; flex: none; width: 200px; height: 70px; padding: 0 12px; border-radius: 10px; background: var(--brand); color: var(--mint); font-size: 26px; font-weight: 700; }
+:root[data-layout="portrait"] .room-button { zoom: 1.5; }
+
+/* In the lobby they are below each other. More than three move up, and more than five become lower. */
+:root:not([data-layout="portrait"], [data-compact]) .lobby > .room-buttons {
+  position: absolute; top: 340px; left: 120px; flex-flow: column nowrap; justify-content: start; gap: 9px; max-height: 335px;
+  & > .room-button { flex-shrink: 1; height: 56px; container-type: size; }
+  & > .room-button .fit { font-size: min(1em, 80cqh); }
+  &:has(> :nth-child(2)) > .tiebreak-button { margin-bottom: 6px; }
+  &:has(> :nth-child(4)) { top: 275px; }
+  &:has(> :nth-child(5)) { top: 210px; }
+}
+:root[data-layout][data-compact] {
+  & .room-button { width: 280px; height: 98px; font-size: 36px; }
+  & .training > .room-buttons:has(> :nth-child(4)) { & > .room-button { width: 200px; height: 70px; font-size: 26px; } & > .tiebreak-button { zoom: 1; } }
+  & .lobby > .room-buttons { gap: 10px; }
+  & .lobby .room-button { width: 160px; height: 50px; font-size: 26px; }
+  & .lobby > .room-buttons:has(> :nth-child(8)) > .room-button { height: 34px; font-size: 22px; }
+}

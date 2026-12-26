@@ -2,7 +2,6 @@ import type { ItemDefinition } from '../../src/domain/models.ts';
 import type { Attack, Command, Player } from '../types.ts';
 import type { Battle } from './battle.ts';
 import { engine } from '../engine.ts';
-import { requireValue } from '../errors.ts';
 
 interface DefendedAttack {
   attack: Attack;
@@ -13,6 +12,10 @@ interface DefendedAttack {
   damage: number;
   remainingDamage: number;
 }
+
+const counterAbilities = new Set([
+  'counterAtk', 'counter2xAtk', 'counterCurse', 'counterTakeCP', 'counterBoost2xMP',
+]);
 
 export function resolveDefenseCommand(
   battle: Battle,
@@ -71,7 +74,7 @@ export function resolveDefenseCommand(
     return;
   }
   if (initialDefinition.ability === 'buy') {
-    requireValue(selectedSlots.length === 0);
+    resolveUsedDefense(battle, defender, attacker, defenseDefinitions, 0);
     battle.offerPurchase(attacker, defender);
     // The guardian of an official bot buys at once; a person is asked, as for their own Buy.
     if (attacker.isBot && battle.attack?.guardian && battle.attack.buyingItemModelId) {
@@ -93,6 +96,7 @@ export function resolveDefenseCommand(
     if (turnProgress) {
       delete turnProgress.sellingItemId;
     }
+    resolveUsedDefense(battle, defender, attacker, defenseDefinitions, 0);
     battle.completeAttack();
     return;
   }
@@ -114,13 +118,7 @@ export function resolveDefenseCommand(
     damage,
     remainingDamage,
   });
-  resolveDefenseItemEffects(
-    battle,
-    defender,
-    attacker,
-    defenseDefinitions,
-    remainingDamage,
-  );
+  resolveUsedDefense(battle, defender, attacker, defenseDefinitions, remainingDamage);
   battle.completeAttack();
 }
 
@@ -185,7 +183,7 @@ function resolveDefendedAttack(battle: Battle, incoming: DefendedAttack): void {
   const dealsDamage = damage > 0
     || initialDefinition.category === engine.CategoryWeapons;
   if (!dealsDamage) {
-    battle.applyItemEffect(attacker, defender, initialDefinition, attack);
+    battle.applyItemEffects(attacker, defender, itemDefinitions, attack);
     return;
   }
   if (remainingDamage === 0) {
@@ -215,6 +213,20 @@ function resolveDefendedAttack(battle: Battle, incoming: DefendedAttack): void {
       battle.addCurse(defender, itemDefinition.curse?.key);
     }
   }
+  battle.onDamageDealt(attacker, defender, itemDefinitions, remainingDamage);
+}
+
+function resolveUsedDefense(
+  battle: Battle,
+  defender: Player,
+  attacker: Player,
+  defenseDefinitions: readonly ItemDefinition[],
+  sufferedDamage: number,
+): void {
+  resolveDefenseItemEffects(battle, defender, attacker, defenseDefinitions, sufferedDamage);
+  if (defenseDefinitions.length > 0) {
+    battle.onDefended(defender, attacker, defenseDefinitions, sufferedDamage);
+  }
 }
 
 function resolveDefenseItemEffects(
@@ -239,7 +251,7 @@ function resolveDefenseItemEffects(
       }
     }
     if (
-      itemDefinition.ability.startsWith('counter') &&
+      counterAbilities.has(itemDefinition.ability) &&
       sufferedDamage > 0
     ) {
       battle.resolveCounterAttack(

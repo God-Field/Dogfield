@@ -10,3 +10,4 @@ export * from '../domain/enums';
 export * from '../domain/constants';
 export * from '../shared/collections';
 export * from '../shared/values';
+export * from '../domain/rules';

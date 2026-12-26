@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../dist/schemas/mod.schema.json",
+  "name": "Numbers",
+  "description": "Settings that change the rules."
+}

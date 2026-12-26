@@ -6,7 +6,9 @@ mobile renderer uses the APK's logo and home/menu backdrops. Each image is
 byte-identical to the corresponding asset in the extracted 1.5.32 package.
 
 The measurements below were taken from the installed app and retained 1.5.32
-captures at 412 × 732 and 1920 × 1080 logical displays.
+captures at 412 × 732 and 1920 × 1080 logical displays. The font and the sizes
+and places of texts no longer follow the app but the website, see
+[the client's README](../modern/README.md#differences-from-the-original).
 
 ## Name entry
 
@@ -138,9 +140,7 @@ browser and device. Landscape now has retained native captures from a
   vertical scrolling and the client handles horizontal adjustment. Keyboard
   and accessibility changes use the range input.
 - Settings uses Dogfield's saved audio, language and account actions.
-  Dogfield omits the Flutter package licenses screen. The mobile shell ships
-  the Android 15 Roboto Regular font converted to WOFF2 with its regular
-  width and upright axes fixed.
+  Dogfield omits the Flutter package licenses screen.
 - Bible screenshots covered the index, all ten categories and item previews
   at 412 × 732 and 1920 × 1080. The browser test covers pinned details while
   scrolling, guardian selection and rates, rotation and the language picker.

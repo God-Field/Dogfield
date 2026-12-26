@@ -1,7 +1,6 @@
 import type { Random } from '../random.ts';
-import type { DuelRecord, Game, Room } from '../types.ts';
+import type { DuelRecord, Game, Room, StartUser } from '../types.ts';
 import type { Store } from '../store.ts';
-import { startBattle } from '../battle/battle.ts';
 import { generateAiNames } from './bot-names.ts';
 
 /**
@@ -75,122 +74,161 @@ export function duelWinnerGain(
   );
 }
 
+export interface QueuedUser {
+  userId: string;
+  name: string;
+  /** Stored rating in this mode. The client shows 1500 more. */
+  rating: number;
+}
+
+/** How a mode with the `duel` base matches players. The defaults are those of Royal Duel. */
+export interface Matchmaking {
+  /** The game starts once this many players wait together. 2 by default. */
+  players?: number;
+  /** False removes ratings, records and the ranking. */
+  rated?: boolean;
+  /** Decides whether a player can join others who wait. Ratings decide by default. */
+  canMatch?(joining: QueuedUser, waiting: readonly QueuedUser[]): boolean;
+  /** Fills the empty places with bots this long after the first player came. */
+  botsAfterSeconds?: number;
+  /** How long clients wait before they leave the queue. 10 by default, or 5 more than `botsAfterSeconds`. */
+  waitSeconds?: number;
+  /** The Apocalypse. 150 by default. */
+  tiebreakGF?: number | null;
+}
+
+export const recordPath = (mode: string, userId: string): string =>
+  mode === 'duel' ? `records/${userId}` : `modeRecords/${mode}/${userId}`;
+
+export const playerDataPath = (mod: string, userId: string): string => `playerData/${mod}/${userId}`;
+
+/** The last player of a finished game, or the whole team of the last ones. */
+export function winningPlayers(game: Game): Game['players'] {
+  const survivor = game.players.find((player) => !player.dead);
+  return survivor === undefined ? [] : game.players.filter((player) =>
+    player.id === survivor.id || Boolean(player.team && player.team === survivor.team));
+}
+
 /**
  * Official duel updates are exactly zero-sum: one gain is computed for the
  * winner and the loser receives its negation. A win by an auto-played seat
  * leaves both gains at zero, while the games are still counted.
+ *
+ * Modes with more players use the average rating of each side. Losing to a bot
+ * that never was a player costs rating too, or it could only go up.
  */
 export function applyDuelRatingGains(game: Game): void {
-  const winner = game.players.find((player) => !player.dead);
-  const loser =
-    winner === undefined
-      ? undefined
-      : game.players.find((player) => player.id !== winner.id);
-  const gains = new Map<number, number>();
-  if (winner !== undefined && loser !== undefined && !winner.isBot) {
-    const winnerGain = duelWinnerGain(
-      winner.rating ?? 0,
-      loser.rating ?? 0,
-    );
-    gains.set(winner.id, winnerGain);
-    gains.set(loser.id, -winnerGain);
-  }
+  const winners = winningPlayers(game);
+  const losers = game.players.filter((player) => !winners.includes(player));
+  const averageRating = (players: Game['players']) =>
+    players.reduce((sum, player) => sum + (player.rating ?? 0), 0) / players.length;
+  const isCounted = losers.length > 0 && winners.some((player) => !player.isBot || !player.userId);
+  const gain = isCounted
+    ? duelWinnerGain(averageRating(winners), averageRating(losers))
+    : 0;
   for (const player of game.players) {
-    player.ratingGain = gains.get(player.id) ?? 0;
+    player.ratingGain = winners.includes(player) ? gain : -gain || 0;
   }
 }
 
-export function recordDuel(store: Store, game: Game): void {
+export function recordDuel(store: Store, game: Game, mode = 'duel'): void {
   applyDuelRatingGains(game);
   for (const player of game.players) {
-    const opponent = game.players.find(
-      (candidateOpponent) => candidateOpponent.id !== player.id,
-    )!;
-    const previousRecord: Partial<DuelRecord> =
-      store.get<DuelRecord>(`records/${player.userId}`) ?? {};
-    store.set(`records/${player.userId}`, {
+    if (!player.userId) {
+      continue;
+    }
+    const path = recordPath(mode, player.userId);
+    const previousRecord: Partial<DuelRecord> = store.get<DuelRecord>(path) ?? {};
+    store.set(path, {
       userName: player.name,
       rating: (previousRecord.rating ?? 0) + (player.ratingGain ?? 0),
       gameCount: (previousRecord.gameCount ?? 0) + 1,
-      matchedUserIds: [opponent.userId],
+      matchedUserIds: game.players
+        .filter((opponent) => opponent.id !== player.id && opponent.userId)
+        .map((opponent) => opponent.userId!),
       updatedAt: new Date().toISOString(),
       rankingExpireAt: new Date(Date.now() + 86400000).toISOString(),
     });
   }
-  const rankedUsers = [...store.recordDocuments()]
+  const prefix = recordPath(mode, '');
+  const rankedUsers = [...store.recordDocuments(prefix)]
     .map(([path, duelRecord]) => ({
-      userId: path.slice(8),
+      userId: path.slice(prefix.length),
       ...duelRecord,
     }))
     .sort(
       (firstRecord, secondRecord) => secondRecord.rating - firstRecord.rating,
     );
-  store.set('rankings/duel', {
+  store.set(`rankings/${mode}`, {
     records: rankedUsers,
   });
 }
 
 /**
- * Joins the first waiting duel room, in store order, whose player can be
- * paired with the joining user under canMatchDuel. Eligible rooms are not
- * ranked by rating closeness.
+ * Finds the first waiting room, in store order, whose players accept the
+ * joining one. Eligible rooms are not ranked by rating closeness.
  */
-export function matchDuel(
+export function findQueueRoom(
   store: Store,
+  mode: string,
   userId: string,
-  userName: string,
-  language: string,
-  random: Random,
+  name: string,
+  { players = 2, rated = true, canMatch, waitSeconds }: Matchmaking = {},
+  isWaiting: (path: string, userId: string) => boolean = () => true,
 ): { roomId: string; room: Room } | null {
-  const joiningRating =
-    store.get<DuelRecord>(`records/${userId}`)?.rating ?? 0;
+  const queued = (id: string, userName: string): QueuedUser => ({
+    userId: id,
+    name: userName,
+    rating: store.get<DuelRecord>(recordPath(mode, id))?.rating ?? 0,
+  });
+  const joining = queued(userId, name);
+  const accepts = canMatch ?? ((joiningUser, waiting) =>
+    !rated || waiting.every((user) => canMatchDuel(user.rating, joiningUser.rating)));
+  // Added modes also skip rooms that clients would have left.
+  const oldest = waitSeconds === undefined ? -Infinity : Date.now() - (waitSeconds + 5) * 1000;
   for (const [path, room] of store.roomDocuments()) {
     if (
-      !path.startsWith('modes/duel/rooms/') ||
+      !path.startsWith(`modes/${mode}/rooms/`) ||
       room.game ||
-      room.users.length !== 1 ||
-      room.users[0].id === userId
+      room.users.length === 0 ||
+      room.users.length >= players ||
+      Date.parse(room.updatedAt ?? '') < oldest ||
+      room.users.some((user) => user.id === userId || !isWaiting(path, user.id))
     ) {
       continue;
     }
-    const waitingRating =
-      store.get<DuelRecord>(
-        `records/${room.users[0].id}`,
-      )?.rating ?? 0;
-    if (!canMatchDuel(waitingRating, joiningRating)) {
-      continue;
+    if (accepts(joining, room.users.map((user) => queued(user.id, user.name)))) {
+      return { roomId: path.split('/')[3], room };
     }
-    const roomId = path.split('/')[3];
-    const matchedUser: Room['users'][number] = {
-      id: userId,
-      name: userName,
-    };
-    room.users.push(matchedUser);
-    // The room is shared by both clients. Each seat's alias uses its opponent's
-    // queue language and stays fixed on the game player for the whole match.
-    const waitingLanguage = store.rooms.get(path)?.duelQueueLanguage ?? 'en';
-    const reservedNames = room.users.map((user) => user.name);
-    const [waitingAlias] = generateAiNames(1, reservedNames, language, random);
-    const [joiningAlias] = generateAiNames(
-      1, [...reservedNames, waitingAlias], waitingLanguage, random,
-    );
-    room.game = startBattle(
-      room.users.map((user) => ({
-        userId: user.id,
-        name: user.name,
-        alias: user.id === userId ? joiningAlias : waitingAlias,
-        rating:
-          store.get<DuelRecord>(`records/${user.id}`)?.rating ?? 0,
-      })),
-      {
-        random,
-        tiebreakGF: 150,
-      },
-    );
-    return {
-      roomId,
-      room,
-    };
   }
   return null;
+}
+
+/**
+ * Lists the players of a full queue room. The room is shared by all clients, so
+ * each seat's alias uses the queue language of the next player and stays fixed
+ * on the game player for the whole match.
+ */
+export function queuedPlayers(
+  store: Store,
+  mode: string,
+  { users }: Room,
+  languages: Readonly<Record<string, string>>,
+  rated: boolean,
+  random: Random,
+): StartUser[] {
+  const names = users.map((user) => user.name);
+  return users.map((user, index) => {
+    const reader = users[(index + 1) % users.length];
+    const [alias] = generateAiNames(1, names, languages[reader.id] ?? 'en', random);
+    names.push(alias);
+    return {
+      userId: user.id,
+      name: user.name,
+      alias,
+      ...(rated
+        ? { rating: store.get<DuelRecord>(recordPath(mode, user.id))?.rating ?? 0 }
+        : {}),
+    };
+  });
 }

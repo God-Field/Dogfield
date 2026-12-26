@@ -1,16 +1,9 @@
 import './engine.test.mjs';
 import './centralization.test.mjs';
-import './elements.test.mjs';
 import './decode.test.mjs';
 import './i18n.test.mjs';
-import './game-page.test.mjs';
-import './mobile-ui.test.mjs';
-import './user-count.test.mjs';
-import './room-page.test.mjs';
-import './turn-timer.test.mjs';
+import './client.test.mjs';
 import './local-bridge.test.mjs';
-import './turn-action-queue.test.mjs';
-import './command-state.test.mjs';
 import './live-driver.test.mjs';
 import './exchange-analysis.test.mjs';
 
@@ -26,6 +19,7 @@ import '../server/tests/flash.test.mjs';
 import '../server/tests/interaction-evidence.test.mjs';
 import '../server/tests/log-oracle.test.mjs';
 import '../server/tests/magical-stick.test.mjs';
+import '../server/tests/presence.test.mjs';
 import '../server/tests/protocol-edge-cases.test.mjs';
 import '../server/tests/room-lifecycle.test.mjs';
 import '../server/tests/server.test.mjs';
