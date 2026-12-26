@@ -76,13 +76,15 @@ test('the built-in bot moves when the bot player fails or chooses an illegal mov
 
 test('mods can bring their own bot player', async () => {
   let calls = 0;
-  const own = { plays: () => true, decide: async (_path, state) => { calls++; return openBattle(state, new Random(3)).botCommand().command; } };
+  const seen = [];
+  const own = { plays: () => true, see: (_path, state) => { seen.push(state.updateCount); }, decide: async (_path, state) => { calls++; return openBattle(state, new Random(3)).botCommand().command; } };
   const { rooms, game, untilBot } = trainingRoom(undefined, { Rooms: class extends RoomService { botPlayerOf() { return own; } } });
   assert.ok(untilBot());
   const before = game().updateCount;
   rooms.advanceBotTurns();
   await settled();
   assert.deepEqual([calls, game().updateCount], [1, before + 1]);
+  assert.deepEqual(seen, Array.from({ length: before + 1 }, (_, index) => index + 1), 'it sees every state');
 });
 
 test('a decision that comes too late is not played', async () => {

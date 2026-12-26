@@ -230,7 +230,7 @@ export class RoomService {
     }
     this.store.set(path, room);
     this.store.save();
-    if (room.game && this.botPlayer?.see) {
+    if (room.game) {
       this.botPlayerOf(room, mode)?.see?.(path, structuredClone(room.game));
     }
   }
