@@ -4,7 +4,7 @@ A mod is a folder in `mods/`. It can add cards, curses, elements, guardians, cat
 
 | Path | Purpose |
 | --- | --- |
-| `mod.json` | Required, may be `{}`. Fields: `name`, `description`, `listed`, `requires` (mod IDs that load first), `onlyInOwnModes` |
+| `mod.json` | Required, may be `{}`. Fields: `name`, `description`, `category` (`cards`, `rules` or `players`, its heading on the Mods screen of rooms), `listed`, `requires` (mod IDs that load first), `onlyInOwnModes` |
 | `data.json` | Content without code |
 | `server.ts` | The same content in TypeScript, plus code for what data cannot do |
 | `style.css` | Colors and layout of the [interface](../modern/README.md) |

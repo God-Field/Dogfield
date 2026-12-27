@@ -62,10 +62,14 @@ export interface ModSetting {
 /** Values by mod ID and setting ID. */
 export type SettingValues = Record<string, Record<string, any>>;
 
+/** The headings of the Mods screen, in this order. */
+export const modCategories = ['cards', 'rules', 'players'] as const;
+
 export interface ModInfo {
   id: string;
   name: string;
   description: string;
+  category?: typeof modCategories[number];
   /**
    * Who turns it on: the owner of a room, or for a mod that only changes the interface each player in the settings.
    * Nobody does for one that only adds modes, which counts wherever it is loaded, and for one that

@@ -337,6 +337,22 @@ describe('interfaces of mods', {concurrency: 4}, () => {
       assert.deepEqual(app.errors, []);
     }
   });
+  test('the mods of a room have headings, unless there is only one', async t => {
+    const rules = '{"rules": {"startingHp": 50}}', mod = (id, category) => ({[`${id}/mod.json`]: JSON.stringify({name: id, category}), [`${id}/data.json`]: rules});
+    const list = async (files, mode = 'Hidden Melee') => {
+      const app = await open(t, desktop, {mods: await loadMods(await folder(t, files))}), {page} = app;
+      await choose(page, mode);
+      await press(page, 'Chant');
+      await press(page, /^Mods \(/);
+      const found = await page.locator('.mod-list :is(h3, .mod > fieldset span)').allInnerTexts();
+      assert.deepEqual(app.errors, []);
+      return found;
+    };
+    assert.deepEqual(await list({...mod('a'), ...mod('b', 'players'), ...mod('c', 'cards'), ...mod('d', 'cards')}), ['Cards', 'c', 'd', 'Players', 'b', 'Other', 'a']);
+    assert.deepEqual(await list({...mod('a', 'rules'), ...mod('b', 'rules')}), ['a', 'b']);
+    const own = {'_default/own/mod.json': '{"name": "own", "onlyInOwnModes": true}', '_default/own/data.json': '{"settings": {"hp": {"default": 5}}, "modes": {"own": {"name": "Own", "base": "private"}}}'};
+    assert.deepEqual(await list({...own, ...mod('a', 'rules'), ...mod('b', 'cards')}, 'Own'), ['own', 'Cards', 'b', 'Rules', 'a'], 'the mode comes first');
+  });
   test('no menu has a mod that is not listed', async t => {
     const manifest = '{"listed": false}', mode = '{"modes": {"MODE": {"name": "MODE", "base": "private"}}}';
     const app = await open(t, desktop, {mods: await loadMods(await folder(t, {

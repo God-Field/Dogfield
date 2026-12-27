@@ -1,6 +1,6 @@
 import { ruleNumbers } from '../../src/domain/rules.ts';
 import { engine, itemCatalog } from '../engine.ts';
-import { cardKey } from '../../src/domain/mod-content.ts';
+import { cardKey, modCategories } from '../../src/domain/mod-content.ts';
 import type { Reference, Schema } from './check.ts';
 import { amountOperations, groups, nameOperations, operationNames, triggers } from './effects.ts';
 
@@ -215,6 +215,7 @@ export const manifestSchema = forFile('mod.json of a Dogfield mod', object('What
   $schema: text('This file'),
   name: text('Its name in English'),
   description: text('What it does, in English'),
+  category: { enum: modCategories, type: 'string', description: 'Its heading on the Mods screen of rooms. Without one it comes last, under Other' },
   listed: { type: 'boolean', description: 'False for a mod without a switch in any menu: always on in mods/_default, otherwise only where another mod requires it' },
   requires: list({ type: 'string' }, 'IDs of mods that have to load first'),
   onlyInOwnModes: { type: 'boolean', description: 'True for a mod that does nothing outside the modes it adds, so that other rooms do not list it' },

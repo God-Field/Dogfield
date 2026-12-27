@@ -13,7 +13,7 @@ export interface ModFiles extends Omit<ModInfo, 'settings' | 'chosenBy'> {
   settings?: Record<string, unknown>;
 }
 
-type Manifest = Partial<Pick<ModInfo, 'name' | 'description' | 'requires'>> & { listed?: boolean; onlyInOwnModes?: boolean };
+type Manifest = Partial<Pick<ModInfo, 'name' | 'description' | 'category' | 'requires'>> & { listed?: boolean; onlyInOwnModes?: boolean };
 
 export const readJson = (path: string): any => {
   try {
@@ -83,10 +83,10 @@ export function findMods(directory = fileURLToPath(new URL('../mods', import.met
     if (!defaults.includes(id) && !others.includes(id)) {
       throw new Error(path.length > 0 ? `mods/${path.at(-1)}/mod.json: requires "${id}", which is not in ${directory}` : `Mod "${id}" is not in ${directory}`);
     }
-    const { name = id, description = '', requires = [], onlyInOwnModes = false, listed: isListed = true } = manifest(id);
+    const { name = id, description = '', category, requires = [], onlyInOwnModes = false, listed: isListed = true } = manifest(id);
     requires.forEach((required) => add(required, [...path, id]));
     if (found.has(id)) return;
-    found.set(id, { id, directory: resolve(folder(id)), isDefault: defaults.includes(id), isListed, name, description, requires, onlyInOwnModes, settings: settings[id] });
+    found.set(id, { id, directory: resolve(folder(id)), isDefault: defaults.includes(id), isListed, name, description, category, requires, onlyInOwnModes, settings: settings[id] });
     checkFiles(found.get(id)!);
   };
   wanted.forEach((id) => add(id, []));

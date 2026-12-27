@@ -6,7 +6,7 @@ import {Button} from '../components/controls';
 import {RoomButton} from './RoomButtons';
 import {Fit} from '../components/Fit';
 import {
-  addedModes, callCloudFunction, chooseMenuMode, choosePlayerMods, currentSetup, enabledMods, loadedMods, menuModes, modOfMode, modText, playerChoice, playSound,
+  addedModes, callCloudFunction, chooseMenuMode, choosePlayerMods, currentSetup, enabledMods, loadedMods, menuModes, modCategories, modOfMode, modText, playerChoice, playSound,
   roomAction, sounds, state, type ModInfo, type ModSetting, type RoomChoice,
 } from '../platform';
 import type {Room} from './room';
@@ -23,6 +23,14 @@ export function ModsButton({room}: {room: Room}) {
   return <RoomButton class="mods-button" action={() => openDialog({label: 'Mods', keepUnderBible: true, content: () => <ModSettings room={room}/>})}>
     Mods ({mods.filter(({id}) => on.includes(id)).length})
   </RoomButton>;
+}
+
+/** The mod of the mode comes first, and then the headings with the mods under each. A single heading says nothing. */
+function byCategory(mods: readonly ModInfo[]) {
+  const own = mods.filter(({chosenBy}) => chosenBy === 'mode'), others = mods.filter(mod => !own.includes(mod));
+  const groups = [...modCategories, undefined].map(category => ({title: ownText(category ?? 'other'), mods: others.filter(mod => mod.category === category)}))
+    .filter(({mods}) => mods.length > 0);
+  return [{title: null, mods: own}, ...groups.length > 1 ? groups : [{title: null, mods: others}]];
 }
 
 type Value = number | boolean | string;
@@ -73,7 +81,7 @@ export function ModList({mods, choice, required = [], isFixed, change}: {
 }) {
   const {mods: on, settings} = choice;
   return <fieldset class="mod-list" disabled={isFixed}>
-    {mods.map(({id, name, description, settings: known}) => {
+    {byCategory(mods).map(({title, mods}) => [title && <h3 key={title}>{title}</h3>, mods.map(({id, name, description, settings: known}) => {
       const text = (key: string, fallback: string) => modText(id, key) ?? fallback;
       const isOn = on.includes(id);
       return <Choice key={id} id={id} name={text('name', name)} about={text('description', description)} isOn={isOn} isFixed={required.includes(id)}
@@ -82,7 +90,7 @@ export function ModList({mods, choice, required = [], isFixed, change}: {
           value={settings[id]?.[key] ?? setting.default} optionName={option => text(`settings.${key}.${option}`, option)} isFixed={isFixed}
           change={value => change({mods: on, settings: {...settings, [id]: {...settings[id], [key]: value}}})}/>)}</div>}
       </Choice>;
-    })}
+    })])}
   </fieldset>;
 }
 

@@ -36,7 +36,7 @@ export {
 export {
   addedModes, addsMode, areModsOff, chooseMenuMode, choosePlayerMods, enterRoomSetup, loadedMods, menuModes, modOfMode, modText, reloadIfModsChanged,
 } from '../../src/mods';
-export {changesOf, enabledMods, withChanges, type ModInfo, type ModSetting, type RoomChoice, type RoomSetup} from '../../src/domain/mod-content';
+export {changesOf, enabledMods, modCategories, withChanges, type ModInfo, type ModSetting, type RoomChoice, type RoomSetup} from '../../src/domain/mod-content';
 export {asMap, toInteropObject} from '../../src/shared/collections';
 
 export {
