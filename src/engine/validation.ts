@@ -100,7 +100,7 @@ export function canApplyCommand(
   switch (initial.ability) {
     case 'discard':
     case 'sacrifice':
-      return candidate.category !== CategoryWeapons && !nonTargetActions.has(candidate.ability);
+      return listsCard(candidate.combinesWith ?? [], initial) ?? (candidate.category !== CategoryWeapons && !nonTargetActions.has(candidate.ability));
     case 'sell':
       return selected.length === 1
         && !context.candidateHasSelectionOverlay

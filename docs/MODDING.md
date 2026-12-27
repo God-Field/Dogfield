@@ -156,7 +156,7 @@ Data also cannot remember anything between moments, other than through curses an
 }
 ```
 
-The first card decides the kind of the command. Attacks only go with attacks, and add their ATK, element and `hit` effects. Other cards only go with ones for the same target, and take effect one after another. Trades, and cards that call a phenomenon, stay alone. All miracles cost their MP.
+The first card decides the kind of the command. Attacks only go with attacks, and add their ATK, element and `hit` effects. Other cards only go with ones for the same target, and take effect one after another. Trades, and cards that call a phenomenon, stay alone. All miracles cost their MP. `"combinesWith": ["trade/discard"]` lets players discard a card that they normally cannot, such as a weapon.
 
 **What a card defends against.** `defendsAgainst` lists the only attacks that a card can be played against, by their first card and whatever their element. That can also be a card that takes no HP, such as `"trade/sell"`, `"trade/buy"` or `"miracles/wind"`. Its `defend` effects run after the sale, or before the offer of a Buy. `["*", "!trade/*"]` is every attack but trades.
 

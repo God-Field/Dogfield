@@ -462,6 +462,10 @@ test('a card says what it can be played together with', () => {
   assert.deepEqual(partners(all, ['miracles/treasure'], some), [spring, 'miracles/tone']);
   assert.deepEqual(partners(all, [wind], some), [wind]);
   assert.deepEqual(partners(all, [sale], some), []);
+  const discard = 'trade/discard', sword = 'weapons/god-sword';
+  assert.deepEqual(partners(usual, [discard], [sword, spring]), [spring]);
+  const loose = open(loadData({ patches: { [sword]: { combinesWith: [discard] }, [spring]: { combinesWith: [`!${discard}`] } } }));
+  assert.deepEqual(partners(loose, [discard], [sword, spring]), [sword]);
   const apart = open(loadData({ patches: { [meteor]: { combinesWith: ['!*'] } } }));
   assert.deepEqual(partners(apart, ['weapons/god-sword'], some), []);
 });
