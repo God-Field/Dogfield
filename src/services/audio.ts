@@ -90,9 +90,12 @@ export function applyMuteSetting(): void {
   settings.volume = state.volume === defaultVolume ? null : state.volume;
   settings.saveSettings();
 }
+/** Where a sound comes from. Mods can have others. */
+let sourceOf = (name: string): string => `/audio/${name}.mp3`;
+export const setSoundSource = (change: (original: typeof sourceOf) => typeof sourceOf): void => { sourceOf = change(sourceOf); };
 export function createAudioElement(name: string): HTMLAudioElement {
   const audio = document.createElement('audio');
-  audio.src = `/audio/${name}.mp3`;
+  audio.src = sourceOf(name);
   return audio;
 }
 export function playSound(name: string): void {

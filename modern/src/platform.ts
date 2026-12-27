@@ -17,7 +17,7 @@ export {
 } from '../../src/services/firebase';
 export {cloudFunction, firestoreDocument, roomAction} from '../../src/services/protocol';
 export {
-  applyMuteSetting, initializeVolumeControls, maxVolume, playSound, preloadAllSounds, preloadSound, sounds,
+  applyMuteSetting, initializeVolumeControls, maxVolume, playSound, preloadAllSounds, preloadSound, setSoundSource, sounds, type SoundName,
   volumeStep, volumeSteps,
 } from '../../src/services/audio';
 export * from '../../src/domain/enums';
