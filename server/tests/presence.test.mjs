@@ -266,6 +266,20 @@ test('Training can be resumed for a while', (t) => {
   assert.equal(store.get(path), null);
 });
 
+test('Training ends when the player abandons it, and nobody else can end it', (t) => {
+  const { rooms, store } = openRooms(t);
+  for (const isStarted of [false, true]) {
+    const { roomId } = rooms.invoke('create-room', 'a', { mode: 'training', userName: 'a' }), payload = { mode: 'training', roomId };
+    if (isStarted) rooms.invoke('start-game', 'a', { ...payload, playerCount: 2, lang: 'en' });
+    rooms.invoke('leave-room', 'b', payload);
+    assert.ok(store.get(rooms.path('training', roomId)));
+    rooms.invoke('leave-room', 'a', payload);
+    assert.equal(store.get(rooms.path('training', roomId)), null);
+    assert.equal(store.rooms.get(rooms.path('training', roomId)), undefined);
+  }
+  rooms.advanceBotTurns();
+});
+
 test('after a start of the server, players have the usual time to connect', (t) => {
   const { store, pass, path } = openPrivateRoom(t, 'a', 'b');
   const rooms = new RoomService(store);

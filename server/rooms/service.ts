@@ -335,6 +335,11 @@ export class RoomService {
       }
       switch (action) {
         case 'leave-room':
+          // Nobody else is in a training.
+          if (base === 'training') {
+            this.deleteRoom(path);
+            return null;
+          }
           this.removeMember(room, mode, userId);
           break;
         case 'keep-alive':

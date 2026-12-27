@@ -5,7 +5,7 @@ import {
   type GameMode, type RoomSetup, type RoomState, type RoomUser,
 } from '../platform';
 import {isTouch} from '../design/layout';
-import {closeDialog, handleBack, openMode} from '../app/navigation';
+import {closeDialog, handleBack, leaveRoom, openMode} from '../app/navigation';
 import {dialog, isRestoringRoom, page, userName} from '../app/store';
 import {Battle} from '../battle/battle';
 import {Chat} from '../chat/chat';
@@ -152,7 +152,10 @@ export class Room {
       this.isLeaving = true;
       return this.send(roomAction.leaveRoom);
     }
-    if (!this.mode.isQueue) return openMode(this.mode);
+    if (!this.mode.isQueue) {
+      openMode(this.mode);
+      return leaveRoom(this.mode, this.id);
+    }
     const battle = this.battle.value;
     if (!battle) {
       if (this.isLeaving) return;

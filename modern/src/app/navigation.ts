@@ -1,7 +1,7 @@
 import {effect} from '@preact/signals';
 import {
   callCloudFunction, cloudFunction, deleteFirebaseUser, getFirebaseUserId, getSettings, preloadAllSounds,
-  reloadIfModsChanged, signInAnonymously, playSound, preloadSound, sounds, type GameMode, type Language,
+  reloadIfModsChanged, roomAction, signInAnonymously, playSound, preloadSound, sounds, type GameMode, type Language,
 } from '../platform';
 import {isTouch} from '../design/layout';
 import {preloadGameArtwork} from '../design/artwork';
@@ -66,13 +66,21 @@ export function openStart(): void {
   show({name: 'menu'});
 }
 
+/** Tells the server and goes on. The official one refuses this in Training. */
+export function leaveRoom(mode: GameMode, roomId: string): void {
+  callCloudFunction(roomAction.leaveRoom, new Map([['mode', mode.key], ['roomId', roomId]])).catch(() => {});
+}
+
 export async function createRoom(mode: GameMode, password?: string, language?: Language): Promise<void> {
   const payload = new Map<string, unknown>([['mode', mode.key], ['userName', userName.value]]);
   if (password !== undefined) payload.set('password', password);
   if (language !== undefined) payload.set('lang', language.key);
   Object.entries(rememberedMods(mode) ?? {}).forEach(([key, value]) => payload.set(key, value));
-  const roomId = (await callCloudFunction(cloudFunction.createRoom, payload)).get('roomId');
-  if (typeof roomId === 'string') openMode(mode, roomId);
+  const from = page.value, roomId = (await callCloudFunction(cloudFunction.createRoom, payload)).get('roomId');
+  if (typeof roomId !== 'string') return;
+  // Whoever went somewhere else in the meantime does not want it any more.
+  if (page.value === from) openMode(mode, roomId);
+  else leaveRoom(mode, roomId);
 }
 
 export function openDialog(next: Dialog): void { dialog.value = next; }

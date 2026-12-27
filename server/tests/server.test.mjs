@@ -192,7 +192,6 @@ test('training rejects lobby actions and starts server-controlled players', () =
   };
   for (const action of [
     'join-room',
-    'leave-room',
     'keep-alive',
     'make-entry',
     'cancel-entry',

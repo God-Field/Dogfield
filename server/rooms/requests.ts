@@ -111,7 +111,8 @@ export function requireModeAction(mode: string, action: string): void {
   }
   if (mode === 'training') {
     requireValue(
-      ['start-game', 'submit-command', 'reset-game', 'set-mods'].includes(action),
+      // The official server knows no `leave-room` here, and keeps the games that players abandon.
+      ['start-game', 'submit-command', 'reset-game', 'set-mods', 'leave-room'].includes(action),
     );
   }
   if (mode === 'duel') {

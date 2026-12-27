@@ -461,6 +461,22 @@ const checks = {
     await button(page, 'Fight').waitFor();
   },
 
+  'whoever goes back while a room opens stays out of it': async t => {
+    const app = await open(t, desktop), {page} = app;
+    let answer;
+    await page.route('**/create-room', async route => { await new Promise(resolve => { answer = resolve; }); await route.continue(); });
+    await press(page, /Training/);
+    await becomes(() => !!answer, true);
+    await back(page);
+    await page.locator('.mode-card').first().waitFor({state: 'detached'});
+    const left = page.waitForResponse(response => response.url().endsWith('/leave-room'));
+    answer();
+    assert.equal((await left).status(), 200);
+    assert.equal([...app.store.roomDocuments()].length, 0);
+    assert.equal(await page.locator('.training').count(), 0);
+    assert.deepEqual(app.errors, []);
+  },
+
   'a battle goes on in a hidden tab': async t => {
     const app = await open(t, desktop), {page} = app, {page: other} = await visit(t, desktop, app, {name: 'Opponent'}), players = [page, other];
     const turnHidden = isHidden => players.map(one => one.evaluate(isHidden => {

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {boxes, desktop, enterRoom, open, overlap, person, phone, press, put, rest, slot} from './helpers.mjs';
+import {becomes, boxes, desktop, enterRoom, open, overlap, person, phone, press, put, rest, slot} from './helpers.mjs';
 
 test('every screen fits windows from a small phone to a wall', {concurrency: true}, async t => {
   const windows = [[320, 568, true], [412, 732, true], [600, 960, true], [568, 320, true], [932, 430, true], [1180, 820, true], [640, 480], [1024, 600], [1920, 1080], [3440, 1440]];
@@ -219,5 +219,6 @@ test('leaving a battle asks first', async t => {
   await page.getByRole('dialog').waitFor();
   await press(page, 'Abandon the Battle');
   await page.getByRole('button', {name: /Royal Duel/}).waitFor();
+  await becomes(() => app.store.get(path), null, 'the server forgets it at once');
   assert.deepEqual(app.errors, []);
 });
