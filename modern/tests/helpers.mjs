@@ -39,12 +39,12 @@ export async function visit(t, {width, height, touch = false}, local, {name = 'P
   page.on('console', message => { if (message.type() === 'error') logs.push(message.text()); });
   await page.goto(`http://127.0.0.1:${local.server.server.address().port}/${query}`);
   await page.locator('input:visible').first().press('Enter');
-  await page.getByRole('button', {name: /Training/}).waitFor();
+  await page.getByRole('button', {name: /^Training/}).waitFor();
   return {page, errors, logs};
 }
 export const press = (page, name) => page.getByRole('button', {name}).filter({visible: true}).first().click();
 export const enterRoom = async (app, mode) => {
-  await press(app.page, mode === 'training' ? /Training/ : /Hidden Melee/);
+  await press(app.page, mode === 'training' ? /^Training/ : /Hidden Melee/);
   if (mode === 'private') await press(app.page, 'Chant');
   await app.page.getByRole('button', {name: 'Start Battle'}).waitFor();
   return [...app.store.roomDocuments()].find(([path]) => path.split('/')[1] === mode)[0];
