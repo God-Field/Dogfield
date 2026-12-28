@@ -468,6 +468,7 @@ test('a card says what it can be played together with', () => {
   assert.deepEqual(partners(loose, [discard], [sword, spring]), [sword]);
   const apart = open(loadData({ patches: { [meteor]: { combinesWith: ['!*'] } } }));
   assert.deepEqual(partners(apart, ['weapons/god-sword'], some), []);
+  assert.deepEqual(partners(apart, [discard], [sword, meteor]), [meteor], 'a card that is played alone can still be discarded');
 });
 
 test('cards that are played together all count and cost', () => {
