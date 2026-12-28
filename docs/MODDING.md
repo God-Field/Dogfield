@@ -373,7 +373,7 @@ Styles read them from attributes, `data-<mod>-<setting>`, and `client.tsx` from 
 
 `<html data-layout>` is `desktop`, `portrait` or `landscape`. Sizes are in the pixels of the original's stage, which fits itself to the window.
 
-**Code.** `client.tsx` exports up to six things. The interface is made of [Preact](https://preactjs.com) components:
+**Code.** `client.tsx` exports up to seven things. The interface is made of [Preact](https://preactjs.com) components:
 
 ```tsx
 import { MiraclesButton } from '#modern/battle/RosterView.tsx';
@@ -399,6 +399,7 @@ export default {
 | `events` | What a battle shows for an event. `server.ts` sends one with `this.emit('my-mod:wave')`. The handler gets `(event, battle, next)`, and the battle waits for it. For an original event such as `gift`, `next()` plays it as usual |
 | `bible` | Pages of the Bible. Their names are texts of the mod |
 | `screens` | Whole pages between the two bars |
+| `sounds` | Other files for the sounds of the game, such as `{[sounds.click]: '/audio/my-click.mp3'}` |
 
 Every component in a `.tsx` file of [`modern/src/`](../modern/src) can be changed. To find one, search there for the class that the browser's inspector shows. `mods/api` has what most mods need, and other files can be imported too.
 

@@ -2,7 +2,7 @@ import {effect} from '@preact/signals';
 import {Component, options, type ComponentChildren, type ComponentType} from 'preact';
 import {page} from '../app/store';
 import type {Battle} from '../battle/battle';
-import {addsMode, isModOn, modSettings, type BattleEvent} from '../platform';
+import {addsMode, isModOn, modSettings, setSoundSource, type BattleEvent, type SoundName} from '../platform';
 
 type Play = () => Promise<void>;
 
@@ -16,6 +16,8 @@ export interface ClientMod {
   bible?: Record<string, ComponentType>;
   /** Pages between the bars. One with the name of a mode opens for that mode, and `open` of `modTools` opens the others. */
   screens?: Record<string, ComponentType<any>>;
+  /** Other files for the sounds of the game, by name. */
+  sounds?: Partial<Record<SoundName, string>>;
   /** What players can press before a battle, beside the Mods button. Made with `RoomButton`, so that all of them fit. */
   roomButtons?: readonly ComponentType[];
   /** The same in the top bar, beside the Bible. Made with `BarButton`. */
@@ -71,6 +73,7 @@ options.vnode = vnode => {
 
 export function addClientMods(mods: readonly LoadedClientMod[]): void {
   loaded = mods;
+  setSoundSource(original => name => activeMods().map(({client}) => client?.sounds?.[name as SoundName]).filter(Boolean).at(-1) ?? original(name));
   for (const {id, client} of mods) for (const change of client?.views ?? []) {
     try {
       addChange(id, change);
