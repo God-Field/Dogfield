@@ -228,7 +228,7 @@ Move the folder, or link it: `ln -s ../storm mods/_default/storm`. If a mod is i
 { "house-rules": { "startingHp": 50 } }
 ```
 
-**Modes in Settings.** Players add the other modes to their own menu there, and hide those they do not want. The browser remembers it. It only changes the menu: a room of a hidden mode still works.
+**Modes in Settings.** Players add the other modes to their own menu there, and hide those they do not want. The browser remembers it. It only changes the menu: a room of a hidden mode still works. The three original modes always stay, unless a mod sets `originalModes.canHide`, as `hide-original-modes` in Dogfield-mods does.
 
 A mod is always on in the modes it adds. Turning a mod on also turns on the ones it requires. What a mod has decides who turns it on:
 

@@ -34,7 +34,7 @@ export {
   categoryNotes, curseDescription, curseGroups, guardianRows, highlightElements, itemGroups, itemRate, referenceNote, shownElements,
 } from '../../src/reference/catalog';
 export {
-  addedModes, addsMode, areModsOff, chooseMenuMode, choosePlayerMods, enterRoomSetup, loadedMods, menuModes, modOfMode, modText, reloadIfModsChanged,
+  addsMode, areModsOff, chooseMenuMode, choosePlayerMods, enterRoomSetup, loadedMods, menuModes, modOfMode, modText, optionalModes, originalModes, reloadIfModsChanged,
 } from '../../src/mods';
 export {changesOf, enabledMods, modCategories, withChanges, type ModInfo, type ModSetting, type RoomChoice, type RoomSetup} from '../../src/domain/mod-content';
 export {asMap, toInteropObject} from '../../src/shared/collections';

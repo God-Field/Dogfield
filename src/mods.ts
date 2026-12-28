@@ -103,9 +103,13 @@ export function choosePlayerMods(choice: RoomChoice): void {
 /** The menu has the modes of mods that are on by default until the player hides them, and others once the player adds them. */
 const modInfoOf = ({key}: GameMode) => content.mods.find(({id}) => id === modOfMode(key));
 const isInMenuAtFirst = (mode: GameMode): boolean => modInfoOf(mode)?.isDefault ?? true;
+/** Whether players can hide the original modes too, which a mod can allow. */
+export const originalModes = {canHide: () => false};
+const canHide = (mode: GameMode): boolean => modInfoOf(mode)?.isListed ?? originalModes.canHide();
 /** The modes that players can hide or add. */
-export const addedModes = (): GameMode[] => allGameModes.filter(mode => modInfoOf(mode)?.isListed);
-export const menuModes = (): GameMode[] => allGameModes.filter(mode => modOfMode(mode.key) === undefined || !areModsOff() && ((modInfoOf(mode)!.isListed ? getSettings().modes?.[mode.key] : undefined) ?? isInMenuAtFirst(mode)));
+export const optionalModes = (): GameMode[] => allGameModes.filter(canHide);
+export const menuModes = (): GameMode[] => allGameModes.filter(mode => areModsOff() ? modOfMode(mode.key) === undefined
+  : (canHide(mode) ? getSettings().modes?.[mode.key] : undefined) ?? isInMenuAtFirst(mode));
 export function chooseMenuMode(mode: GameMode, isShown: boolean): void {
   const settings = getSettings(), {[mode.key]: _, ...others} = settings.modes ?? {};
   settings.modes = isShown === isInMenuAtFirst(mode) ? others : {...others, [mode.key]: isShown};

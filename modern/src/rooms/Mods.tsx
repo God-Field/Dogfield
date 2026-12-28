@@ -6,7 +6,7 @@ import {Button} from '../components/controls';
 import {RoomButton} from './RoomButtons';
 import {Fit} from '../components/Fit';
 import {
-  addedModes, callCloudFunction, chooseMenuMode, choosePlayerMods, currentSetup, enabledMods, loadedMods, menuModes, modCategories, modOfMode, modText, playerChoice, playSound,
+  callCloudFunction, chooseMenuMode, choosePlayerMods, currentSetup, enabledMods, loadedMods, menuModes, modCategories, modOfMode, modText, optionalModes, playerChoice, playSound,
   roomAction, sounds, state, type ModInfo, type ModSetting, type RoomChoice,
 } from '../platform';
 import type {Room} from './room';
@@ -103,10 +103,10 @@ export function PlayerMods() {
   </div></section>;
 }
 
-/** The modes of mods that the player has in the menu. */
+/** The modes that the player has in the menu. */
 export function MenuModes() {
   const [shown, show] = useState(menuModes);
-  const modes = addedModes(), texts = state.translations;
+  const modes = optionalModes(), texts = state.translations;
   return modes.length > 0 && <section class="mod-settings player-mods" aria-label={ownText('modes')}><div>
     <h2>{ownText('modes')}</h2>
     <fieldset class="mod-list">
