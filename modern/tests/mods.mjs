@@ -207,6 +207,25 @@ describe('interfaces of mods', {concurrency: 4}, () => {
     await page.locator('.back').click();
     await becomes(sheets, 1);
   });
+  test('a mod has other sounds where it is on', async t => {
+    const mods = await loadFolder(t, {
+      'loud/mod.json': '{}',
+      'loud/client.tsx': `import {sounds} from '${source}/mods/api'; export default {sounds: {[sounds.click]: '/audio/start-game.mp3?loud'}};`,
+    });
+    const {page} = await open(t, desktop, {mods});
+    await page.evaluate(() => { HTMLMediaElement.prototype.play = async function () { window.played = this.src.split('/').at(-1); }; });
+    const enter = async () => {
+      await page.locator('input:visible').first().press('Enter');
+      return page.evaluate(() => window.played);
+    };
+    await page.locator('.back').click();
+    assert.equal(await enter(), 'start-game.mp3?loud');
+    await page.locator('.back').click();
+    await page.locator('.to-settings').click();
+    await page.locator('[data-mod="loud"] > fieldset input').uncheck();
+    await page.locator('.back').click();
+    assert.equal(await enter(), 'click.mp3');
+  });
   test('the menu has the styles of modes, and rooms of other modes do not', async t => {
     const app = await open(t, desktop, {mods: await loadSamples('', 'sample')}), {page} = app;
     const sheets = () => page.evaluate(() => document.adoptedStyleSheets.length);
