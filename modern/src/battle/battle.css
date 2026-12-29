@@ -14,6 +14,9 @@
 :root[data-layout="landscape"] .gauge { left: 10px; height: 15px; }
 :root[data-layout="portrait"] .gauge { height: 10px; }
 
+/* The pictures over the board are wider than an upright stage, which must not let the page scroll sideways. */
+:root[data-layout="portrait"] .battle { overflow-x: clip; }
+
 .battle-arena, .battle-lower { display: contents; }
 /* Held upright, the hand and the roster scroll under the board. */
 :root[data-layout="portrait"] .battle-lower { position: absolute; inset: var(--board-height) 0 0; display: flex; flex-direction: column; overflow: hidden auto; padding-bottom: 100px; overscroll-behavior: contain; scrollbar-width: none; }
