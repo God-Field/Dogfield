@@ -30,9 +30,14 @@
 .backdrop { position: absolute; inset: 0 0 calc(-1 * var(--bar)); background: center / cover; pointer-events: none; }
 
 :root[data-layout="desktop"] {
-  & #app { height: min(calc(var(--stage-height) + 2 * var(--bar) + 2 * var(--margin)), 100dvh); place-items: center; }
-  & #app { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-  & .shell { width: var(--stage-width); height: calc(var(--stage-height) + 2 * var(--bar)); transform: scale(var(--frame-scale)); }
+  --text-scale: var(--frame-scale);
+  & #app { height: min(calc(var(--stage-height) + 2 * var(--bar) + 2 * var(--margin)), 100dvh); }
+  /* Moved to the middle by the transform, because the layout would round its place. In full size it does stay on whole pixels, which are sharper. */
+  & .shell {
+    --step: clamp(.01px, (var(--frame-scale) - .999) * 1000px, 1px);
+    position: absolute; top: 0; left: 0; width: var(--stage-width); height: calc(var(--stage-height) + 2 * var(--bar));
+    transform: translate(round(50vw - var(--stage-width) / 2, var(--step)), round(min(var(--stage-height) + 2 * var(--bar) + 2 * var(--margin), 100dvh) / 2 - var(--stage-height) / 2 - var(--bar), var(--step))) scale(var(--frame-scale));
+  }
   & .shell-body { overflow: hidden; }
   & .backdrop { bottom: 0; }
 
@@ -63,7 +68,7 @@
   & .shell { width: 100%; height: 100%; }
   & .bar { z-index: 1; }
   & .shell-body { overflow: hidden auto; scrollbar-width: none; }
-  & .stage { display: grid; margin: auto; }
+  & .stage { position: absolute; top: 0; left: 0; display: grid; transform-origin: 0 0; }
   & .dialog-host { overflow: auto; touch-action: manipulation; }
   & .dialog-host > * { max-width: 100%; }
 

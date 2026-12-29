@@ -66,9 +66,9 @@
 
 /* A sideways phone: two rows under the arena, and the Discard card in the corner beside it. */
 :root[data-layout][data-compact] {
-  & :is(.hand, .trade-card) { zoom: var(--card-zoom); }
-  & .hand { top: calc(var(--hand-top) / var(--card-zoom)); left: calc(var(--hand-left) / var(--card-zoom)); }
-  & .trade-card { top: calc(var(--discard-top) / var(--card-zoom)); left: calc(var(--discard-left) / var(--card-zoom)); }
+  & :is(.hand, .trade-card) { scale: var(--card-zoom); transform-origin: 0 0; }
+  & .hand { top: var(--hand-top); left: var(--hand-left); }
+  & .trade-card { top: var(--discard-top); left: var(--discard-left); }
   /* It has no words, and must not cover the hand where they would be. */
   & .trade-card > .hand-card { height: var(--card); }
 }

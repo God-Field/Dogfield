@@ -191,6 +191,42 @@ test('another size of an upright window moves no card', async t => {
   assert.deepEqual(app.errors, []);
 });
 
+test('texts keep their place in every size of a window', {concurrency: true}, async t => {
+  const texts = '.board-badge .fit, .hand-card-label .fit, .fighter-name-text, .fighter-stat > *, .miracles-button .fit';
+  await Promise.all([{width: 518, height: 989}, {width: 740, height: 989}, {width: 844, height: 390, touch: true}].map(size => t.test(`${size.width} x ${size.height}`, async t => {
+    const app = await open(t, size), {page} = app, path = await enterRoom(app, 'training');
+    put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: [slot(1, 14), slot(2, 114)]}), person(2, 'Mia')]});
+    await page.locator('.hand').waitFor();
+    // Their middles, in design pixels from the corner of the stage.
+    const places = () => page.evaluate(texts => {
+      const stage = document.querySelector('.stage'), {x, y, width} = stage.getBoundingClientRect(), scale = width / stage.offsetWidth;
+      return [...document.querySelectorAll(texts)].map(text => {
+        // The words themselves: the box around them did keep its place when they did not.
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const box = range.getBoundingClientRect();
+        return [(box.x + box.width / 2 - x) / scale, (box.y + box.height / 2 - y) / scale];
+      });
+    }, texts);
+    await rest(page);
+    const before = await places();
+    // The shape of a sideways phone decides where its parts are, so there only the tilt counts.
+    for (const step of size.touch ? [] : [1, 2, 5, 11]) {
+      const width = size.width - step;
+      await page.setViewportSize({width, height: size.height});
+      await rest(page);
+      const after = await places();
+      after.forEach((place, index) => place.forEach((value, axis) => assert.ok(Math.abs(value - before[index][axis]) < .05, `text ${index} moved from ${before[index]} to ${place} at ${width}`)));
+    }
+    // Chrome rounds the baseline of any text that is tilted by less than this.
+    const tilts = await page.locator(texts).evaluateAll(all => all.map(text => {
+      const {width} = text.getBoundingClientRect();
+      return new DOMMatrix(getComputedStyle(text).transform).b * (width / text.offsetWidth);
+    }));
+    assert.ok(tilts.every(tilt => tilt > 1 / 2048 && tilt < .003), String(tilts));
+  })));
+});
+
 test('cards that change their row lie on top and slide there together', async t => {
   // A desktop window gets the six columns of a phone when it is narrow.
   const app = await open(t, {width: 700, height: 989}), {page} = app;
