@@ -1,4 +1,4 @@
-/* Mouse: a light tint on hover and a dark one while held. A control with a border may stretch it, so this has no weight. */
+/* Mouse: a light tint on hover and a dark one while a button is held on it. A control with a border may stretch it, so this has no weight. */
 .pressable { position: relative; touch-action: manipulation; }
 
 :where(:root[data-layout="desktop"] .pressable)::before {
@@ -10,7 +10,7 @@
   pointer-events: none;
 }
 :root[data-layout="desktop"] .pressable:hover::before { background: rgb(255 255 255 / 25%); }
-:root[data-layout="desktop"] .pressable:hover:active::before { background: rgb(0 0 0 / 25%); }
+:root[data-layout="desktop"] .pressable[data-held]:hover:not(:disabled)::before { background: rgb(0 0 0 / 25%); }
 
 :root:not([data-layout="desktop"]) .pressable:focus-visible:active { filter: brightness(.9); }
 
