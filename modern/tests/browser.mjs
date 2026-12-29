@@ -191,6 +191,52 @@ test('another size of an upright window moves no card', async t => {
   assert.deepEqual(app.errors, []);
 });
 
+test('cards that change their row lie on top and slide there together', async t => {
+  // A desktop window gets the six columns of a phone when it is narrow.
+  const app = await open(t, {width: 700, height: 989}), {page} = app;
+  const path = await enterRoom(app, 'training');
+  put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: hand(14)}), person(2, 'Mia')]});
+  await page.locator('.hand > .hand-card').nth(13).waitFor();
+  await rest(page);
+  // Slow enough to be seen on a busy machine.
+  await page.evaluate(() => document.documentElement.style.setProperty('--normal', '2s'));
+  let columns = 9;
+  for (const [width, layout, next] of [[518, 'portrait', 6], [700, 'desktop', 9]]) {
+    await watchHand(page);
+    await page.setViewportSize({width, height: 989});
+    await page.locator(`:root[data-layout="${layout}"]`).waitFor();
+    await rest(page);
+    const frames = (await page.evaluate(() => window.frames_.splice(0))).filter(frame => frame.layout === layout);
+    const ends = frames.at(-1).cards, across = ends[1].x - ends[0].x, down = ends[next].y - ends[0].y;
+    const place = (index, columns) => ({x: ends[0].x + index % columns * across, y: ends[0].y + Math.floor(index / columns) * down});
+    // The first six cards keep their cell.
+    const wraps = index => index >= 6;
+    for (const [index, end] of ends.entries()) assert.ok(away(end, place(index, next)) < .02, `card ${index} ends at ${JSON.stringify(end)}`);
+    let before = 0, between = 0;
+    for (const {cards} of frames) {
+      for (const [index, card] of cards.entries()) if (!wraps(index)) assert.ok(away(card, ends[index]) < .02, `card ${index} left its place: ${JSON.stringify(card)}`);
+      const ways = cards.flatMap((card, index) => wraps(index) ? 1 - away(card, ends[index]) / away(place(index, columns), ends[index]) : []);
+      assert.ok(Math.max(...ways) - Math.min(...ways) < .02 && ways[0] >= before - .02, `${before} then ${ways.map(way => way.toFixed(2))}`);
+      before = ways[0];
+      if (before > .1 && before < .9) between++;
+      assert.ok(cards.every((card, index) => !wraps(index) || card.under !== 1), 'a card slides under one that stays');
+    }
+    assert.ok(between > 2, 'they slide');
+    assert.deepEqual(ends.map((_, index) => Math.max(...frames.map(({cards}) => cards[index].z)) > 1), ends.map((_, index) => wraps(index)), 'lifted');
+    assert.deepEqual([...new Set(ends.map(({z}) => z))], [1], 'every card lies flat again');
+    columns = next;
+  }
+  // Behind the Bible nothing slides, and so nothing may stay lifted.
+  await page.locator('.to-bible').click();
+  await page.setViewportSize({width: 518, height: 989});
+  await page.locator(':root[data-layout="portrait"]').waitFor();
+  await press(page, 'Back');
+  await page.locator('.hand > .hand-card').first().waitFor();
+  await rest(page);
+  assert.deepEqual([...new Set(await page.locator('.hand > .hand-card').evaluateAll(cards => cards.map(card => getComputedStyle(card).zIndex)))], ['1']);
+  assert.deepEqual(app.errors, []);
+});
+
 test('a sideways phone gives the page its whole height and the cards room for a finger', {concurrency: true}, async t => {
   // The last value is the least width of a card in screen pixels.
   const phones = [[568, 320, 9, 39], [667, 375, 18, 46], [667, 325, 18, 40], [750, 369, 9, 45], [844, 390, 9, 48], [915, 360, 9, 45], [844, 390, 18, 48]];
