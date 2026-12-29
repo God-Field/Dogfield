@@ -104,9 +104,9 @@ test('cards slide as layers', async t => {
   put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: [slot(1, 14), slot(2, 114)]}), person(2, 'Mia')]});
   await page.locator('.command-button').waitFor();
   await press(page, 'Saw Boom Boom');
-  // They slide by numbers for their places, in layers of their own.
+  // They slide by numbers for their places, in layers of their own. `will-change` would make layers too, but blurs the pictures.
   for (const [card, numbers] of [['.hand > .hand-card', '--cell-column, --cell-row'], ['.board-card', '--board-side, --board-offset']]) {
-    assert.deepEqual(await page.locator(card).first().evaluate(element => [getComputedStyle(element).transitionProperty, getComputedStyle(element).willChange]), [numbers, 'translate'], card);
+    assert.deepEqual(await page.locator(card).first().evaluate(element => [getComputedStyle(element).transitionProperty, getComputedStyle(element).backfaceVisibility, getComputedStyle(element).willChange]), [numbers, 'hidden', 'auto'], card);
   }
 });
 

@@ -41,7 +41,7 @@
 .board-card {
   top: var(--card-top); left: var(--card-left); translate: var(--side-x) var(--offset);
   width: 300px; height: 90px; border-radius: var(--radius-s);
-  transition: --board-side ease-out, --board-offset ease-out; will-change: translate;
+  transition: --board-side ease-out, --board-offset ease-out; backface-visibility: hidden;
 }
 .board-card > .bubble { position: absolute; inset: 0; }
 .board-card[data-cover="closed"] > .bubble { visibility: hidden; }

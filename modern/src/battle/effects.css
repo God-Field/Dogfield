@@ -15,7 +15,7 @@
 
 /* What moves gets a layer of its own. Otherwise a zoomed stage keeps traces of its edges. */
 .fx-outcome > div, .fx-word, .fx-damage > div, .fx-stat, .moving, .fx-removal-window > .bubble, .curse-card, .fx-disease,
-.fx-heaven-half, .fx-curses-removed > div, .fx-guardian > img, .fx-confusion, .fx-death > div { will-change: transform; }
+.fx-heaven-half, .fx-curses-removed > div, .fx-guardian > img, .fx-confusion, .fx-death > div { backface-visibility: hidden; }
 
 @keyframes from-top { from { top: var(--start); } }
 @keyframes to-top { to { top: var(--end); } }
