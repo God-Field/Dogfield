@@ -30,10 +30,16 @@
 .board-badge[data-cover="closed"] .name-badge { visibility: hidden; }
 .board-badge[data-cover="opening"] .name-badge { animation: appear var(--fast) ease-in; }
 
+/* As in the hand, only numbers slide: the side and the offset. Another width of the board applies at once. */
+@property --board-side { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --board-offset { syntax: "<number>"; inherits: false; initial-value: 0; }
+.board-card[data-side="1"] { --board-side: 1; }
+/* Mods place cards with these two. */
+.board > .board-card { --side-x: calc(var(--board-side) * var(--half)); --offset: calc(var(--board-offset) * 1px); }
 .board-card {
   top: var(--card-top); left: var(--card-left); translate: var(--side-x) var(--offset);
   width: 300px; height: 90px; border-radius: var(--radius-s);
-  transition: translate ease-out;
+  transition: --board-side ease-out, --board-offset ease-out; will-change: translate;
 }
 .board-card > .bubble { position: absolute; inset: 0; }
 .board-card[data-cover="closed"] > .bubble { visibility: hidden; }

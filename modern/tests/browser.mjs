@@ -104,8 +104,9 @@ test('cards slide as layers', async t => {
   put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: [slot(1, 14), slot(2, 114)]}), person(2, 'Mia')]});
   await page.locator('.command-button').waitFor();
   await press(page, 'Saw Boom Boom');
-  for (const card of ['.hand > .hand-card', '.board-card']) {
-    assert.equal(await page.locator(card).first().evaluate(element => getComputedStyle(element).transitionProperty), 'translate', card);
+  // They slide by numbers for their places, in layers of their own.
+  for (const [card, numbers] of [['.hand > .hand-card', '--cell-column, --cell-row'], ['.board-card', '--board-side, --board-offset']]) {
+    assert.deepEqual(await page.locator(card).first().evaluate(element => [getComputedStyle(element).transitionProperty, getComputedStyle(element).willChange]), [numbers, 'translate'], card);
   }
 });
 
@@ -127,7 +128,7 @@ test('a card that moves lies over the cards that stay', {concurrency: true}, asy
       window.seen = [];
       const look = () => {
         const card = document.querySelector('.hand > .hand-card:has([aria-label="Saw Boom Boom"])');
-        if (card?.getAnimations().some(animation => animation.transitionProperty === 'translate')) {
+        if (card?.getAnimations().some(animation => animation.transitionProperty?.startsWith('--cell-'))) {
           const {x, y, width} = card.getBoundingClientRect();
           window.seen.push(card.contains(document.elementFromPoint(x + width / 2, y + width / 2)));
         }
@@ -144,6 +145,50 @@ test('a card that moves lies over the cards that stay', {concurrency: true}, asy
     assert.deepEqual([...new Set(lifts)], ['1'], 'every card lies flat again');
     assert.deepEqual(app.errors, []);
   })));
+});
+
+const hand = count => Array.from({length: count}, (_, i) => slot(i + 1, i < count - 1 ? 14 + i : ogresHelm));
+/** Looks at the hand after every frame: where its cards are, in card widths from its corner, and which lie on which. */
+const watchHand = page => page.evaluate(() => {
+  const frames = window.frames_ = [];
+  const look = () => {
+    if (window.frames_ !== frames) return;
+    const corner = document.querySelector('.hand').getBoundingClientRect();
+    frames.push({layout: document.documentElement.dataset.layout, cards: [...document.querySelectorAll('.hand > .hand-card')].map(card => {
+      const {x, y, width} = card.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + width / 2)?.closest('.hand > .hand-card');
+      return {x: (x - corner.x) / width, y: (y - corner.y) / width, z: Number(getComputedStyle(card).zIndex), under: top && top !== card ? Number(getComputedStyle(top).zIndex) : 0};
+    })});
+    requestAnimationFrame(() => setTimeout(look));
+  };
+  look();
+});
+const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+test('another size of an upright window moves no card', async t => {
+  const app = await open(t, {width: 518, height: 989, touch: true}), {page} = app;
+  const path = await enterRoom(app, 'training');
+  put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: hand(14)}), person(2, 'Mia')]});
+  await page.locator('.command-button').waitFor();
+  // The second card on the board lies lower than the first.
+  await press(page, 'Saw Boom Boom');
+  await press(page, "Ogre's Helm");
+  await page.locator('.board-card').nth(1).waitFor();
+  await rest(page);
+  await page.evaluate(() => {
+    window.slides = [];
+    document.addEventListener('transitionrun', ({target, propertyName}) => { if (target.matches('.hand-card, .board-card')) window.slides.push(propertyName); });
+  });
+  await watchHand(page);
+  for (let width = 509; width >= 410; width -= 9) {
+    await page.setViewportSize({width, height: 989});
+    await page.waitForTimeout(40);
+  }
+  await rest(page);
+  const {slides, frames} = await page.evaluate(() => ({slides: window.slides, frames: window.frames_}));
+  assert.deepEqual(slides, []);
+  for (const {cards} of frames) for (const [index, card] of cards.entries()) assert.ok(away(card, frames[0].cards[index]) < .02, `card ${index} at ${JSON.stringify(card)}`);
+  assert.deepEqual(app.errors, []);
 });
 
 test('a sideways phone gives the page its whole height and the cards room for a finger', {concurrency: true}, async t => {
