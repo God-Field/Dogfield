@@ -207,6 +207,39 @@ describe('interfaces of mods', {concurrency: 4}, () => {
     await page.locator('.back').click();
     await becomes(sheets, 1);
   });
+  test('mods see with `data-held` what holds a button', async t => {
+    const mods = await loadFolder(t, {
+      'look/mod.json': '{}', 'look/style.css': '.back { --look: up; &:hover { --look: over; } &[data-held] { --look: down; } }',
+    });
+    const lookOf = page => () => page.locator('.back').evaluate(button => getComputedStyle(button).getPropertyValue('--look'));
+    const {page} = await open(t, desktop, {mods}), look = lookOf(page), {x, y} = await page.locator('.back').boundingBox();
+    // Only the looks count here. A release of the left button would open the menu.
+    await page.evaluate(() => window.addEventListener('click', event => event.stopPropagation(), {capture: true}));
+    const over = (by = 10) => page.mouse.move(x + by, y + 10), away = () => page.mouse.move(x + 500, y + 300);
+    for (const button of ['left', 'right', 'middle']) {
+      const seen = [];
+      for (const step of [over, () => page.mouse.down({button}), () => over(15), away, over, () => page.mouse.up({button}), away]) {
+        await step();
+        seen.push(await look());
+      }
+      assert.deepEqual(seen, ['over', 'down', 'down', 'up', 'over', 'over', 'up'], button);
+    }
+    await over();
+    await page.mouse.down();
+    await page.locator('.back').evaluate(button => { button.disabled = true; });
+    await page.mouse.up();
+    await page.locator('.back').evaluate(button => { button.disabled = false; });
+    assert.equal(await look(), 'over', 'a button that was disabled meanwhile is not held for ever');
+
+    const {page: touched} = await open(t, phone, {mods}), touchLook = lookOf(touched), box = await touched.locator('.back').boundingBox();
+    const finger = await touched.context().newCDPSession(touched), at = (by = 0) => [{x: box.x + box.width / 2 + by, y: box.y + box.height / 2}];
+    const touch = (type, touchPoints = []) => finger.send('Input.dispatchTouchEvent', {type, touchPoints});
+    await touch('touchStart', at());
+    await becomes(touchLook, 'down');
+    await touch('touchMove', at(30));
+    await becomes(async () => await touchLook() === 'down', false, 'a drag is no press');
+    await touch('touchEnd');
+  });
   test('a mod has other sounds where it is on', async t => {
     const mods = await loadFolder(t, {
       'loud/mod.json': '{}',

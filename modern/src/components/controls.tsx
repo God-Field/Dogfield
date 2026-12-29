@@ -17,6 +17,10 @@ interface ButtonProps extends Omit<HTMLAttributes<HTMLButtonElement>, 'action' |
   role?: 'button' | 'switch';
 }
 
+/**
+ * It shows by itself that the pointer is over it or holds it. For a look of your own, style `:hover` and `[data-held]`.
+ * Not `:active`, which follows the browser and not the game.
+ */
 export function Button({action, sound = sounds.click, type = 'button', disabled, class: name = '', ...rest}: ButtonProps) {
   // It does not look disabled meanwhile, which would flash on every press.
   const isBusy = useRef(false);
