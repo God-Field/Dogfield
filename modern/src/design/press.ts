@@ -1,3 +1,4 @@
+import {effect} from '@preact/signals';
 import {isTouch} from './layout';
 
 // Android supplies a scaled touch-slop threshold. Browsers expose no equivalent,
@@ -102,8 +103,31 @@ export function startInk(control: HTMLElement, event: PointerEvent): void {
   });
 }
 
-/** One listener gives every pressable control its touch feedback. */
+/**
+ * The dark tint of the mouse, as the original gave it with every button: from a press until the release or until
+ * the pointer leaves. A drag back stays light. `:active` would be lost when a right button moves, and return.
+ */
+function watchHeld(root: HTMLElement): void {
+  let held: Element | null = null;
+  const release = () => {
+    held?.removeAttribute('data-held');
+    held = null;
+  };
+  root.addEventListener('mousedown', event => {
+    release();
+    if (isTouch.value || !(event.target instanceof Element)) return;
+    held = event.target.closest('.pressable:not(:disabled)');
+    held?.setAttribute('data-held', '');
+  }, {capture: true});
+  window.addEventListener('mouseup', release, {capture: true});
+  window.addEventListener('mouseout', event => { if (!held?.contains(event.relatedTarget as Node | null)) release(); }, {capture: true});
+  window.addEventListener('blur', release);
+  effect(() => { if (isTouch.value) release(); });
+}
+
+/** One listener gives every pressable control its feedback. */
 export function watchPresses(root: HTMLElement): void {
+  watchHeld(root);
   root.addEventListener('pointerdown', event => {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest<HTMLElement>('.pressable');

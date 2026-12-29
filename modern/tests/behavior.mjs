@@ -161,6 +161,49 @@ const checks = {
     assert.deepEqual(await shade('.team-button'), [true, '-1px', '-1px', 'rgba(0, 0, 0, 0.5)', 'none']);
   },
 
+  'every mouse button presses a card alike, until the pointer leaves it': async t => {
+    // As in the original. `:active` would end with a move of the right button and return after a drag of the others.
+    const app = await open(t, desktop), {page} = app, path = await enterRoom(app, 'training');
+    put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: [slot(1, 14), slot(2, 15)]}), person(2, 'Mia')]});
+    await page.locator('.command-button').waitFor();
+    await countClicks(page);
+    await page.evaluate(() => { window.menus = []; window.addEventListener('contextmenu', event => window.menus.push(event.defaultPrevented)); });
+    // Both can be chosen, alone or after the other.
+    const cards = [button(page, 'Saw Boom Boom'), button(page, 'Boomerang')], [sword, other] = await Promise.all(cards.map(box));
+    const tints = () => Promise.all(cards.map(card => card.evaluate(card =>
+      ({'rgba(255, 255, 255, 0.25)': 'light', 'rgba(0, 0, 0, 0.25)': 'dark', 'rgba(0, 0, 0, 0)': ''})[getComputedStyle(card, '::before').backgroundColor])));
+    const over = (card, x = 20) => page.mouse.move(card.x + x, card.y + 20);
+    for (const mouseButton of ['left', 'right', 'middle']) {
+      const down = () => page.mouse.down({button: mouseButton}), up = () => page.mouse.up({button: mouseButton}), seen = [];
+      for (const step of [() => over(sword), down, () => over(sword, 25), () => over(other), () => over(sword), up, down, up, () => page.mouse.move(sword.x, sword.y - 60)]) {
+        await step();
+        seen.push(await tints());
+      }
+      assert.deepEqual(seen, [['light', ''], ['dark', ''], ['dark', ''], ['', 'light'], ['light', ''], ['light', ''], ['dark', ''], ['light', ''], ['', '']], mouseButton);
+      // The other buttons only look and point.
+      if (mouseButton === 'left') continue;
+      const clicks = await page.evaluate(() => window.clicks);
+      await over(sword);
+      await down();
+      await over(other);
+      await page.locator('.battle-preview', {hasText: 'Boomerang'}).waitFor();
+      await up();
+      await over(sword);
+      await down();
+      await up();
+      assert.equal(await page.evaluate(() => window.clicks), clicks, mouseButton);
+      assert.equal(await cards[0].getAttribute('aria-pressed'), 'false', mouseButton);
+    }
+    const menus = await page.evaluate(() => window.menus);
+    assert.ok(menus.length && menus.every(Boolean), 'no menu of the browser');
+    // A key does not darken.
+    await over(sword);
+    await cards[0].focus();
+    await page.keyboard.down('Space');
+    assert.deepEqual(await tints(), ['light', '']);
+    await page.keyboard.up('Space');
+  },
+
   'the notes of the Bible stay as large as their lines on a sideways phone': async t => {
     const {page} = await open(t, {...sideways, touch: true});
     await press(page, 'Bible');
