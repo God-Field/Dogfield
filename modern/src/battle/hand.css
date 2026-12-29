@@ -22,8 +22,11 @@
   translate: calc(var(--cell-column) * var(--pitch-x)) calc(var(--cell-row) * var(--pitch-y));
   /* Only the cell slides. Another zoom or distance between cells applies at once, like the size of the cards. */
   transition: --cell-column var(--normal) ease-out, --cell-row var(--normal) ease-out;
-  /* A layer of its own, which the browser would not give it for moving by a number. */
-  will-change: translate;
+  /*
+   * A layer of its own, which the browser would not give it for moving by a number. Not with `will-change`:
+   * Chrome draws such a layer in design pixels and scales the result, which blurs the picture on a scaled stage.
+   */
+  backface-visibility: hidden;
 }
 /* Cards pass over empty places, and moving cards over those that stay. */
 .hand > .hand-card[data-filled] { z-index: calc(1 + var(--lift, 0)); }
