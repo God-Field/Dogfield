@@ -48,7 +48,7 @@ export function Training({room}: {room: Room}) {
     <section class="training">
       <Button class="training-count" action={() => openDialog({
         label: texts.getTrainingText('players'), keepUnderBible: true, content: () => <CountPicker/>,
-      })}>{texts.getTrainingText('playerCount').replace('{{count}}', String(count))}</Button>
+      })}><span class="steady">{texts.getTrainingText('playerCount').replace('{{count}}', String(count))}</span></Button>
       <RoomButtons room={room}>
         <TiebreakButton value={tiebreak} select={value => change(next => { next.trainingTiebreakGF = value; })}/>
       </RoomButtons>

@@ -75,7 +75,7 @@ export function ModeCard({mode, players}: {mode: GameMode; players: number}) {
   // Modes added by mods look like the one they are based on. Their styles can use `data-key`.
   return <Button class={`mode-card framed`} data-mode={allGameModes[mode.index].key} data-key={mode.key} action={() => chooseMode(mode)}>
     <Fit class="mode-name">{texts.getModeNamesText(mode.key)}</Fit>
-    <span class="mode-players">{replaceFirst(texts.getMenuText('userCount'), '{{count}}', String(players))}</span>
+    <span class="mode-players"><span class="steady">{replaceFirst(texts.getMenuText('userCount'), '{{count}}', String(players))}</span></span>
     {/* The desktop original never shrinks this line. */}
     {layout.value === 'desktop' ? <span class="mode-about">{texts.modeDescriptions.get(mode.key)}</span>
       : <Fit class="mode-about">{texts.modeDescriptions.get(mode.key)}</Fit>}

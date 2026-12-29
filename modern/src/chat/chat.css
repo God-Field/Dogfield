@@ -33,7 +33,7 @@
 }
 
 :root:not([data-layout="desktop"]) {
-  & .chat-floating-stage { zoom: var(--chat-scale, 1); }
+  & .chat-floating-stage { width: calc(100% / var(--chat-scale, 1)); height: calc(100% / var(--chat-scale, 1)); transform: scale(var(--chat-scale, 1)); transform-origin: 0 0; }
   & .chat-log { inset: var(--bar) 0; z-index: 1; overflow: auto; padding: 0 6px; border: solid var(--brand); border-width: 0 6px; color: var(--brand); }
   & .chat-log p { overflow-wrap: anywhere; }
 

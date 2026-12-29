@@ -18,8 +18,16 @@
 :root[data-layout="portrait"] .battle { overflow-x: clip; }
 
 .battle-arena, .battle-lower { display: contents; }
-/* Held upright, the hand and the roster scroll under the board. */
-:root[data-layout="portrait"] .battle-lower { position: absolute; inset: var(--board-height) 0 0; display: flex; flex-direction: column; overflow: hidden auto; padding-bottom: 100px; overscroll-behavior: contain; scrollbar-width: none; }
+/*
+ * Held upright, the hand and the roster scroll under the board. Browsers put what scrolls on whole pixels of the screen,
+ * so that all of it would tremble on resize. The box is moved up to such a pixel, and what is in it down again by as much.
+ */
+:root[data-layout="portrait"] .battle-lower {
+  --rest: calc(mod(var(--board-height) * var(--text-scale), 1px) / var(--text-scale));
+  position: absolute; inset: var(--board-height) 0 0; display: flex; flex-direction: column; overflow: hidden auto; padding-bottom: 100px;
+  translate: 0 calc(-1 * var(--rest)); overscroll-behavior: contain; scrollbar-width: none;
+  & > * { translate: 0 var(--rest); }
+}
 
 /* Beside the hand, or beside the board when that is wider. */
 .battle-preview { position: absolute; z-index: 2; top: 420px; left: max(calc(var(--board-width) + 90px), calc(var(--hand-columns) * 82px + 32px)); pointer-events: none; }
@@ -62,9 +70,9 @@
   & .abandon-dialog > button { --frame-inset: 5px; --frame-width: 3px; width: 500px; height: 150px; padding: 0 28px; font-size: 80px; line-height: 150px; }
 }
 
-/* A sideways phone: `compact.ts` tells where the parts are and how large. The arena keeps its own size inside and is zoomed as a whole. */
+/* A sideways phone: `compact.ts` tells where the parts are and how large. The arena keeps its own size inside and is scaled as a whole. */
 :root[data-layout][data-compact] {
-  & .battle-arena { --board-width: 690px; --half: 345px; --board-height: 412px; position: absolute; top: 0; left: calc(var(--arena-left) / var(--arena-zoom)); display: block; width: var(--board-width); height: 424px; zoom: var(--arena-zoom); }
+  & .battle-arena { --board-width: 690px; --half: 345px; --board-height: 412px; position: absolute; top: 0; left: var(--arena-left); display: block; width: var(--board-width); height: 424px; scale: var(--arena-zoom); transform-origin: 0 0; }
   & .gauge { top: 412px; height: 12px; }
   /* Above the finger that holds the card. */
   & .battle-preview { top: auto; bottom: calc(var(--stage-height) - var(--hand-top) + 6px); left: calc((var(--hand-left) + var(--discard-left)) / 2 - 230px); transform: scale(1.5); transform-origin: bottom left; }

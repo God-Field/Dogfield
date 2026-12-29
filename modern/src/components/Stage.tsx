@@ -5,9 +5,9 @@ import {bodySize, compactStage, isCompact, layout, profile} from '../design/layo
 interface StageProps {
   children: ComponentChildren;
   class?: string;
-  /** Drawn in screen pixels on tablets and upright phones instead of being zoomed. */
+  /** Drawn in screen pixels on tablets and upright phones instead of being scaled. */
   unscaled?: boolean;
-  /** Never zoom a sideways page beyond this. */
+  /** Never enlarge a sideways page beyond this. */
   maxScale?: number;
   /** Upright pages normally fill the width and scroll. This one shrinks until all of it is visible. */
   fitHeight?: boolean;
@@ -15,7 +15,10 @@ interface StageProps {
   vars?: Record<string, string | number>;
 }
 
-/** Zooms a page written in design pixels to the space between the bars. */
+/**
+ * Scales a page written in design pixels to the space between the bars. The CSS property `zoom` would lay the page
+ * out again in every size, with other roundings, so that its parts would tremble while a window is resized.
+ */
 export function Stage({children, class: name = '', unscaled = false, maxScale = Infinity, fitHeight = false, vars}: StageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [contentHeight, setContentHeight] = useState(0);
@@ -35,17 +38,19 @@ export function Stage({children, class: name = '', unscaled = false, maxScale = 
 
   if (isCompact.value) {
     const {scale, width, height} = compactStage();
-    return <div ref={ref} class={`stage ${name}`} style={{zoom: String(scale), width: `${width}px`, height: `${height}px`, '--stage-width': `${width}px`, '--stage-height': `${height}px`, ...vars}}>{children}</div>;
+    return <div ref={ref} class={`stage ${name}`} style={{transform: `scale(${scale})`, '--text-scale': scale, width: `${width}px`, height: `${height}px`, '--stage-width': `${width}px`, '--stage-height': `${height}px`, ...vars}}>{children}</div>;
   }
   let scale = 1;
   if (!raw && width && height) {
     if (mode === 'landscape') scale = Math.min(maxScale, width / stageWidth, height / stageHeight);
     if (mode === 'portrait') scale = Math.min(width / stageWidth, contentHeight ? height / contentHeight : Infinity);
   }
-  const style = mode === 'desktop' ? {width: `${stageWidth}px`, height: `${stageHeight}px`} : {
-    zoom: String(scale),
-    width: `${raw ? width : stageWidth}px`,
-    minHeight: `${raw ? height : mode === 'landscape' ? stageHeight : height / scale}px`,
+  const style = mode === 'desktop' ? {width: `${stageWidth}px`, height: `${stageHeight}px`} : raw ? {width: `${width}px`, minHeight: `${height}px`} : {
+    // In the middle. What is higher than the page starts at its top and scrolls.
+    transform: `translate(${Math.max(0, (width - stageWidth * scale) / 2)}px, max(0px, ${height / 2}px - ${50 * scale}%)) scale(${scale})`,
+    '--text-scale': scale,
+    width: `${stageWidth}px`,
+    minHeight: `${mode === 'landscape' ? stageHeight : height / scale}px`,
   };
   return <div ref={ref} class={`stage ${name}`} style={style}>{children}</div>;
 }

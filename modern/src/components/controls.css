@@ -2,6 +2,15 @@
 
 .fit-block { display: block; min-width: 0; width: 100%; }
 
+/*
+ * Browsers put the baseline of level text on whole pixels, so words would jump up and down while a window is resized,
+ * and lie too high or too low in their boxes. Chrome leaves text alone that is tilted by at least 1/2048 on the screen.
+ * This is a tenth of a pixel in a hundred, enough for parts that are scaled down once more. Where nothing sets
+ * --text-scale, nothing is scaled and it does not apply.
+ */
+.steady { display: block; }
+:is(.fit, .fit-block, .steady, .mode-about, .gf > span, .fighter-stat > *, .fighter-rating, .fighter-gain, .doom-counter) { transform: matrix(1, calc(.001 / var(--text-scale)), 0, 1, 0, 0); }
+
 .icon { display: block; flex: none; pointer-events: none; }
 .icon > svg { width: 100%; height: 100%; }
 
