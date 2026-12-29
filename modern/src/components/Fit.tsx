@@ -23,6 +23,7 @@ function measure(text: string | Element, style: CSSStyleDeclaration, size: numbe
   ruler.style.fontFamily = style.fontFamily;
   ruler.style.fontWeight = style.fontWeight;
   ruler.style.letterSpacing = style.letterSpacing;
+  ruler.style.textRendering = style.textRendering;
   ruler.style.fontSize = `${size}px`;
   return ruler.getBoundingClientRect();
 }
