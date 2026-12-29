@@ -227,6 +227,31 @@ test('texts keep their place in every size of a window', {concurrency: true}, as
   })));
 });
 
+test('a resize lays out the page a few times, not once for every text', async t => {
+  // One after the other, because a browser records only one trace at a time.
+  for (const size of [{width: 600, height: 900}, {width: 1000, height: 900}]) await t.test(`${size.width} x ${size.height}`, async t => {
+    const app = await open(t, size), {page} = app, path = await enterRoom(app, 'training'), steps = 20;
+    put(app, path, {players: [person(1, 'Prophet', {isBot: false, items: Array.from({length: 12}, (_, index) => slot(index + 1, 14))}), person(2, 'Mia'), person(3, 'A name too long for its row')]});
+    await page.locator('.hand').waitFor();
+    await rest(page);
+    const devtools = await page.context().newCDPSession(page), events = [];
+    devtools.on('Tracing.dataCollected', ({value}) => events.push(...value));
+    const complete = new Promise(done => devtools.once('Tracing.tracingComplete', done));
+    await devtools.send('Tracing.start', {traceConfig: {includedCategories: ['devtools.timeline']}});
+    for (let step = 1; step <= steps; step++) {
+      await page.setViewportSize({width: size.width - step, height: size.height});
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+    await devtools.send('Tracing.end');
+    await complete;
+    const layouts = events.filter(({name}) => name === 'Layout').length, styled = events.filter(({name}) => name === 'UpdateLayoutTree').reduce((sum, {args}) => sum + args.elementCount, 0);
+    const elements = await page.evaluate(() => document.querySelectorAll('*').length);
+    assert.ok(layouts <= 8 * steps, `${layouts} layouts in ${steps} steps`);
+    // A variable that changes with the window must not reach every element.
+    assert.ok(styled < elements * steps / 3, `${styled} styles for ${elements} elements in ${steps} steps`);
+  });
+});
+
 test('cards that change their row lie on top and slide there together', async t => {
   // A desktop window gets the six columns of a phone when it is narrow.
   const app = await open(t, {width: 700, height: 989}), {page} = app;
