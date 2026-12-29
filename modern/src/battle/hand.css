@@ -1,4 +1,7 @@
 /* Cards lie in a grid of cells. A card moves by getting another column and row. */
+@property --cell-column { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --cell-row { syntax: "<number>"; inherits: false; initial-value: 0; }
+
 .hand, .trade-card {
   --u: 1px;
   --card: 80px; --tile: 100px; --pitch-x: 82px; --pitch-y: 102px; --first-row: 88px;
@@ -16,8 +19,11 @@
 .hand > .hand-card {
   position: absolute; top: var(--first-row); left: 0;
   /* Not `top` and `left`: on a zoomed stage those leave traces of the card's edge behind. */
-  translate: calc(var(--column) * var(--pitch-x)) calc(var(--row) * var(--pitch-y));
-  transition: translate var(--normal) ease-out;
+  translate: calc(var(--cell-column) * var(--pitch-x)) calc(var(--cell-row) * var(--pitch-y));
+  /* Only the cell slides. Another zoom or distance between cells applies at once, like the size of the cards. */
+  transition: --cell-column var(--normal) ease-out, --cell-row var(--normal) ease-out;
+  /* A layer of its own, which the browser would not give it for moving by a number. */
+  will-change: translate;
 }
 /* Cards pass over empty places, and moving cards over those that stay. */
 .hand > .hand-card[data-filled] { z-index: calc(1 + var(--lift, 0)); }

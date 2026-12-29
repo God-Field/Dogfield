@@ -44,6 +44,10 @@ function labelOf(battle: Battle, card: HandCard, item: ItemDefinition): Label | 
 /** A place in the grid of the hand. */
 interface Cell {index: number; column: number; row: number}
 
+/** A card slides while one of the numbers of its cell changes. */
+const isSlide = (property: string) => property.startsWith('--cell-');
+const isSliding = (card: Element) => card.getAnimations().some(animation => isSlide((animation as CSSTransition).transitionProperty ?? '') && animation.playState === 'running');
+
 /**
  * Lets a card slide to its cell, a new one from where it came in. While it moves
  * it lies over the others. The further it goes, the higher it lies.
@@ -56,15 +60,15 @@ function useSlide(card: HandCard, cell: number, entry: Cell | null) {
     card.entry = null;
     const element = ref.current!;
     if (!entry || entry.index === cell) return;
-    const {style} = element, column = style.getPropertyValue('--column'), row = style.getPropertyValue('--row');
+    const {style} = element, column = style.getPropertyValue('--cell-column'), row = style.getPropertyValue('--cell-row');
     style.transition = 'none';
-    style.setProperty('--column', String(entry.column));
-    style.setProperty('--row', String(entry.row));
+    style.setProperty('--cell-column', String(entry.column));
+    style.setProperty('--cell-row', String(entry.row));
     // Asking for the position makes the browser start from it.
     void getComputedStyle(element).translate;
     style.transition = '';
-    style.setProperty('--column', column);
-    style.setProperty('--row', row);
+    style.setProperty('--cell-column', column);
+    style.setProperty('--cell-row', row);
   }, []);
   if (previous.current !== cell) {
     setLift(Math.abs(cell - previous.current));
@@ -72,16 +76,16 @@ function useSlide(card: HandCard, cell: number, entry: Cell | null) {
   }
   const settle = (event: TransitionEvent) => {
     const card = event.currentTarget as HTMLElement;
-    if (event.target !== card || event.propertyName !== 'translate') return;
+    if (event.target !== card || !isSlide(event.propertyName)) return;
     // A card sent elsewhere on its way ends one movement and starts the next.
-    if (!card.getAnimations().some(animation => (animation as CSSTransition).transitionProperty === 'translate' && animation.playState === 'running')) setLift(0);
+    if (!isSliding(card)) setLift(0);
   };
   return {lift, sliding: {ref, onTransitionEnd: settle, onTransitionCancel: settle}};
 }
 
 export function Tile({battle, card, cell, entry = null}: {battle: Battle; card: HandCard; cell?: Cell; entry?: Cell | null}) {
   const {lift, sliding} = useSlide(card, cell?.index ?? 0, entry);
-  const style = cell && {'--column': cell.column, '--row': cell.row};
+  const style = cell && {'--cell-column': cell.column, '--cell-row': cell.row};
   const {command, self, isOver} = battle;
   const model = card.model.value, fake = card.fake.value, cover = card.cover.value;
   if (!model) return <div class="hand-card" data-cover={cover} style={style} {...sliding}><Gift/></div>;

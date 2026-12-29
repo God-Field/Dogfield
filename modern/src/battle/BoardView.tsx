@@ -31,7 +31,7 @@ export function CardView({card, side, offset, slideMs}: {card: BoardCard; side: 
   const face = card.face.value, cover = card.cover.value, fading = card.fading.value, glow = card.glow.value;
   const {model, ...details} = face ?? {};
   return <div class="board-card" data-side={side} data-cover={cover}
-    style={{'--offset': `${offset}px`, transitionDuration: `${paced(slideMs)}ms`}}
+    style={{'--board-offset': offset, transitionDuration: `${paced(slideMs)}ms`}}
     {...(model && cover === null ? explains(explainItem(model)) : {})}>
     {cover && <i class="fog-cover"/>}
     {model && <ItemBubble key={model.id} item={model} {...details}/>}
