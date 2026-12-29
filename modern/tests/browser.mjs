@@ -10,6 +10,9 @@ test('every screen fits windows from a small phone to a wall', {concurrency: tru
       await rest(page);
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
       assert.deepEqual(size, [width, height], `${screen} is larger than the window`);
+      // A phone can drag anything that scrolls, even by accident. A hidden overflow can still be scrolled by a script.
+      if (touch) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('*')].filter(element => element.clientWidth && element.scrollWidth > element.clientWidth
+        && ['auto', 'scroll', 'hidden'].includes(getComputedStyle(element).overflowX)).map(element => element.className)), [], `${screen} scrolls sideways`);
       const found = await boxes(page, selector);
       assert.ok(found.length, `${screen}: ${selector}`);
       for (const box of found) {
