@@ -23,11 +23,13 @@
  * so that all of it would tremble on resize. The box is moved up to such a pixel, and what is in it down again by as much.
  */
 :root[data-layout="portrait"] .battle-lower {
-  --rest: calc(mod(var(--board-height) * var(--text-scale), 1px) / var(--text-scale));
+  --stage-scale: inherit;
+  --rest: calc(mod(var(--board-height) * var(--stage-scale), 1px) / var(--stage-scale));
   position: absolute; inset: var(--board-height) 0 0; display: flex; flex-direction: column; overflow: hidden auto; padding-bottom: 100px;
   translate: 0 calc(-1 * var(--rest)); overscroll-behavior: contain; scrollbar-width: none;
-  & > * { translate: 0 var(--rest); }
+  & > * { --rest: inherit; translate: 0 var(--rest); }
 }
+@property --rest { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 /* Beside the hand, or beside the board when that is wider. */
 .battle-preview { position: absolute; z-index: 2; top: 420px; left: max(calc(var(--board-width) + 90px), calc(var(--hand-columns) * 82px + 32px)); pointer-events: none; }

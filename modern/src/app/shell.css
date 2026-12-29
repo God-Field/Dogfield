@@ -24,13 +24,21 @@
 .shell-page { display: contents; }
 .stage { position: relative; flex: none; }
 
+/*
+ * These change with every step of a resize, and what inherits a changed value gets its style again. So they end here,
+ * at the parts of the frame with the most in them. The bars need all but the first, for the chat and the people of a room.
+ */
+.bar { --frame-scale: initial; }
+:is(.shell-body, .dialog-host, .chat-log) { --frame-scale: initial; --chat-scale: initial; --sheet-scale: initial; --visible-bottom: initial; }
+@property --step { syntax: "<length>"; inherits: false; initial-value: 1px; }
+
 .dialog-host { position: absolute; z-index: 2; inset: var(--bar) 0 var(--bottom-bar); display: grid; place-items: center; background: var(--dim); }
 
 /* Pages paint their picture behind the bars and the stage. */
 .backdrop { position: absolute; inset: 0 0 calc(-1 * var(--bar)); background: center / cover; pointer-events: none; }
 
 :root[data-layout="desktop"] {
-  --text-scale: var(--frame-scale);
+  --stage-scale: var(--frame-scale);
   & #app { height: min(calc(var(--stage-height) + 2 * var(--bar) + 2 * var(--margin)), 100dvh); }
   /* Moved to the middle by the transform, because the layout would round its place. In full size it does stay on whole pixels, which are sharper. */
   & .shell {

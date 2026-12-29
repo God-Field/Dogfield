@@ -47,30 +47,37 @@ export function compactStage(): {scale: number; width: number; height: number} {
 /** Changes when fonts arrive, so that fitted text is measured again. */
 export const fontEpoch = signal(0);
 
+const applied = new Map<string, string>();
+/** Writes a variable of the page only when it changes. */
+function set(name: string, value: string): void {
+  if (applied.get(name) === value) return;
+  applied.set(name, value);
+  document.documentElement.style.setProperty(name, value);
+}
+
 function applyLayout(): void {
+  // Read before anything is written, or the browser would have to lay out the page in between.
+  const {innerWidth, innerHeight, visualViewport: view} = window;
+  const visibleBottom = view?.scale === 1 ? `${view.offsetTop + view.height}px` : '100dvh';
   layout.value = readLayout();
-  isCompact.value = layout.value === 'landscape' && window.innerHeight < compactBelow;
+  isCompact.value = layout.value === 'landscape' && innerHeight < compactBelow;
   const {stageWidth, stageHeight, bar, margin, maxScale, handColumns} = profile.value;
   const root = document.documentElement;
-  root.dataset.layout = layout.value;
+  if (root.dataset.layout !== layout.value) root.dataset.layout = layout.value;
   root.toggleAttribute('data-compact', isCompact.value);
-  const set = (name: string, value: string) => root.style.setProperty(name, value);
   set('--stage-width', `${stageWidth}px`);
   set('--stage-height', `${stageHeight}px`);
   set('--hand-columns', String(handColumns));
   set('--bar', `${bar}px`);
   set('--margin', `${margin}px`);
   // On desktop the bars are part of the picture, so the whole frame scales.
-  const frame = layout.value === 'desktop' ? Math.min(maxScale,
-    (window.innerWidth - 2 * margin) / stageWidth,
-    (window.innerHeight - 2 * margin) / (stageHeight + 2 * bar)) : 1;
+  const frame = layout.value === 'desktop' ? Math.min(maxScale, (innerWidth - 2 * margin) / stageWidth, (innerHeight - 2 * margin) / (stageHeight + 2 * bar)) : 1;
   set('--frame-scale', String(frame));
   // Chat messages are as large as the page behind them; the people sheet shrinks on narrow phones.
-  set('--chat-scale', String(layout.value === 'portrait' ? window.innerWidth / stageWidth : 1));
-  set('--sheet-scale', String(Math.min(1, window.innerWidth / 466)));
+  set('--chat-scale', String(layout.value === 'portrait' ? innerWidth / stageWidth : 1));
+  set('--sheet-scale', String(Math.min(1, innerWidth / 466)));
   // Only the chat composer follows the on-screen keyboard.
-  const view = window.visualViewport;
-  set('--visible-bottom', view?.scale === 1 ? `${view.offsetTop + view.height}px` : '100dvh');
+  set('--visible-bottom', visibleBottom);
 }
 
 export function watchLayout(): void {

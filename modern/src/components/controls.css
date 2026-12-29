@@ -5,11 +5,16 @@
 /*
  * Browsers put the baseline of level text on whole pixels, so words would jump up and down while a window is resized,
  * and lie too high or too low in their boxes. Chrome leaves text alone that is tilted by at least 1/2048 on the screen.
- * This is a tenth of a pixel in a hundred, enough for parts that are scaled down once more. Where nothing sets
- * --text-scale, nothing is scaled and it does not apply.
+ * This is a tenth of a pixel in a hundred, or a little more: it goes by steps of the scale, because every text of the
+ * page gets its style again when the tilt changes. (Chrome takes a whole `matrix()` in a variable for changed every time.) Enough remains for parts that are scaled down once more.
  */
+@property --stage-scale { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --tilt { syntax: "<number>"; inherits: true; initial-value: 0; }
+:is(:root[data-layout="desktop"], .stage[data-scaled]) { --tilt: calc(.001 / max(.125, round(down, var(--stage-scale), .125))); }
 .steady { display: block; }
-:is(.fit, .fit-block, .steady, .mode-about, .gf > span, .fighter-stat > *, .fighter-rating, .fighter-gain, .doom-counter) { transform: matrix(1, calc(.001 / var(--text-scale)), 0, 1, 0, 0); }
+:where(:root[data-layout="desktop"], .stage[data-scaled]) :is(.fit, .fit-block, .steady, .mode-about, .gf > span, .fighter-stat > *, .fighter-rating, .fighter-gain, .doom-counter) {
+  transform: matrix(1, var(--tilt), 0, 1, 0, 0);
+}
 
 .icon { display: block; flex: none; pointer-events: none; }
 .icon > svg { width: 100%; height: 100%; }

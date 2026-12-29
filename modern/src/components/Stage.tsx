@@ -38,7 +38,7 @@ export function Stage({children, class: name = '', unscaled = false, maxScale = 
 
   if (isCompact.value) {
     const {scale, width, height} = compactStage();
-    return <div ref={ref} class={`stage ${name}`} style={{transform: `scale(${scale})`, '--text-scale': scale, width: `${width}px`, height: `${height}px`, '--stage-width': `${width}px`, '--stage-height': `${height}px`, ...vars}}>{children}</div>;
+    return <div ref={ref} class={`stage ${name}`} data-scaled style={{transform: `scale(${scale})`, '--stage-scale': scale, width: `${width}px`, height: `${height}px`, '--stage-width': `${width}px`, '--stage-height': `${height}px`, ...vars}}>{children}</div>;
   }
   let scale = 1;
   if (!raw && width && height) {
@@ -48,9 +48,9 @@ export function Stage({children, class: name = '', unscaled = false, maxScale = 
   const style = mode === 'desktop' ? {width: `${stageWidth}px`, height: `${stageHeight}px`} : raw ? {width: `${width}px`, minHeight: `${height}px`} : {
     // In the middle. What is higher than the page starts at its top and scrolls.
     transform: `translate(${Math.max(0, (width - stageWidth * scale) / 2)}px, max(0px, ${height / 2}px - ${50 * scale}%)) scale(${scale})`,
-    '--text-scale': scale,
+    '--stage-scale': scale,
     width: `${stageWidth}px`,
     minHeight: `${mode === 'landscape' ? stageHeight : height / scale}px`,
   };
-  return <div ref={ref} class={`stage ${name}`} style={style}>{children}</div>;
+  return <div ref={ref} class={`stage ${name}`} data-scaled={mode !== 'desktop' && !raw} style={style}>{children}</div>;
 }
