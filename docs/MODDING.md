@@ -371,6 +371,16 @@ Styles read them from attributes, `data-<mod>-<setting>`, and `client.tsx` from 
 :root[data-my-mod-corners="square"] { --radius-m: 0; }
 ```
 
+**Buttons.** Every `Button` shows by itself when it is pressed. To give one a look of your own, use `[data-held]`, not `:active`:
+
+```css
+.wave { background: url("/images/my-mod/wave-up.png"); }
+.wave:hover { background-image: url("/images/my-mod/wave-over.png"); }
+.wave[data-held] { background-image: url("/images/my-mod/wave-down.png"); }
+```
+
+The game sets `data-held` on a `Button` for as long as it counts as pressed: with every mouse button until the release or until the pointer leaves, and with a finger until it lifts or drags. `:active` is up to the browser. Chrome, for example, drops it as soon as the mouse moves with the right button down.
+
 `<html data-layout>` is `desktop`, `portrait` or `landscape`. Sizes are in the pixels of the original's stage, which fits itself to the window.
 
 **Code.** `client.tsx` exports up to seven things. The interface is made of [Preact](https://preactjs.com) components:

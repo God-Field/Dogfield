@@ -79,6 +79,7 @@ export function startInk(control: HTMLElement, event: PointerEvent): void {
   let highlight: Animation | undefined;
   const show = () => {
     control.append(ink);
+    control.setAttribute('data-held', '');
     highlight = tint.animate([{opacity: 0}, {opacity: 1}], {duration: highlightDurationMs, fill: 'both'});
   };
   // A scrollable parent competes for the gesture. A quick tap wins on
@@ -95,6 +96,7 @@ export function startInk(control: HTMLElement, event: PointerEvent): void {
       if (!highlight) return;
     }
     if (!highlight) show();
+    control.removeAttribute('data-held');
     if (highlight?.currentTime) highlight.reverse();
     else highlight?.cancel();
     // A held press can outlive the ripple. A quick tap finishes its wave locally.
@@ -105,7 +107,7 @@ export function startInk(control: HTMLElement, event: PointerEvent): void {
 
 /**
  * The dark tint of the mouse, as the original gave it with every button: from a press until the release or until
- * the pointer leaves. A drag back stays light. `:active` would be lost when a right button moves, and return.
+ * the pointer leaves. A drag back stays light. Mods use the same `data-held`, which touch sets with its ink. `:active` would be lost when a right button moves, and return.
  */
 function watchHeld(root: HTMLElement): void {
   let held: Element | null = null;
@@ -120,7 +122,9 @@ function watchHeld(root: HTMLElement): void {
     held?.setAttribute('data-held', '');
   }, {capture: true});
   window.addEventListener('mouseup', release, {capture: true});
-  window.addEventListener('mouseout', event => { if (!held?.contains(event.relatedTarget as Node | null)) release(); }, {capture: true});
+  // Chromium sends no mouse events to a button that was disabled meanwhile, only these.
+  window.addEventListener('pointerup', release, {capture: true});
+  window.addEventListener('pointerout', event => { if (!held?.contains(event.relatedTarget as Node | null)) release(); }, {capture: true});
   window.addEventListener('blur', release);
   effect(() => { if (isTouch.value) release(); });
 }
