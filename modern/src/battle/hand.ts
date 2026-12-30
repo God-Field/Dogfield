@@ -91,15 +91,18 @@ export class Hand {
   }
   remove(card: HandCard): void { this.cards.value = this.cards.value.filter(other => other !== card); }
 
-  /** New cards for a redraw, each in the place of an old one. */
+  /** New cards for a redraw, each in the place of an old one. A shuffle of all hands can bring more, which go to the empty places. */
   replace(slots: readonly ItemSlot[]): void {
     const rest = [...slots];
-    this.cards.value = this.cards.value.map(card => {
-      if (!card.model.value) return card;
+    const renew = (card: HandCard): HandCard => {
       const next = new HandCard(rest.shift());
       next.enterAt(card.place.value);
       return next;
-    });
+    };
+    this.cards.value = this.cards.value
+      .map(card => card.model.value ? renew(card) : card)
+      .map(card => card.model.value || !rest.length ? card : renew(card));
+    for (const slot of rest) this.add(slot);
   }
 
   /** Clears the chosen cards away once they are played. `commandId` is the first card of an attack. */
