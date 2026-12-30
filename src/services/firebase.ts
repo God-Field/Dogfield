@@ -29,6 +29,10 @@ export class CloudFunctionError extends Error {
     super(message ?? (status === null ? 'Cloud function request failed' : `Cloud function request failed with status ${status}`));
   }
 }
+/** The page is closing or leaving, and took its requests with it. Nothing is wrong. */
+export class AbandonedRequestError extends CloudFunctionError {
+  constructor() { super(null, 'Request aborted'); }
+}
 const activeRequests = new Set<AbortController>();
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object'
@@ -90,7 +94,7 @@ export async function callCloudFunction(action: string, payload: unknown): Promi
     const text = new TextDecoder(encoding).decode(bytes);
     return text.length ? asMap(decodeJson(JSON.parse(text))) : new Map();
   } catch (error) {
-    if (isAbortError(error)) throw new CloudFunctionError(null, 'Request aborted');
+    if (isAbortError(error)) throw new AbandonedRequestError();
     throw error;
   } finally {
     activeRequests.delete(controller);
