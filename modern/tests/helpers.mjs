@@ -28,6 +28,9 @@ export async function visit(t, {width, height, touch = false}, local, {name = 'P
   await context.addInitScript(userName => {
     if (!localStorage.getItem('godfield')) localStorage.setItem('godfield', JSON.stringify({userName, roomPassword: 'secret room'}));
   }, name);
+  // The game fetches all its pictures ahead. In many pages at once that starves the tests, which run into timeouts.
+  // Only those that are shown are loaded here.
+  await context.addInitScript(() => { window.Image = function () { return {}; }; });
   if (speed !== 1) await context.addInitScript(speed => {
     const {animate} = Element.prototype;
     Element.prototype.animate = function (...args) { return Object.assign(animate.apply(this, args), {playbackRate: speed}); };
