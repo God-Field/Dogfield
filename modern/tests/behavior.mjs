@@ -735,6 +735,20 @@ const checks = {
     assert.equal(request.postDataJSON().command.bought, false);
   },
 
+  'a request that the page gives up does not reload it': async t => {
+    const app = await open(t, desktop), {page} = app;
+    await enterRoom(app, 'training');
+    // It never gets an answer, and leaving the page ends it.
+    await page.evaluate(() => {
+      window.fetch = (url, {signal}) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+      window.isSamePage = true;
+    });
+    await press(page, 'Start Battle');
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => window.isSamePage), true);
+  },
+
   'whoever loses the connection is shown as away, and comes back into the lobby and the battle': async t => {
     const app = await open(t, desktop), {page, store, rooms} = app, path = await enterRoom(app, 'private');
     const {page: other} = await visit(t, phone, app, {name: 'Friend'});

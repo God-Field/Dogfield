@@ -1,6 +1,6 @@
 import {effect, signal, untracked} from '@preact/signals';
 import {
-  callCloudFunction, decodeLobbyState, enterRoomSetup, firestoreDocument, GameModeDuel, GameModePrivate, getFirebaseUserId, getSettings,
+  AbandonedRequestError, callCloudFunction, decodeLobbyState, enterRoomSetup, firestoreDocument, GameModeDuel, GameModePrivate, getFirebaseUserId, getSettings,
   playSound, roomAction, sounds, subscribeToFirestoreDocument, Timestamp, toInteropObject,
   type GameMode, type RoomSetup, type RoomState, type RoomUser,
 } from '../platform';
@@ -58,7 +58,9 @@ export class Room {
     if (isActivity) this.lastActivity = Date.now();
     try {
       await callCloudFunction(action, new Map(Object.entries({...payload, mode: this.mode.key, roomId: this.id})));
-    } catch {
+    } catch (error) {
+      // A reload would take the player back from wherever they are going.
+      if (error instanceof AbandonedRequestError) return;
       // Whatever went wrong, the server's view of the room is the right one.
       window.location.reload();
     }

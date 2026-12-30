@@ -12,7 +12,7 @@ export {getSettings} from '../../src/app/settings';
 export {state} from '../../src/app/state';
 export {loadTranslations} from '../../src/i18n/load';
 export {
-  callCloudFunction, closeNetworkRequests, deleteFirebaseUser, getFirebaseUserId, initializeFirebase,
+  AbandonedRequestError, callCloudFunction, closeNetworkRequests, deleteFirebaseUser, getFirebaseUserId, initializeFirebase,
   getFirebaseIdToken, loadFirestoreDocument, signInAnonymously, subscribeToFirestoreDocument,
 } from '../../src/services/firebase';
 export {cloudFunction, firestoreDocument, roomAction} from '../../src/services/protocol';
